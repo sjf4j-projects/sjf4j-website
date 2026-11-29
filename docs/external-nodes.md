@@ -140,4 +140,20 @@ With the provider on the application classpath, the [Gson example above](#exampl
 
 For the full production implementation, see [GsonNode](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/external/GsonNode.java) and [GsonExternalProvider](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/external/GsonExternalProvider.java). See also [ExternalNode](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/external/ExternalNode.java) and the [OBNT model](/docs/modeling).
 
+## Compiled Usage
+
+Declare an adapter directly on a compiled interface (or inherit it from a superinterface):
+
+```java
+@CompiledNavigator
+interface ExampleNavigator {
+    ExternalNode<JsonElement> GSON = new ExampleGsonNode();
+
+    @GetByPath("$.name")
+    String name(JsonElement root);
+}
+```
+
+The declaration is local to generated code. Runtime operations and fallback still require the SPI registration described above. See [Compiled APIs](/docs/compiled#extension-scope).
+
 **API Reference (latest release):** [ExternalNode](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/external/ExternalNode.html) · [ExternalProvider](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/external/ExternalProvider.html) · [ExternalRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/external/ExternalRegistry.html)
