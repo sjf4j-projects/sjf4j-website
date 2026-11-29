@@ -1,7 +1,7 @@
 ---
 title: "Value Codecs"
 description: "为业务 Java 类型定义、注册和发现 SJF4J ValueCodec，支持命名格式和 Compiled Binding。"
-translationSourceSha: "3f1b7616e97168c58c1c5178db9dbd30f9d1cb5e"
+translationSourceSha: "aab3beebb2046d6fd24905a8f020b81d2b3e4185"
 ---
 
 # Value Codecs {#value-codecs}
@@ -51,10 +51,10 @@ interface AppCodecs {
 
 ## Runtime 注册 {#runtime-registration}
 
-在应用启动时、SJF4J 分析相关类型之前注册 Codec 接口：
+在应用启动时、SJF4J 分析相关类型之前逐个注册 Codec 实例：
 
 ```java
-ValueRegistry.register(AppCodecs.class);
+ValueRegistry.register(AppCodecs.ORDER_ID, "", false);
 
 Sjf4j sjf4j = new Sjf4j();
 OrderId id = sjf4j.fromJson("\"A-42\"", OrderId.class);
@@ -65,7 +65,7 @@ Runtime 注册全局生效。
 
 ## 命名格式 {#named-formats}
 
-使用 `@NodeValue` 在 Codec 字段上声明命名格式：
+对于 Compiled API，使用 `@NodeValue` 在 Codec 字段上声明命名格式：
 
 ```java
 interface AppCodecs {
@@ -83,6 +83,12 @@ interface AppCodecs {
 }
 ```
 
+对于 Runtime API，使用前显式注册命名格式：
+
+```java
+ValueRegistry.register(AppCodecs.PREFIXED, "prefixed", false);
+```
+
 可以按属性指定格式，也可以为 Runtime 实例配置：
 
 ```java
@@ -96,7 +102,7 @@ Sjf4j sjf4j = Sjf4j.builder()
         .build();
 ```
 
-未命名的 Codec 为默认实现。使用 `@NodeValue(format = "...", defaultCodec = true)` 可声明命名默认格式。单个接口内不允许重复格式或多个默认 Codec。
+Compiled API 中，未命名的 Codec 为默认实现，使用 `@NodeValue(format = "...", defaultCodec = true)` 可声明命名默认格式。单个接口内不允许重复格式或多个默认 Codec。Runtime API 中，第一个注册的 Codec 为默认实现，后续注册可通过 `forceDefault = true` 替换默认实现。
 
 ## Compiled 使用方式 {#compiled-usage}
 
