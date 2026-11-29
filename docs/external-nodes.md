@@ -7,6 +7,15 @@ description: "Use native JSON tree models directly with SJF4J and learn how to a
 
 An `ExternalNode` adapter brings a third-party JSON tree into SJF4J's **OBNT (Object-Based Node Tree)** model. Structural APIs operate on native objects without converting them into Maps, Lists, or POJOs.
 
+## Adapter Contract
+
+- `N` is the common root type of a homogeneous native JSON tree, not `Object`.
+- Every existing child is a non-null `N`, including a native JSON null. Java `null` means a missing child.
+- Structural reads and traversal preserve native nodes. Scalar extraction can return Java `null` for native JSON null.
+- Node arguments are non-null. Supported writes canonicalize Java `null` to native JSON null and reject incompatible values or shapes with `NodeException`.
+
+The contract is shared by all adapters; creation, mutation, and other operations remain optional. Non-standard native nodes may be classified as `JsonType.UNKNOWN`.
+
 ## Supported Native Models
 
 | Library | Native node type |
@@ -22,6 +31,7 @@ The matching SJF4J backend module already supplies the adapter. See [Backends & 
 
 ```java
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 JsonObject user = new JsonObject();
 user.addProperty("name", "Alice");
@@ -77,12 +87,14 @@ public final class ExampleGsonNode implements ExternalNode<JsonElement> {
     }
 
     @Override
-    public Object getInObject(JsonElement node, String key) {
+    public JsonElement getInObject(JsonElement node, String key) {
+        if (!node.isJsonObject()) throw new NodeException("expected object node");
         return node.getAsJsonObject().get(key);
     }
 
     @Override
-    public Object putInObject(JsonElement node, String key, Object value) {
+    public JsonElement putInObject(JsonElement node, String key, Object value) {
+        if (!node.isJsonObject()) throw new NodeException("expected object node");
         if (value != null && !(value instanceof JsonElement)) {
             throw new NodeException("expected a Gson JsonElement");
         }
@@ -150,7 +162,7 @@ interface ExampleNavigator {
     ExternalNode<JsonElement> GSON = new ExampleGsonNode();
 
     @GetByPath("$.name")
-    String name(JsonElement root);
+    JsonElement name(JsonElement root);
 }
 ```
 

@@ -323,7 +323,7 @@ public final class UserId {
 
 ### ExternalNode 集成 {#external-node-integration}
 
-`ExternalNode<N>` 将后端原生 JSON 树和其他结构化表示接入 OBNT。同一个适配器可以将不同实例暴露为 Object Node、Array Node 或 Value Node。
+`ExternalNode<N>` 将同构原生 JSON 树接入 OBNT。所有存在的子节点均为非空的 `N`，包括原生 JSON null；Java `null` 表示子节点不存在。同一适配器可以表示对象、数组或值节点。
 
 适配器声明支持的节点类型与 JSON 形态，并实现相应的访问、迭代、修改、转换和复制操作。这样无需强制提前将原生树转换成 Map/List。**并非所有操作都会自动获得支持**；未实现的适配器操作可能明确失败。
 

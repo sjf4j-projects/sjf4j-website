@@ -8,6 +8,15 @@ translationSourceSha: "aa4f1ff2b717ddfbfc4350307982bcd8dac80f3e"
 
 `ExternalNode` 适配器可以将第三方 JSON 树接入 SJF4J 的 **OBNT (Object-Based Node Tree)** 模型。结构化 API 直接操作原生对象，无需转换成 Map、List 或 POJO。
 
+## 适配器契约 {#adapter-contract}
+
+- `N` 是同构原生 JSON 树的公共根类型，不能是 `Object`。
+- 所有存在的子节点均为非空的 `N`，包括原生 JSON null；Java `null` 表示子节点不存在。
+- 结构读取和遍历保留原生节点。标量提取可将原生 JSON null 转换为 Java `null`。
+- 待操作节点参数非空。受支持的写入将 Java `null` 规范化为原生 JSON null，不兼容的值或形态抛出 `NodeException`。
+
+所有适配器遵循相同的契约；创建、修改等操作仍是可选能力。非标准原生节点可归类为 `JsonType.UNKNOWN`。
+
 ## 支持的原生模型 {#supported-native-models}
 
 | 第三方库 | 原生节点类型 |
@@ -23,6 +32,7 @@ translationSourceSha: "aa4f1ff2b717ddfbfc4350307982bcd8dac80f3e"
 
 ```java
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 JsonObject user = new JsonObject();
 user.addProperty("name", "Alice");
@@ -80,12 +90,14 @@ public final class ExampleGsonNode implements ExternalNode<JsonElement> {
     }
 
     @Override
-    public Object getInObject(JsonElement node, String key) {
+    public JsonElement getInObject(JsonElement node, String key) {
+        if (!node.isJsonObject()) throw new NodeException("expected object node");
         return node.getAsJsonObject().get(key);
     }
 
     @Override
-    public Object putInObject(JsonElement node, String key, Object value) {
+    public JsonElement putInObject(JsonElement node, String key, Object value) {
+        if (!node.isJsonObject()) throw new NodeException("expected object node");
         if (value != null && !(value instanceof JsonElement)) {
             throw new NodeException("expected a Gson JsonElement");
         }
@@ -153,7 +165,7 @@ interface ExampleNavigator {
     ExternalNode<JsonElement> GSON = new ExampleGsonNode();
 
     @GetByPath("$.name")
-    String name(JsonElement root);
+    JsonElement name(JsonElement root);
 }
 ```
 
