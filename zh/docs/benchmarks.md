@@ -49,7 +49,7 @@ translationSourceSha: "33a1425c19f23d4fa6e6fca5b44547a61ce799e3"
 
 <small>v1.5.2-SNAPSHOT · Temurin 25 · JMH · 2026 年 11 月 17 日。比值均在各后端各自的 Runner Job 内计算。</small>
 
-[数据绑定完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding.md)
+[数据绑定完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-benchmark.md)
 
 ## GraalVM Native Image 数据绑定 {#binding-on-graalvm-native-image}
 
@@ -83,7 +83,7 @@ Native Image 与上面的 JVM 基准使用不同的运行时及执行环境。�
 
 <small>v1.5.1-SNAPSHOT · GraalVM Community 25.5.5.0.3 · Native Image -O2 · 2026 年 11 月 11 日。每个测试案例运行 3 个独立的串行 Native 进程；数据来自托管 Runner，属于探索性结果。</small>
 
-[GraalVM Native Image 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-native.md)
+[GraalVM Native Image 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-native-benchmark.md)
 
 ## JSONPath 导航 {#jsonpath-navigation}
 
@@ -104,7 +104,7 @@ SJF4J 可直接在 Map、List、JsonNode 和 POJO 上执行 JSONPath。对于 **
 
 <small>v1.5.3-SNAPSHOT · Temurin 25.0.5.1 · JMH · 2026 年 11 月 28 日。Map/List 和 JsonNode 使用 Intel Xeon 6975P-C，POJO 使用 AMD EPYC 7763。3 个独立 fork，取最快两个的均值；托管 Runner 探索性结果（PR #480，提交 857c5872）。查询执行不包含路径解析。</small>
 
-[本次完整基准运行](https://github.com/sjf4j-projects/sjf4j/actions/runs/46130448820) · [历史基准与测试方法](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path.md)
+[本次完整基准运行](https://github.com/sjf4j-projects/sjf4j/actions/runs/46130448820) · [历史基准与测试方法](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md)
 
 ## JSON Schema 校验 {#json-schema-validation}
 
@@ -124,7 +124,7 @@ JSON Schema 可以直接校验 Java 对象，无须先构建中间 JSON 树。�
 
 <small>v1.5.0 · Temurin 25 · JMH · 2026 年 11 月 9 日 · JSON Schema Draft 2020-12。</small>
 
-[JSON Schema 校验完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema.md)
+[JSON Schema 校验完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
 ## 对象映射 {#object-mapping}
 
@@ -145,7 +145,7 @@ JSON Schema 可以直接校验 Java 对象，无须先构建中间 JSON 树。�
 
 <small>v1.5.1-SNAPSHOT · Temurin 25 · JMH · 2026 年 11 月 12 日。映射测试不包含 JSON Binding 和 JDBC 工作。</small>
 
-[对象映射完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/mapping.md)
+[对象映射完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/mapping-benchmark.md)
 
 ## JDBC 结果映射 {#jdbc-result-mapping}
 
@@ -165,7 +165,7 @@ JSON Schema 可以直接校验 Java 对象，无须先构建中间 JSON 树。�
 
 <small>v1.5.1-SNAPSHOT · Temurin 25 · JMH · 2026 年 11 月 13 日。包括 ResultSet 遍历与对象实例化，不包含 SQL 执行、连接建立或网络 I/O。</small>
 
-[JDBC 结果映射完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/jdbc-mapping.md)
+[JDBC 结果映射完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/jdbc-mapping-benchmark.md)
 
 ## 第三方基准与兼容性测试 {#independent-benchmarks}
 

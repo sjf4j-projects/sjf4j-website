@@ -58,7 +58,7 @@ reads/writes, and 1/10/100KB inputs.
 
 <small>v1.5.2-SNAPSHOT · Temurin 25 · JMH · November 17, 2026. Ratios compare each backend within its own runner job.</small>
 
-[Data Binding Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding.md)
+[Data Binding Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-benchmark.md)
 
 ## Binding on GraalVM Native Image
 
@@ -97,7 +97,7 @@ typically show much smaller differences.
 
 <small>v1.5.1-SNAPSHOT · GraalVM Community 25.5.5.0.3 · Native Image -O2 · November 11, 2026. Three serial native processes per case; exploratory hosted-runner results.</small>
 
-[GraalVM Native Image Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-native.md)
+[GraalVM Native Image Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-native-benchmark.md)
 
 ## JSONPath Navigation
 
@@ -123,7 +123,7 @@ Map/JsonNode/POJO queries.
 
 <small>v1.5.3-SNAPSHOT · Temurin 25.0.5.1 · JMH · November 28, 2026. Intel Xeon 6975P-C for Map/List and JsonNode; AMD EPYC 7763 for POJO. Best 2 Mean of 3 independent forks; exploratory hosted-runner results (PR #480, commit 857c5872). Query execution excludes path parsing.</small>
 
-[Full benchmark run](https://github.com/sjf4j-projects/sjf4j/actions/runs/46130448820) · [Historical benchmarks and methodology](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path.md)
+[Full benchmark run](https://github.com/sjf4j-projects/sjf4j/actions/runs/46130448820) · [Historical benchmarks and methodology](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md)
 
 ## JSON Schema Validation
 
@@ -151,7 +151,7 @@ to illustrate the combined compiled path, not to claim equivalent validation wor
 
 <small>v1.5.0 · Temurin 25 · JMH · November 9, 2026 · JSON Schema Draft 2020-12.</small>
 
-[JSON Schema Validation Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema.md)
+[JSON Schema Validation Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
 ## Object Mapping
 
@@ -177,7 +177,7 @@ Order workload exercises nested Beans, Maps, JsonObjects, and list conversion.
 
 <small>v1.5.1-SNAPSHOT · Temurin 25 · JMH · November 12, 2026. Mapping excludes JSON binding and JDBC work.</small>
 
-[Object Mapping Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/mapping.md)
+[Object Mapping Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/mapping-benchmark.md)
 
 ## JDBC Result Mapping
 
@@ -203,7 +203,7 @@ that result is specific to `DataClassRowMapper` on this fixture.
 
 <small>v1.5.1-SNAPSHOT · Temurin 25 · JMH · November 13, 2026. Includes ResultSet traversal and object materialization; excludes SQL execution, connection setup, and network I/O.</small>
 
-[JDBC Result Mapping Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/jdbc-mapping.md)
+[JDBC Result Mapping Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/jdbc-mapping-benchmark.md)
 
 ## Independent Benchmarks
 

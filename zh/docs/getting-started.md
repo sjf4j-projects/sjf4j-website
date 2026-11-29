@@ -319,25 +319,25 @@ class UserService {
 SJF4J 通过 [JMH](https://github.com/openjdk/jmh) 基准测试和独立对比评估性能与标准兼容性。
 
 **JSON Binding**
-- [Binding Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding.md) — 原生 JSON 后端与 Runtime、Compiled 的对比。
-- [Binding Native Image Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-native.md) — GraalVM AOT 环境下，原生库绑定与 Runtime、Compiled 的对比。
+- [Binding Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-benchmark.md) — 原生 JSON 后端与 Runtime、Compiled 的对比。
+- [Binding Native Image Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-native-benchmark.md) — GraalVM AOT 环境下，原生库绑定与 Runtime、Compiled 的对比。
 - [🔗 Java JSON Benchmark](https://github.com/fabienrenaud/java-json-benchmark) — 独立的 JSON 库基准测试。
 
 **JSONPath Navigation**
-- [JSONPath Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path.md) — Jayway JsonPath 与 Runtime、Compiled 的对比。
+- [JSONPath Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md) — Jayway JsonPath 与 Runtime、Compiled 的对比。
 - [🔗 JSONPath Comparison](https://cburgmer.github.io/json-path-comparison/) — 不同实现的规范兼容性对比。
 
 **JSON Schema Validation**
-- [JSON Schema Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema.md) — NetworkNT 与 Runtime、Compiled 的对比，包括往返处理性能。
+- [JSON Schema Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md) — NetworkNT 与 Runtime、Compiled 的对比，包括往返处理性能。
 - [🔗 Creek Service](https://www.creekservice.org/json-schema-validation-comparison/) — 独立的 JVM 校验基准测试。
 - [🔗 Bowtie](https://bowtie.report/) — 跨语言 JSON Schema 标准兼容性测试。
 
 **Object Mapping**
-- [Object Mapping Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/mapping.md) — MapStruct 与 CompiledMapper 的对比。
+- [Object Mapping Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/mapping-benchmark.md) — MapStruct 与 CompiledMapper 的对比。
 - [🔗 Java Object Mapper Benchmark](https://github.com/arey/java-object-mapper-benchmark) — 独立的 Java 对象映射框架比较。
 
 **JDBC Result Mapping**
-- [JDBC Mapping Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/jdbc-mapping.md) — Spring JDBC、MyBatis 与 CompiledJdbcMapper 的对比。
+- [JDBC Mapping Full Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/jdbc-mapping-benchmark.md) — Spring JDBC、MyBatis 与 CompiledJdbcMapper 的对比。
 
 了解更多 → [Benchmarks](/docs/benchmarks)
 
