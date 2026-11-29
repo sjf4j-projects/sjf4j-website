@@ -18,10 +18,10 @@ translationSourceSha: "79382b0f298ac2f72e9e4ed8ea7feb2743c47164"
 | 异构对象 | `ExternalNode<Document, Object>` |
 | 纯标量节点 | `ExternalNode<MyString, Object>` |
 
-只有 `nodeType()`、`childType()` 和 `jsonType()` 是必需方法。适配器不必支持所有 JSON 形态。
+适配器必须声明 `nodeType()`、`childType()` 和 `jsonType()`，其他操作取决于支持的形态。同一发现作用域内，适配器根类型不得重叠，每种节点类型最多匹配一个适配器。
 
 - 结构读取保留原生表示。存在的 JSON null 可以是 Java `null` 或原生 null 节点；通过 presence 信息区分节点缺失。
-- 待操作节点参数非空。值转换将 JSON null 转为 Java `null`；`createValueNode()` 只接受非空标量。同类型直接返回及复制保留原生节点。
+- 待操作节点参数非空。Mapping 和 Binding 由框架处理 null 转换；`createValueNode()` 只接受非空标量。若适配器支持原生 JSON null，其 `toString()`、`toNumber()` 和 `toBoolean()` 对该节点必须返回 Java `null`。同类型直接返回及复制保留原生节点。
 - 写入 Java `null` 时采用容器自身的 JSON null 表示。
 - 默认 `convertContainer()` 将子节点转换为 `childType()`；不可变容器或有特殊成员约束的适配器可以覆盖该方法。
 
@@ -65,7 +65,7 @@ Nodes.putInObject(user, "active", new JsonPrimitive(true));
 
 ### 1. 实现 ExternalNode {#1-implement-externalnode}
 
-针对第三方库的根节点类型实现 `ExternalNode<N, C>`。只有 `nodeType()`、`childType()` 和 `jsonType()` 是必需方法；按需实现其他操作。
+针对第三方库的根节点类型实现 `ExternalNode<N, C>`。实现三个类型方法及所支持形态需要的操作。
 
 ```java
 // ExampleGsonNode.java

@@ -17,10 +17,10 @@ An `ExternalNode` adapter brings a third-party JSON tree into SJF4J's **OBNT (Ob
 | Heterogeneous object | `ExternalNode<Document, Object>` |
 | Scalar-only node | `ExternalNode<MyString, Object>` |
 
-Only `nodeType()`, `childType()` and `jsonType()` are mandatory. An adapter need not support every JSON shape.
+Every adapter declares `nodeType()`, `childType()` and `jsonType()`. Other operations depend on its supported shapes. Adapter roots must not overlap within one discovery scope; each node type may match only one adapter.
 
 - Structural reads preserve native representations. A present JSON null may be Java `null` or a native null node; use presence metadata to distinguish it from a missing member.
-- Node arguments are non-null. Value conversion maps JSON null to Java `null`; `createValueNode()` accepts only non-null scalars. Identity and copy preserve native nodes.
+- Node arguments are non-null. Mapping and binding handle null conversion; `createValueNode()` accepts only non-null scalars. An adapter exposing native JSON null must return Java `null` from `toString()`, `toNumber()` and `toBoolean()` for that node. Identity and copy preserve native nodes.
 - Writes store Java `null` using the container's own JSON null representation.
 - Default `convertContainer()` converts children to `childType()`; adapters can override it for immutable containers or member-specific constraints.
 
@@ -62,7 +62,7 @@ To try the example independently, include `sjf4j-core` and the Gson library, *wi
 
 ### 1. Implement ExternalNode
 
-Implement `ExternalNode<N, C>` for the library's root node type. Only `nodeType()`, `childType()` and `jsonType()` are mandatory; implement the operations you want to expose.
+Implement `ExternalNode<N, C>` for the library's root node type. Implement the three type methods and operations required by the supported shapes.
 
 ```java
 // ExampleGsonNode.java

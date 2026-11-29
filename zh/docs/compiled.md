@@ -117,7 +117,7 @@ interface OrderBinder extends AppExtensions {
 }
 ```
 
-只扫描当前 Compiled 接口及其父接口，不扫描无关接口。Codec 格式和 ExternalNode 根类型不得存在歧义；RegexEngine 只能声明一个。
+只扫描当前 Compiled 接口及其父接口，不扫描无关接口。Codec 格式不得存在歧义，ExternalNode 根类型不得重叠，RegexEngine 只能声明一个。
 
 ## Runtime API 与 Compiled API {#runtime-vs-compiled}
 

@@ -116,7 +116,7 @@ interface OrderBinder extends AppExtensions {
 }
 ```
 
-Only the compiled interface and its superinterfaces are searched. Unrelated interfaces are not scanned. Codec formats and external root types must be unambiguous; only one regex engine may be declared.
+Only the compiled interface and its superinterfaces are searched. Unrelated interfaces are not scanned. Codec formats must be unambiguous, external adapter roots must not overlap, and only one regex engine may be declared.
 
 ## Runtime vs. Compiled
 
