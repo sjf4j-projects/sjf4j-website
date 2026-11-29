@@ -79,6 +79,45 @@ Generated Java uses the interface name with an `_Impl` suffix and appears in the
 
 Open the generated `UserNavigator_Impl.java` to inspect the actual code. It is regular Java source, so you can debug it with ordinary IDE tooling.
 
+## Custom Extensions
+
+Declare `ValueCodec<V, R>`, `ExternalNode<N>`, or `RegexEngine` fields directly on a compiled interface. The processor discovers them by type, without registration or an additional annotation.
+
+```java
+@CompiledBinder
+interface OrderBinder {
+    ValueCodec<Money, String> MONEY = MoneyCodecs.TEXT;
+
+    @Read Order read(String json);
+    @Write String write(Order order);
+}
+```
+
+| Compiled API | [ValueCodec](/docs/value-codecs) | [ExternalNode](/docs/external-nodes) | [RegexEngine](/docs/validating#custom-regex-engines) |
+| --- | --- | --- | --- |
+| Binder | ✓ | ✓ | — |
+| Mapper | ✓ | ✓ | — |
+| JDBC Mapper | ✓ | — | — |
+| Navigator | ✓ | ✓ | ✓ |
+| Validator | ✓ | ✓ | ✓ |
+
+### Sharing extensions
+
+Use ordinary Java interface inheritance to share extension fields:
+
+```java
+interface AppExtensions {
+    ValueCodec<Money, String> MONEY = MoneyCodecs.TEXT;
+}
+
+@CompiledBinder
+interface OrderBinder extends AppExtensions {
+    @Read Order read(String json);
+}
+```
+
+Only the compiled interface and its superinterfaces are searched. Unrelated interfaces are not scanned. Codec formats and external root types must be unambiguous; only one regex engine may be declared.
+
 ## Runtime vs. Compiled
 
 Choose the API style based on how much of the operation is known before execution:
@@ -93,6 +132,18 @@ Choose the API style based on how much of the operation is known before executio
 
 Both operate on SJF4J's [OBNT (Object-Based Node Tree)](/docs/modeling), so adopting compiled APIs does not require adopting a separate Java object model.
 
+### Extension scope
+
+Both API styles share OBNT, but resolve extensions independently:
+
+| Extension | Compiled execution | Runtime execution |
+| --- | --- | --- |
+| ValueCodec | Interface fields and built-ins | ValueRegistry |
+| ExternalNode | Interface fields and built-ins | ExternalRegistry |
+| RegexEngine | Selected engine | Runtime-configured engine |
+
+Generated code references interface-local extensions directly. These declarations do not register anything globally. Runtime type metadata is resolved and cached independently by `TypeRegistry`.
+
 ### Compilation limits and fallback
 
 **Not every runtime feature can be generated as direct Java code.** Unsupported operations may produce compiler diagnostics rather than silently changing behavior.
@@ -102,7 +153,11 @@ Fallback is **capability-specific**, not a universal switch. For example:
 - `@CompiledNavigator(fallback = true)` permits runtime evaluation for certain `@FindByPath` filters.
 - `@CompiledValidator(fallback = true)` can delegate unsupported schema checks to the runtime `SchemaPlan`; its default is `false`, which rejects unsupported constructs during compilation.
 
-These options do not mean every dynamic expression or conversion can be compiled or automatically delegated. Consult the relevant feature guide when deciding between runtime execution and generated code.
+Fallback uses Runtime semantics, including any generated code that delegates type resolution to `TypeRegistry`. Interface-local value codecs and external node adapters are not propagated. Register them separately if the same behavior is needed at runtime.
+
+Regex engines are an exception: generated predicates and their runtime fallback use the same selected engine.
+
+Consult the relevant feature guide for operation-specific compilation limits.
 
 ## Performance
 
