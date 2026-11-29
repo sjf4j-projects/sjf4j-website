@@ -311,12 +311,12 @@ public final class UserId {
 
     @RawToValue
     public static UserId fromRaw(String raw) {
-        return raw == null ? null : new UserId(raw);
+        return new UserId(raw);
     }
 }
 ```
 
-This makes `UserId` a logical value node, serialized here as a JSON string rather than as an object with a `value` property.
+This makes `UserId` a logical value node, serialized here as a JSON string rather than as an object with a `value` property. Both conversion methods accept and return non-null values only; SJF4J handles null without invoking them.
 
 For reusable or multi-format conversions, SJF4J also supports `ValueCodec` registrations. A codec's raw Map/List representation is an **encoding choice**, not a change to the logical node category. See [Value Codecs](/docs/value-codecs) for registration, named formats, and extension examples.
 

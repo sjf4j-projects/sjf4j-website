@@ -1,7 +1,7 @@
 ---
 title: "对象模型（OBNT）"
 description: "了解 SJF4J 的 OBNT 对象模型、Java 类型表示、节点操作及扩展方式。"
-translationSourceSha: "6db306aacf3caca9df64973773c7e3ee158faeca"
+translationSourceSha: "e5c0fc311c17443904b145260f2e3ca4caa2d98e"
 ---
 
 # OBNT (Object-Based Node Tree)
@@ -312,12 +312,12 @@ public final class UserId {
 
     @RawToValue
     public static UserId fromRaw(String raw) {
-        return raw == null ? null : new UserId(raw);
+        return new UserId(raw);
     }
 }
 ```
 
-这样 `UserId` 就成为 Value Node，序列化为 JSON 字符串，而不是带 `value` 属性的对象。
+这样 `UserId` 就成为 Value Node，序列化为 JSON 字符串，而不是带 `value` 属性的对象。两个转换方向均只接受和返回非 null 值，null 由 SJF4J 处理，不调用转换方法。
 
 对于可复用或跨格式的转换，SJF4J 也支持注册 `ValueCodec`。编解码器返回的 Map/List 只是**编码表示**，不会改变逻辑节点类别。注册方式、命名格式和扩展示例详见 [Value Codecs](/docs/value-codecs)。
 
