@@ -1,7 +1,7 @@
 ---
 title: "External Nodes"
 description: "直接使用第三方库的原生 JSON 树，并通过 ExternalNode 适配器扩展 SJF4J 的 OBNT 模型。"
-translationSourceSha: "aa4f1ff2b717ddfbfc4350307982bcd8dac80f3e"
+translationSourceSha: "79382b0f298ac2f72e9e4ed8ea7feb2743c47164"
 ---
 
 # External Nodes {#external-nodes}

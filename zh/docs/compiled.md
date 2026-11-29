@@ -1,7 +1,7 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "64f0a468e22b4a525f805e7ce071fdae9836a0f5"
+translationSourceSha: "2b60b49430a38a65f9a2c418f0497af5a85164a3"
 ---
 
 # Compiled APIs {#compiled-apis}

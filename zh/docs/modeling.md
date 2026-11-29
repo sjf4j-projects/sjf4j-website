@@ -1,7 +1,7 @@
 ---
 title: "对象模型（OBNT）"
 description: "了解 SJF4J 的 OBNT 对象模型、Java 类型表示、节点操作及扩展方式。"
-translationSourceSha: "e5c0fc311c17443904b145260f2e3ca4caa2d98e"
+translationSourceSha: "e8ce274a7d28b8203446d6b7a42029b4c53cf898"
 ---
 
 # OBNT (Object-Based Node Tree)
