@@ -183,7 +183,7 @@ For Compiled validators, `@ValidJsonSchema` may instead appear on a method or pa
 
 ## Security & Resource Limits {#security-resource-limits}
 
-When processing untrusted schemas or data, limit resource consumption during schema planning and Runtime validation. All limits default to `0` (disabled). The values below are examples.
+When processing untrusted schemas or data, limit resource consumption during schema planning and Runtime validation. Numeric planning and evaluation limits default to `0` (disabled); regex guards are enabled separately by default. The numeric values below are examples.
 
 ### Schema Planning Limits
 
@@ -225,6 +225,110 @@ ValidationResult result = plan.validate(user, options);
 Exhausting an evaluation limit aborts validation: `validate()` returns a failed result, `isValid()` returns `false`, and `requireValid()` throws `ValidationException`.
 
 These options apply to the Runtime `SchemaPlan` API, not directly generated Compiled validation code.
+
+### Regex Safety {#regex-safety}
+
+JSON Schema `pattern` and `patternProperties` use a pluggable `RegexEngine`. By default, SJF4J uses `Ecma262RegexEngine.DEFAULT`: a JDK-based engine with ECMA-262 compatibility adjustments and `RegexGuard.DEFAULT` enabled. The guard examines the original expression before normalization and compilation.
+
+The default guard applies these checks:
+
+| Check | Default policy |
+| --- | --- |
+| Expression length | At most 4096 UTF-16 code units |
+| Group nesting | At most 32 levels |
+| Numeric repetition bounds | At most 10000, including `{n}`, `{n,m}` and `{n,}` |
+| Nested unbounded repetitions | Reject groups containing unbounded repetitions when the group itself is repeated without a bound, e.g. `(a+)+` |
+| Adjacent unbounded repetitions | Reject repeated occurrences of the same simple atom, e.g. `.*.*` or `a*a+` |
+
+A guard rejection throws `RegexRejectedException`; it is not an ordinary assertion failure. For Runtime Schema, constant patterns are compiled during planning. CompiledValidator checks default-engine patterns during annotation processing and stores compiled regexes for reuse in generated code. Guard checks do not run on each match of a precompiled expression.
+
+::: warning
+The guard is a conservative heuristic, not a guarantee against regular expression denial of service (ReDoS). It may reject valid, harmless expressions and does not detect every expensive expression. It does not impose a matching-time budget. Limit untrusted input sizes separately; consider a linear-time engine when accepting arbitrary patterns.
+:::
+
+The guard applies to schema matching keywords, not the `format: regex` syntax check.
+
+### Custom Regex Engines {#custom-regex-engines}
+
+Choose an engine explicitly to change regex semantics or the guard policy:
+
+| Engine | Semantics | Default guard |
+| --- | --- | --- |
+| `RegexEngine.DEFAULT` | JDK | Enabled |
+| `RegexEngine.JDK_ENGINE` | JDK | Disabled |
+| `Ecma262RegexEngine.DEFAULT` | JDK with ECMA-262 compatibility adjustments | Enabled |
+| `Ecma262RegexEngine.JDK_ENGINE` | JDK with ECMA-262 compatibility adjustments | Disabled |
+
+The ECMA-262 adapter covers selected whitespace, control escapes and Unicode property aliases; it is not a complete ECMA-262 implementation. Explicit custom engines receive the original schema expressions, without implicit normalization or a guard.
+
+For Runtime validation, configure the registry's engine:
+
+```java
+import org.sjf4j.schema.Ecma262RegexEngine;
+import org.sjf4j.schema.PlanningOptions;
+import org.sjf4j.schema.SchemaRegistry;
+
+PlanningOptions planning = PlanningOptions.builder()
+        .regexEngine(Ecma262RegexEngine.JDK_ENGINE)
+        .build();
+SchemaRegistry registry = new SchemaRegistry(planning);
+SchemaPlan plan = JsonSchema.fromJson(schemaJson).formulate(registry);
+```
+
+For CompiledValidator, declare one static engine field directly on the interface. It also applies to runtime fallback and referenced schemas:
+
+```java
+@CompiledValidator
+public interface UserValidator {
+    RegexEngine ENGINE = Ecma262RegexEngine.JDK_ENGINE;
+
+    @ValidJsonSchema("{\"pattern\":\"^[a-z]+$\"}")
+    boolean valid(String value);
+}
+```
+
+These examples explicitly disable the default guard; use unguarded JDK engines only for trusted patterns. To attach a policy to an engine, use `guardedBy(RegexGuard.DEFAULT)` or supply a custom `RegexGuard` implementation. A custom guard must throw `RegexRejectedException` on rejection.
+
+**Example: RE2/J.** [RE2/J](https://github.com/google/re2j) provides linear-time regular expression matching and can be integrated without changing SJF4J. Add the dependency to your application:
+
+```kotlin
+implementation("com.google.re2j:re2j:1.8")
+```
+
+The following excerpt shows the adapter's core implementation:
+
+```java
+public final class Re2jRegexEngine implements RegexEngine {
+    @Override
+    public Regex create(String expression, int flags) {
+        final com.google.re2j.Pattern pattern;
+        try {
+            pattern = com.google.re2j.Pattern.compile(
+                    expression, translateFlags(flags));
+        } catch (com.google.re2j.PatternSyntaxException e) {
+            throw new IllegalArgumentException(e.getMessage(), e);
+        }
+
+        return new Regex() {
+            @Override
+            public boolean matches(String input) {
+                return pattern.matcher(input).matches();
+            }
+
+            @Override
+            public boolean find(String input) {
+                return pattern.matcher(input).find();
+            }
+        };
+    }
+
+    // See the complete example for translateFlags().
+}
+```
+
+Replace the engine in either configuration example with `new Re2jRegexEngine()`. The adapter translates the JDK `CASE_INSENSITIVE`, `MULTILINE` and `DOTALL` flags and rejects other flags. RE2/J does not support backreferences or lookaround, and its dialect is not identical to JDK or ECMA-262. Unsupported expressions are reported instead of falling back to JDK. A guard may still be attached to limit expression complexity.
+
+See the complete [RE2/J adapter](https://github.com/sjf4j-projects/sjf4j/blob/86849880279b772dcbc3527e13a09846d83092e0/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) and [integration tests](https://github.com/sjf4j-projects/sjf4j/blob/86849880279b772dcbc3527e13a09846d83092e0/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) in Testbench. RE2/J is not a production dependency of SJF4J.
 
 ## Compliance and Performance
 

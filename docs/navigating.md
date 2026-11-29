@@ -370,6 +370,33 @@ When `@CompiledNavigator(fallback = true)` is set, a `@FindByPath` filter predic
 
 For annotation processing setup, see [Installation](/docs/installation). For code generation and instance lifecycle, see [Compiled APIs](/docs/compiled).
 
+## Regex Safety {#regex-safety}
+
+JSONPath's `=~`, `match()` and `search()` use `RegexEngine.DEFAULT` (JDK regex with `RegexGuard.DEFAULT` enabled). The guard checks expressions before compilation; rejection throws `RegexRejectedException` rather than returning a mismatch.
+
+Constant expressions are compiled when the path is parsed or the generated navigator is initialized. With dynamic `match()` or `search()` arguments, the guard and compilation run during evaluation.
+
+A custom engine can be selected for a Runtime path:
+
+```java
+RegexEngine engine = RegexEngine.JDK_ENGINE; // Unguarded; trusted patterns only
+JsonPath path = JsonPath.parse("$.users[?@.name =~ /^A/i]", engine);
+```
+
+For Compiled navigation, declare one static engine field on the interface:
+
+```java
+@CompiledNavigator
+public interface UserNavigator {
+    RegexEngine ENGINE = new Re2jRegexEngine();
+
+    @FindByPath("$.users[?@.name =~ /^A/i]")
+    List<Object> findUsers(Object root);
+}
+```
+
+See [Regex Safety](./validating#regex-safety) for default guard rules and limitations, and [Custom Regex Engines](./validating#custom-regex-engines) for the RE2/J adapter and custom engine configuration.
+
 ## Performance
 
 SJF4J provides runtime JSONPath navigation and compile-time generated alternatives. Their performance depends on the path, object representation, and workload; compiled navigation can reduce overhead substantially for statically typed POJO access.
