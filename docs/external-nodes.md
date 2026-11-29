@@ -131,10 +131,28 @@ public final class ExampleGsonNode implements ExternalNode<JsonElement, JsonElem
         }
         throw new NodeException("expected a Gson string node");
     }
+
+    @Override
+    public Number toNumber(JsonElement node) {
+        if (node.isJsonNull()) return null;
+        if (node.isJsonPrimitive() && node.getAsJsonPrimitive().isNumber()) {
+            return node.getAsNumber();
+        }
+        throw new NodeException("expected a Gson number node");
+    }
+
+    @Override
+    public Boolean toBoolean(JsonElement node) {
+        if (node.isJsonNull()) return null;
+        if (node.isJsonPrimitive() && node.getAsJsonPrimitive().isBoolean()) {
+            return node.getAsBoolean();
+        }
+        throw new NodeException("expected a Gson boolean node");
+    }
 }
 ```
 
-This minimal adapter supports type classification, direct object lookup/mutation, and string conversion. Implement additional operations (array access, traversal, copying, and access metadata) as needed. Unimplemented operations fail fast.
+This minimal adapter supports type classification, direct object lookup/mutation, and scalar extraction. Implement additional operations (array access, traversal, copying, and access metadata) as needed. Unimplemented operations fail fast.
 
 ### 2. Provide the adapter
 

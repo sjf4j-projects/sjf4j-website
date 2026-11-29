@@ -134,10 +134,28 @@ public final class ExampleGsonNode implements ExternalNode<JsonElement, JsonElem
         }
         throw new NodeException("expected a Gson string node");
     }
+
+    @Override
+    public Number toNumber(JsonElement node) {
+        if (node.isJsonNull()) return null;
+        if (node.isJsonPrimitive() && node.getAsJsonPrimitive().isNumber()) {
+            return node.getAsNumber();
+        }
+        throw new NodeException("expected a Gson number node");
+    }
+
+    @Override
+    public Boolean toBoolean(JsonElement node) {
+        if (node.isJsonNull()) return null;
+        if (node.isJsonPrimitive() && node.getAsJsonPrimitive().isBoolean()) {
+            return node.getAsBoolean();
+        }
+        throw new NodeException("expected a Gson boolean node");
+    }
 }
 ```
 
-这个最小适配器支持节点类型识别、直接读取或修改对象属性，以及字符串转换。可以根据需要增加数组访问、遍历、复制和访问元数据等操作。未实现的操作会直接失败。
+这个最小适配器支持节点类型识别、直接读取或修改对象属性，以及标量提取。可以根据需要增加数组访问、遍历、复制和访问元数据等操作。未实现的操作会直接失败。
 
 ### 2. 提供适配器 {#2-provide-the-adapter}
 
