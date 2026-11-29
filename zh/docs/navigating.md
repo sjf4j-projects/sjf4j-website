@@ -382,7 +382,7 @@ JSONPath 的 `=~`、`match()` 和 `search()` 默认使用 `RegexEngine.DEFAULT`�
 Runtime Path 可显式指定 Engine：
 
 ```java
-RegexEngine engine = RegexEngine.JDK_ENGINE; // 无 Guard，仅用于可信正则
+RegexEngine engine = RegexEngine.JDK_ENGINE; // Unguarded; trusted patterns only
 JsonPath path = JsonPath.parse("$.users[?@.name =~ /^A/i]", engine);
 ```
 

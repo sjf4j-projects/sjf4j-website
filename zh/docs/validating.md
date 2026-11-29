@@ -323,7 +323,7 @@ public final class Re2jRegexEngine implements RegexEngine {
         };
     }
 
-    // translateFlags() 参见完整示例。
+    // See the complete example for translateFlags().
 }
 ```
 
