@@ -17,7 +17,7 @@ An `ExternalNode` adapter brings a third-party JSON tree into SJF4J's **OBNT (Ob
 | Heterogeneous object | `ExternalNode<Document, Object>` |
 | Scalar-only node | `ExternalNode<MyString, Object>` |
 
-Every adapter declares `nodeType()`, `childType()` and `jsonType()`. Other operations depend on its supported shapes. Adapter roots must not overlap within one discovery scope; each node type may match only one adapter.
+Every adapter declares `nodeType()`, `childType()` and `jsonType()`. Other operations depend on its supported shapes. Adapter roots must not overlap within one discovery scope; each node type may match only one adapter. Native OBNT types cannot be adapter roots.
 
 - Structural reads preserve native representations. A present JSON null may be Java `null` or a native null node; use presence metadata to distinguish it from a missing member.
 - Node arguments are non-null. Mapping and binding handle null conversion; `createValueNode()` accepts only non-null scalars. An adapter exposing native JSON null must return Java `null` from `toString()`, `toNumber()` and `toBoolean()` for that node. Identity and copy preserve native nodes.
@@ -171,7 +171,7 @@ public final class ExampleGsonProvider implements ExternalProvider {
 }
 ```
 
-If the native library is optional, check whether it is available before constructing the adapter; return `null` only when the library is absent. Keep the provider class itself loadable without that optional dependency.
+With a required library dependency, return the adapter directly. If the native library is optional, check whether it is available before constructing the adapter; return `null` only when the library is absent. Keep the provider class itself loadable without that optional dependency.
 
 ### 3. Registration via SPI
 

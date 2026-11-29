@@ -1,7 +1,7 @@
 ---
 title: "External Nodes"
 description: "直接使用第三方库的原生 JSON 树，并通过 ExternalNode 适配器扩展 SJF4J 的 OBNT 模型。"
-translationSourceSha: "265fcfd9c50ea71528c80664889e60fec2f30f2b"
+translationSourceSha: "9fb7b098721ad37163f79d05f65498e79f998390"
 ---
 
 # External Nodes {#external-nodes}
@@ -18,7 +18,7 @@ translationSourceSha: "265fcfd9c50ea71528c80664889e60fec2f30f2b"
 | 异构对象 | `ExternalNode<Document, Object>` |
 | 纯标量节点 | `ExternalNode<MyString, Object>` |
 
-适配器必须声明 `nodeType()`、`childType()` 和 `jsonType()`，其他操作取决于支持的形态。同一发现作用域内，适配器根类型不得重叠，每种节点类型最多匹配一个适配器。
+适配器必须声明 `nodeType()`、`childType()` 和 `jsonType()`，其他操作取决于支持的形态。同一发现作用域内，适配器根类型不得重叠，每种节点类型最多匹配一个适配器。原生 OBNT 类型不能作为适配器根类型。
 
 - 结构读取保留原生表示。存在的 JSON null 可以是 Java `null` 或原生 null 节点；通过 presence 信息区分节点缺失。
 - 待操作节点参数非空。Mapping 和 Binding 由框架处理 null 转换；`createValueNode()` 只接受非空标量。若适配器支持原生 JSON null，其 `toString()`、`toNumber()` 和 `toBoolean()` 对该节点必须返回 Java `null`。同类型直接返回及复制保留原生节点。
@@ -174,7 +174,7 @@ public final class ExampleGsonProvider implements ExternalProvider {
 }
 ```
 
-如果原生库是可选依赖，请在创建适配器前检测其可用性；只有在库缺失时才返回 `null`。Provider 类自身应当能够在未安装可选库的情况下加载。
+如果原生库是必需依赖，直接返回适配器即可。如果原生库是可选依赖，请在创建适配器前检测其可用性；只有在库缺失时才返回 `null`。Provider 类自身应当能够在未安装可选库的情况下加载。
 
 ### 3. 通过 SPI 注册 {#3-registration-via-spi}
 
