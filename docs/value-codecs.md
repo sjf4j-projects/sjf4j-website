@@ -56,7 +56,7 @@ Register the codec interface during application startup, before SJF4J analyzes t
 ValueRegistry.register(AppCodecs.class);
 
 Sjf4j sjf4j = new Sjf4j();
-OrderId id = sjf4j.fromJson("\\\"A-42\\\"", OrderId.class);
+OrderId id = sjf4j.fromJson("\"A-42\"", OrderId.class);
 String json = sjf4j.toJsonString(id); // "A-42"
 ```
 
