@@ -368,7 +368,7 @@ Compiled navigation **does not delegate the entire path to the runtime evaluator
 
 When `@CompiledNavigator(fallback = true)` is set, a `@FindByPath` filter predicate may use a cached runtime `FilterExpr` while the surrounding traversal remains generated. This is **not** a whole-path fallback; unsupported operations fail at compile time.
 
-For annotation processing setup, see [Installation](/docs/installation). For code generation and instance lifecycle, see [Compiled APIs](/docs/compiled).
+Declare custom value codecs, external node adapters, and a regex engine as interface fields. See [Compiled APIs](/docs/compiled#extension-scope) for extension scope and fallback rules, and [Installation](/docs/installation) for annotation processing setup.
 
 ## Regex Safety {#regex-safety}
 
