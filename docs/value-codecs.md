@@ -50,10 +50,10 @@ interface AppCodecs {
 
 ## Runtime Registration
 
-Register the codec interface during application startup, before SJF4J analyzes the affected types:
+Register each codec instance during application startup, before SJF4J analyzes the affected types:
 
 ```java
-ValueRegistry.register(AppCodecs.class);
+ValueRegistry.register(AppCodecs.ORDER_ID, "", false);
 
 Sjf4j sjf4j = new Sjf4j();
 OrderId id = sjf4j.fromJson("\"A-42\"", OrderId.class);
@@ -64,7 +64,7 @@ Runtime registration is global.
 
 ## Named Formats
 
-Use `@NodeValue` on a codec field to declare a named representation:
+For Compiled APIs, use `@NodeValue` on a codec field to declare a named representation:
 
 ```java
 interface AppCodecs {
@@ -82,6 +82,12 @@ interface AppCodecs {
 }
 ```
 
+For Runtime APIs, register the named format explicitly before use:
+
+```java
+ValueRegistry.register(AppCodecs.PREFIXED, "prefixed", false);
+```
+
 Select a format on a property or configure a Runtime instance:
 
 ```java
@@ -95,7 +101,7 @@ Sjf4j sjf4j = Sjf4j.builder()
         .build();
 ```
 
-An unnamed codec is the default. Use `@NodeValue(format = "...", defaultCodec = true)` to declare a named default. Duplicate formats and multiple defaults in one interface are rejected.
+For Compiled APIs, an unnamed codec is the default; `@NodeValue(format = "...", defaultCodec = true)` declares a named default. Duplicate formats and multiple defaults in one interface are rejected. For Runtime APIs, the first registered codec is the default unless a later registration sets `forceDefault` to `true`.
 
 ## Compiled Usage
 
