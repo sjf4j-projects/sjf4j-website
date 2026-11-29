@@ -373,6 +373,33 @@ Compiled Navigation**不会将整条路径委托给运行时求值器**。支持
 
 注解处理器配置参阅 [Installation](/docs/installation)；代码生成与实例生命周期参阅 [Compiled APIs](/docs/compiled)。
 
+## 正则安全 {#regex-safety}
+
+JSONPath 的 `=~`、`match()` 和 `search()` 默认使用 `RegexEngine.DEFAULT`，启用 `RegexGuard.DEFAULT`。安全拒绝抛出 `RegexRejectedException`。对于非法或不支持的正则，`=~` 抛出 `RegexCompileException`，而 `match()` 和 `search()` 返回 `false`。
+
+常量正则在 Path 解析或生成类初始化时编译一次，动态正则在求值时检查并编译。
+
+Runtime Path 可显式指定 Engine：
+
+```java
+RegexEngine engine = RegexEngine.JDK_ENGINE; // Unguarded; trusted patterns only
+JsonPath path = JsonPath.parse("$.users[?@.name =~ /^A/i]", engine);
+```
+
+Compiled Navigation 在接口中直接声明一个静态 Engine 字段：
+
+```java
+@CompiledNavigator
+public interface UserNavigator {
+    RegexEngine ENGINE = new Re2jRegexEngine();
+
+    @FindByPath("$.users[?@.name =~ /^A/i]")
+    List<Object> findUsers(Object root);
+}
+```
+
+防护规则及局限性参阅[正则安全](./validating#regex-safety)，RE2/J 示例参阅[自定义正则引擎](./validating#custom-regex-engines)。
+
 ## 性能 {#performance}
 
 SJF4J 同时提供 Runtime JSONPath 导航与编译式实现。性能取决于路径、对象表示和负载；对于静态类型的 POJO 访问，Compiled Navigation 可以显著降低开销。

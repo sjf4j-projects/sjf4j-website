@@ -332,7 +332,7 @@ test('Navigating translation keeps code examples, stable anchors and published r
     'standard-functions-rfc-9535', 'sjf4j-extensions', 'json-pointer',
     'pointer-tokens-and-escaping', 'jsonpath-and-pointer-interoperability',
     'nodestream', 'compiled-navigation', 'supported-operations',
-    'compilation-and-fallback', 'performance']) {
+    'compilation-and-fallback', 'regex-safety', 'performance']) {
     assert.ok(translation.includes(`{#${section}}`),
       `Missing stable Navigating anchor: ${section}`)
   }
@@ -355,7 +355,8 @@ test('Validating translation preserves JSON Schema examples and deep links', () 
   assert.deepEqual(codeBlocks(translated), codeBlocks(source))
   for (const anchor of ['getting-started', 'runtime-validation',
     'errors-and-annotations', 'compiled-validation', 'compilation-and-fallback',
-    'schema-references', 'annotation-based-validation', 'compliance-and-performance']) {
+    'schema-references', 'annotation-based-validation', 'regex-safety',
+    'custom-regex-engines', 'compliance-and-performance']) {
     assert.ok(translated.includes(`{#${anchor}}`),
       `Missing stable Validating anchor: ${anchor}`)
   }

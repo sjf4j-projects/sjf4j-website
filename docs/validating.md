@@ -183,7 +183,7 @@ For Compiled validators, `@ValidJsonSchema` may instead appear on a method or pa
 
 ## Security & Resource Limits {#security-resource-limits}
 
-When processing untrusted schemas or data, limit resource consumption during schema planning and Runtime validation. All limits default to `0` (disabled). The values below are examples.
+When processing untrusted schemas or data, limit resource consumption during schema planning and Runtime validation. Numeric planning and evaluation limits default to `0` (disabled); regex guards are enabled separately by default. The numeric values below are examples.
 
 ### Schema Planning Limits
 
@@ -225,6 +225,106 @@ ValidationResult result = plan.validate(user, options);
 Exhausting an evaluation limit aborts validation: `validate()` returns a failed result, `isValid()` returns `false`, and `requireValid()` throws `ValidationException`.
 
 These options apply to the Runtime `SchemaPlan` API, not directly generated Compiled validation code.
+
+### Regex Safety {#regex-safety}
+
+Schema `pattern` and `patternProperties` use `Ecma262RegexEngine.DEFAULT` by default, with ECMA-262 compatibility adjustments and `RegexGuard.DEFAULT`. The guard checks the original expression before normalization and compilation.
+
+| Check | Default policy |
+| --- | --- |
+| Expression length | At most 4096 UTF-16 code units |
+| Group nesting | At most 32 levels |
+| Numeric repetition bounds | At most 10000, including `{n}`, `{n,m}` and `{n,}` |
+| Nested unbounded repetitions | Reject nested unbounded quantifiers, e.g. `(a+)+` |
+| Adjacent unbounded repetitions | Reject adjacent unbounded repetitions of the same simple atom, e.g. `.*.*` or `a*a+` |
+
+Rejections throw `RegexRejectedException`, not an assertion failure. Patterns are compiled during Runtime planning or generated-class initialization; default-engine patterns are also checked during annotation processing. No guard checks are added to matching.
+
+::: warning
+The guard is heuristic: it may reject safe patterns and miss expensive ones. It provides neither complete ReDoS protection nor a matching-time budget. Limit input sizes separately and consider a linear-time engine for untrusted patterns.
+:::
+
+The guard applies to schema matching keywords, not the `format: regex` syntax check.
+
+### Custom Regex Engines {#custom-regex-engines}
+
+| Engine | Semantics | Default guard |
+| --- | --- | --- |
+| `RegexEngine.DEFAULT` | JDK | Enabled |
+| `RegexEngine.JDK_ENGINE` | JDK | Disabled |
+| `Ecma262RegexEngine.DEFAULT` | JDK with ECMA-262 compatibility adjustments | Enabled |
+| `Ecma262RegexEngine.JDK_ENGINE` | JDK with ECMA-262 compatibility adjustments | Disabled |
+
+The ECMA-262 adapter handles selected whitespace, control escapes and Unicode property aliases, not the full specification. Custom engines receive original expressions without implicit normalization or guards.
+
+Engines must report invalid or unsupported expressions and flags via `RegexCompileException` (preserve the cause), which Schema wraps in `SchemaException`. Use `RegexRejectedException` for security rejections; do not translate unexpected failures into compilation errors.
+
+For Runtime validation, configure the registry's engine:
+
+```java
+import org.sjf4j.schema.Ecma262RegexEngine;
+import org.sjf4j.schema.PlanningOptions;
+import org.sjf4j.schema.SchemaRegistry;
+
+PlanningOptions planning = PlanningOptions.builder()
+        .regexEngine(Ecma262RegexEngine.JDK_ENGINE)
+        .build();
+SchemaRegistry registry = new SchemaRegistry(planning);
+SchemaPlan plan = JsonSchema.fromJson(schemaJson).formulate(registry);
+```
+
+For CompiledValidator, declare one static engine field directly on the interface. It also applies to runtime fallback and referenced schemas:
+
+```java
+@CompiledValidator
+public interface UserValidator {
+    RegexEngine ENGINE = Ecma262RegexEngine.JDK_ENGINE;
+
+    @ValidJsonSchema("{\"pattern\":\"^[a-z]+$\"}")
+    boolean valid(String value);
+}
+```
+
+Use unguarded JDK engines only for trusted patterns. Attach `guardedBy(RegexGuard.DEFAULT)` or a custom `RegexGuard`, which must throw `RegexRejectedException` on rejection.
+
+**Example: RE2/J.** [RE2/J](https://github.com/google/re2j) provides linear-time regex matching. Add it to your application:
+
+```kotlin
+implementation("com.google.re2j:re2j:1.8")
+```
+
+```java
+public final class Re2jRegexEngine implements RegexEngine {
+    @Override
+    public Regex create(String expression, int flags) {
+        final com.google.re2j.Pattern pattern;
+        try {
+            pattern = com.google.re2j.Pattern.compile(
+                    expression, translateFlags(flags));
+        } catch (com.google.re2j.PatternSyntaxException e) {
+            throw new RegexCompileException(e.getMessage(), e);
+        }
+
+        return new Regex() {
+            @Override
+            public boolean matches(String input) {
+                return pattern.matcher(input).matches();
+            }
+
+            @Override
+            public boolean find(String input) {
+                return pattern.matcher(input).find();
+            }
+        };
+    }
+
+    // See the complete example for translateFlags().
+}
+```
+
+Use `new Re2jRegexEngine()` in either configuration above. The adapter translates `CASE_INSENSITIVE`, `MULTILINE` and `DOTALL`, rejecting other flags. RE2/J lacks backreferences and lookaround and differs from JDK and ECMA-262; unsupported syntax never falls back to JDK.
+
+See the complete [RE2/J adapter](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) and [integration tests](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) in Testbench. RE2/J is not a production dependency of SJF4J.
 
 ## Compliance and Performance
 

@@ -184,7 +184,7 @@ validator.requireValid(user);
 
 ## 安全与资源限制 {#security-resource-limits}
 
-处理不可信的 Schema 或数据时，可以限制 Schema 规划和 Runtime 校验的资源消耗。所有限制默认为 `0`（不启用），以下数值仅供参考。
+处理不可信的 Schema 或数据时，可以限制 Schema 规划和 Runtime 校验的资源消耗。规划与求值的数值限制默认为 `0`（不启用），正则 Guard 则默认开启。以下数值仅供参考。
 
 ### Schema 规划限制 {#schema-planning-limits}
 
@@ -226,6 +226,106 @@ ValidationResult result = plan.validate(user, options);
 求值预算耗尽时终止校验：`validate()` 返回失败结果，`isValid()` 返回 `false`，`requireValid()` 抛出 `ValidationException`。
 
 这些配置适用于 Runtime `SchemaPlan` API，不直接作用于 Compiled 生成的校验代码。
+
+### 正则安全 {#regex-safety}
+
+Schema 的 `pattern` 和 `patternProperties` 默认使用 `Ecma262RegexEngine.DEFAULT`，包含 ECMA-262 兼容转换和 `RegexGuard.DEFAULT`。Guard 在转换与编译前检查原始表达式。
+
+| 防护规则 | 默认策略 |
+| --- | --- |
+| 表达式长度 | 最多 4096 个 UTF-16 code units |
+| 分组嵌套深度 | 最多 32 层 |
+| 数字重复次数上限 | 最多 10000，包括 `{n}`、`{n,m}` 和 `{n,}` |
+| 嵌套无界量词 | 拒绝嵌套无界量词，例如 `(a+)+` |
+| 相邻无界量词 | 拒绝相同简单原子的相邻无界重复，例如 `.*.*` 或 `a*a+` |
+
+拒绝表达式时抛出 `RegexRejectedException`，而非断言失败。正则在 Runtime 规划或生成类初始化时编译；默认 Engine 的正则还会在注解处理阶段检查。匹配时不增加 Guard 检查。
+
+::: warning
+Guard 是启发式防护，可能误拒绝安全表达式，也可能漏掉高开销表达式，不能完全防御 ReDoS，也不提供匹配时的执行预算。应另外限制输入大小，对不可信正则可考虑线性时间引擎。
+:::
+
+Guard 作用于 Schema 正则匹配关键字，不作用于 `format: regex` 的语法检查。
+
+### 自定义正则引擎 {#custom-regex-engines}
+
+| Engine | 正则语义 | 默认 Guard |
+| --- | --- | --- |
+| `RegexEngine.DEFAULT` | JDK | 开启 |
+| `RegexEngine.JDK_ENGINE` | JDK | 关闭 |
+| `Ecma262RegexEngine.DEFAULT` | 带 ECMA-262 兼容转换的 JDK | 开启 |
+| `Ecma262RegexEngine.JDK_ENGINE` | 带 ECMA-262 兼容转换的 JDK | 关闭 |
+
+ECMA-262 适配层处理部分空白字符、控制字符转义和 Unicode 属性别名，并非完整实现。自定义 Engine 接收原始表达式，不会隐式转换或附加 Guard。
+
+非法或不支持的表达式及 flags 必须抛出 `RegexCompileException`（保留原始异常），Schema 将其包装为 `SchemaException`。安全拒绝使用 `RegexRejectedException`；非预期错误不得转换为编译异常。
+
+对于 Runtime 校验，在 Registry 中配置 Engine：
+
+```java
+import org.sjf4j.schema.Ecma262RegexEngine;
+import org.sjf4j.schema.PlanningOptions;
+import org.sjf4j.schema.SchemaRegistry;
+
+PlanningOptions planning = PlanningOptions.builder()
+        .regexEngine(Ecma262RegexEngine.JDK_ENGINE)
+        .build();
+SchemaRegistry registry = new SchemaRegistry(planning);
+SchemaPlan plan = JsonSchema.fromJson(schemaJson).formulate(registry);
+```
+
+对于 CompiledValidator，在接口中直接声明一个静态 Engine 字段。该 Engine 同样适用于 Runtime fallback 和引用的 Schema：
+
+```java
+@CompiledValidator
+public interface UserValidator {
+    RegexEngine ENGINE = Ecma262RegexEngine.JDK_ENGINE;
+
+    @ValidJsonSchema("{\"pattern\":\"^[a-z]+$\"}")
+    boolean valid(String value);
+}
+```
+
+无 Guard 的 JDK Engine 仅用于可信正则。可通过 `guardedBy(RegexGuard.DEFAULT)` 附加默认 Guard，或传入自定义 `RegexGuard`，拒绝时必须抛出 `RegexRejectedException`。
+
+**示例：RE2/J。** [RE2/J](https://github.com/google/re2j) 提供线性时间的正则匹配。在应用中添加依赖：
+
+```kotlin
+implementation("com.google.re2j:re2j:1.8")
+```
+
+```java
+public final class Re2jRegexEngine implements RegexEngine {
+    @Override
+    public Regex create(String expression, int flags) {
+        final com.google.re2j.Pattern pattern;
+        try {
+            pattern = com.google.re2j.Pattern.compile(
+                    expression, translateFlags(flags));
+        } catch (com.google.re2j.PatternSyntaxException e) {
+            throw new RegexCompileException(e.getMessage(), e);
+        }
+
+        return new Regex() {
+            @Override
+            public boolean matches(String input) {
+                return pattern.matcher(input).matches();
+            }
+
+            @Override
+            public boolean find(String input) {
+                return pattern.matcher(input).find();
+            }
+        };
+    }
+
+    // See the complete example for translateFlags().
+}
+```
+
+上述配置可直接使用 `new Re2jRegexEngine()`。适配器转换 `CASE_INSENSITIVE`、`MULTILINE` 和 `DOTALL`，拒绝其他 flags。RE2/J 不支持反向引用和 lookaround，语义不同于 JDK 和 ECMA-262；不支持的语法不会回退到 JDK。
+
+完整的 [RE2/J 适配器](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) 和[集成测试](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) 位于 Testbench。RE2/J 不是 SJF4J 的生产依赖。
 
 ## 标准兼容性与性能 {#compliance-and-performance}
 
