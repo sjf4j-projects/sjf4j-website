@@ -279,7 +279,8 @@ test('Compiled APIs translation includes the shared component and stable anchors
   assert.deepEqual(blocks(page), blocks(source))
   for (const fragment of ['how-it-works', 'available-compiled-apis',
     'create-and-reuse-instances', 'inspect-generated-source',
-    'runtime-vs-compiled', 'compilation-limits-and-fallback']) {
+    'custom-extensions', 'sharing-extensions', 'runtime-vs-compiled',
+    'extension-scope', 'compilation-limits-and-fallback']) {
     assert.ok(page.includes(`{#${fragment}}`), `Missing compiled anchor ${fragment}`)
   }
 })
@@ -405,7 +406,7 @@ test('JDBC Result Mapping translation preserves code and prepared mapper semanti
     .map(match => match[0])
   assert.deepEqual(blocks(translation), blocks(source))
   for (const anchor of ['getting-started', 'prepared-row-mapping',
-    'column-mapping', 'framework-integration', 'performance']) {
+    'column-mapping', 'custom-value-codecs', 'framework-integration', 'performance']) {
     assert.ok(translation.includes(`{#${anchor}}`),
       `Missing stable JDBC Mapping anchor: ${anchor}`)
   }
@@ -465,10 +466,10 @@ test('Value Codecs translation preserves examples and registry semantics', () =>
   const english = '/docs/value-codecs'
   const chinese = '/zh/docs/value-codecs'
   assert.equal(localizedLink(english, 'zh-CN'), chinese)
-  assert.equal(switchLanguage(english + '#registration-via-spi', 'zh-CN'),
-    chinese + '#registration-via-spi')
-  assert.equal(switchLanguage(chinese + '#compiled-binding', 'en-US'),
-    english + '#compiled-binding')
+  assert.equal(switchLanguage(english + '#runtime-registration', 'zh-CN'),
+    chinese + '#runtime-registration')
+  assert.equal(switchLanguage(chinese + '#compiled-usage', 'en-US'),
+    english + '#compiled-usage')
   assert.deepEqual(alternatePages(chinese),
     { 'en-US': english, 'zh-CN': chinese })
 
@@ -477,8 +478,8 @@ test('Value Codecs translation preserves examples and registry semantics', () =>
   const blocks = page => [...page.matchAll(/\x60{3}[^\n]*\n[\s\S]*?\n\x60{3}/g)]
     .map(match => match[0])
   assert.deepEqual(blocks(translation), blocks(source))
-  for (const anchor of ['valuecodec-interface', 'declare-a-codec-registry',
-    'named-formats', 'registration-via-spi', 'compiled-binding',
+  for (const anchor of ['valuecodec-interface', 'declare-a-codec', 'runtime-registration',
+    'named-formats', 'compiled-usage',
     'raw-values-and-streaming']) {
     assert.ok(translation.includes('{#' + anchor + '}'),
       'Missing stable Value Codecs anchor: ' + anchor)
@@ -503,7 +504,7 @@ test('External Nodes translation preserves adapter examples and deep links', () 
   assert.deepEqual(blocks(translation), blocks(source))
   for (const anchor of ['supported-native-models', 'example-gson',
     'adding-a-custom-externalnode', '1-implement-externalnode',
-    '2-provide-the-adapter', '3-registration-via-spi', '4-use-it']) {
+    '2-provide-the-adapter', '3-registration-via-spi', '4-use-it', 'compiled-usage']) {
     assert.ok(translation.includes('{#' + anchor + '}'),
       'Missing stable External Nodes anchor: ' + anchor)
   }
