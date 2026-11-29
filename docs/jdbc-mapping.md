@@ -97,6 +97,10 @@ Use `@JdbcMappingOptions` for method-specific behavior:
 
 An ambiguous match within the same naming tier fails explicitly. JDBC mapping also supports constructor/record targets and `@MappingCreator` for custom construction.
 
+### Custom value codecs
+
+Declare a `ValueCodec<V, R>` field on the mapper interface to decode a column into a domain value. Generated direct codec calls do not require Runtime registration. See [Compiled extension scope](/docs/compiled#extension-scope).
+
 ## Framework Integration
 
 Prepared mappers work with existing JDBC frameworks. For example, with Spring `JdbcTemplate`:
