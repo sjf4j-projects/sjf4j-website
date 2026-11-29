@@ -229,29 +229,25 @@ ValidationResult result = plan.validate(user, options);
 
 ### 正则安全 {#regex-safety}
 
-JSON Schema 的 `pattern` 和 `patternProperties` 使用可插拔的 `RegexEngine`。SJF4J 默认使用 `Ecma262RegexEngine.DEFAULT`，即带 ECMA-262 兼容转换的 JDK Engine，并启用 `RegexGuard.DEFAULT`。Guard 在转换与编译前检查原始表达式。
-
-默认 Guard 包含以下检查：
+Schema 的 `pattern` 和 `patternProperties` 默认使用 `Ecma262RegexEngine.DEFAULT`，包含 ECMA-262 兼容转换和 `RegexGuard.DEFAULT`。Guard 在转换与编译前检查原始表达式。
 
 | 防护规则 | 默认策略 |
 | --- | --- |
 | 表达式长度 | 最多 4096 个 UTF-16 code units |
 | 分组嵌套深度 | 最多 32 层 |
 | 数字重复次数上限 | 最多 10000，包括 `{n}`、`{n,m}` 和 `{n,}` |
-| 嵌套无界量词 | 拒绝内部含有无界量词、外部也使用无界量词的分组，例如 `(a+)+` |
+| 嵌套无界量词 | 拒绝嵌套无界量词，例如 `(a+)+` |
 | 相邻无界量词 | 拒绝相同简单原子的相邻无界重复，例如 `.*.*` 或 `a*a+` |
 
-Guard 拒绝表达式时抛出 `RegexRejectedException`，而不是普通的断言失败。Runtime Schema 在规划阶段编译正则；CompiledValidator 在注解处理阶段检查默认 Engine 的正则，并在生成代码中缓存编译后的正则。对已预编译的正则，Guard 不会在每次匹配时执行。
+拒绝表达式时抛出 `RegexRejectedException`，而非断言失败。正则在 Runtime 规划或生成类初始化时编译；默认 Engine 的正则还会在注解处理阶段检查。匹配时不增加 Guard 检查。
 
 ::: warning
-Guard 是保守的启发式防护，并不能保证完全防御正则表达式拒绝服务（ReDoS）。它可能拒绝合法且安全的表达式，也不能识别所有高开销表达式，不提供匹配时的执行预算。应另外限制不可信输入的大小；如果允许任意正则，可考虑线性时间匹配引擎。
+Guard 是启发式防护，可能误拒绝安全表达式，也可能漏掉高开销表达式，不能完全防御 ReDoS，也不提供匹配时的执行预算。应另外限制输入大小，对不可信正则可考虑线性时间引擎。
 :::
 
 Guard 作用于 Schema 正则匹配关键字，不作用于 `format: regex` 的语法检查。
 
 ### 自定义正则引擎 {#custom-regex-engines}
-
-可以显式选择 Engine，以改变正则语义或 Guard 策略：
 
 | Engine | 正则语义 | 默认 Guard |
 | --- | --- | --- |
@@ -260,7 +256,9 @@ Guard 作用于 Schema 正则匹配关键字，不作用于 `format: regex` 的�
 | `Ecma262RegexEngine.DEFAULT` | 带 ECMA-262 兼容转换的 JDK | 开启 |
 | `Ecma262RegexEngine.JDK_ENGINE` | 带 ECMA-262 兼容转换的 JDK | 关闭 |
 
-ECMA-262 适配层处理部分空白字符、控制字符转义和 Unicode 属性别名，不是完整的 ECMA-262 实现。显式指定的自定义 Engine 接收原始 Schema 正则表达式，框架不会隐式转换或附加 Guard。Engine 必须将非法表达式、不支持的语法或 flags 转换为 `RegexCompileException`，并保留可用的原始异常。Schema 校验将其包装为包含 Schema 诊断信息的 `SchemaException`。安全策略拒绝使用 `RegexRejectedException`；非预期的实现错误不得转换为编译异常。
+ECMA-262 适配层处理部分空白字符、控制字符转义和 Unicode 属性别名，并非完整实现。自定义 Engine 接收原始表达式，不会隐式转换或附加 Guard。
+
+非法或不支持的表达式及 flags 必须抛出 `RegexCompileException`（保留原始异常），Schema 将其包装为 `SchemaException`。安全拒绝使用 `RegexRejectedException`；非预期错误不得转换为编译异常。
 
 对于 Runtime 校验，在 Registry 中配置 Engine：
 
@@ -288,15 +286,13 @@ public interface UserValidator {
 }
 ```
 
-以上示例显式关闭默认 Guard，仅建议对可信正则使用无 Guard 的 JDK Engine。可通过 `guardedBy(RegexGuard.DEFAULT)` 附加默认 Guard，也可传入自定义 `RegexGuard` 实现。自定义 Guard 拒绝表达式时必须抛出 `RegexRejectedException`。
+无 Guard 的 JDK Engine 仅用于可信正则。可通过 `guardedBy(RegexGuard.DEFAULT)` 附加默认 Guard，或传入自定义 `RegexGuard`，拒绝时必须抛出 `RegexRejectedException`。
 
-**示例：RE2/J。** [RE2/J](https://github.com/google/re2j) 提供线性时间的正则匹配，可以直接接入 SJF4J。在应用中添加依赖：
+**示例：RE2/J。** [RE2/J](https://github.com/google/re2j) 提供线性时间的正则匹配。在应用中添加依赖：
 
 ```kotlin
 implementation("com.google.re2j:re2j:1.8")
 ```
-
-以下是适配器的核心实现：
 
 ```java
 public final class Re2jRegexEngine implements RegexEngine {
@@ -327,9 +323,9 @@ public final class Re2jRegexEngine implements RegexEngine {
 }
 ```
 
-将上述 Runtime 或 Compiled 配置中的 Engine 替换为 `new Re2jRegexEngine()` 即可。适配器转换 JDK 的 `CASE_INSENSITIVE`、`MULTILINE` 和 `DOTALL` flags，并拒绝其他 flags。RE2/J 不支持反向引用、lookaround 等语法，与 JDK 和 ECMA-262 的正则语义并不完全一致。不支持的表达式会报错，不会回退到 JDK。仍可按需附加 Guard 来限制表达式复杂度。
+上述配置可直接使用 `new Re2jRegexEngine()`。适配器转换 `CASE_INSENSITIVE`、`MULTILINE` 和 `DOTALL`，拒绝其他 flags。RE2/J 不支持反向引用和 lookaround，语义不同于 JDK 和 ECMA-262；不支持的语法不会回退到 JDK。
 
-完整的 [RE2/J 适配器](https://github.com/sjf4j-projects/sjf4j/blob/c679e221976c5b7ece3fb67ea11239628b15c139/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) 和[集成测试](https://github.com/sjf4j-projects/sjf4j/blob/c679e221976c5b7ece3fb67ea11239628b15c139/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) 位于 Testbench。RE2/J 不是 SJF4J 的生产依赖。
+完整的 [RE2/J 适配器](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) 和[集成测试](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) 位于 Testbench。RE2/J 不是 SJF4J 的生产依赖。
 
 ## 标准兼容性与性能 {#compliance-and-performance}
 

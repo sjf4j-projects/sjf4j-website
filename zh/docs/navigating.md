@@ -375,9 +375,9 @@ Compiled Navigation**不会将整条路径委托给运行时求值器**。支持
 
 ## 正则安全 {#regex-safety}
 
-JSONPath 的 `=~`、`match()` 和 `search()` 默认使用 `RegexEngine.DEFAULT`（启用 `RegexGuard.DEFAULT` 的 JDK 正则引擎）。Guard 在编译前检查表达式，拒绝时抛出 `RegexRejectedException`，而不是返回不匹配。对于非法或不支持的表达式（`RegexCompileException`），`=~` 抛出异常，`match()` 和 `search()` 则返回 `false`。非预期的 Engine 实现错误不会被视为不匹配。
+JSONPath 的 `=~`、`match()` 和 `search()` 默认使用 `RegexEngine.DEFAULT`，启用 `RegexGuard.DEFAULT`。安全拒绝抛出 `RegexRejectedException`。对于非法或不支持的正则，`=~` 抛出 `RegexCompileException`，而 `match()` 和 `search()` 返回 `false`。
 
-常量正则在 Path 解析或生成的 Navigator 初始化时编译；对于 `match()` 和 `search()` 的动态正则参数，Guard 与编译在求值时执行。
+常量正则在 Path 解析或生成类初始化时编译一次，动态正则在求值时检查并编译。
 
 Runtime Path 可显式指定 Engine：
 
@@ -398,7 +398,7 @@ public interface UserNavigator {
 }
 ```
 
-默认防护规则及局限性参阅[正则安全](./validating#regex-safety)；RE2/J 适配器与自定义 Engine 配置参阅[自定义正则引擎](./validating#custom-regex-engines)。
+防护规则及局限性参阅[正则安全](./validating#regex-safety)，RE2/J 示例参阅[自定义正则引擎](./validating#custom-regex-engines)。
 
 ## 性能 {#performance}
 

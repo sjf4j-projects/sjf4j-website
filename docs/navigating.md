@@ -372,9 +372,9 @@ For annotation processing setup, see [Installation](/docs/installation). For cod
 
 ## Regex Safety {#regex-safety}
 
-JSONPath's `=~`, `match()` and `search()` use `RegexEngine.DEFAULT` (JDK regex with `RegexGuard.DEFAULT` enabled). The guard checks expressions before compilation; rejection throws `RegexRejectedException` rather than returning a mismatch. Invalid or unsupported expressions (`RegexCompileException`) are propagated by `=~`, while `match()` and `search()` return `false`. Unexpected engine failures are not treated as mismatches.
+JSONPath's `=~`, `match()` and `search()` use `RegexEngine.DEFAULT`, with `RegexGuard.DEFAULT` enabled. Security rejections throw `RegexRejectedException`. For invalid or unsupported patterns, `=~` throws `RegexCompileException`, while `match()` and `search()` return `false`.
 
-Constant expressions are compiled when the path is parsed or the generated navigator is initialized. With dynamic `match()` or `search()` arguments, the guard and compilation run during evaluation.
+Constant patterns are compiled once during parsing or generated-class initialization. Dynamic patterns are checked and compiled during evaluation.
 
 A custom engine can be selected for a Runtime path:
 
@@ -395,7 +395,7 @@ public interface UserNavigator {
 }
 ```
 
-See [Regex Safety](./validating#regex-safety) for default guard rules and limitations, and [Custom Regex Engines](./validating#custom-regex-engines) for the RE2/J adapter and custom engine configuration.
+See [Regex Safety](./validating#regex-safety) for guard rules and limitations, and [Custom Regex Engines](./validating#custom-regex-engines) for the RE2/J example.
 
 ## Performance
 
