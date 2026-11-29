@@ -177,6 +177,8 @@ JsonPath.parse("$.users[?match(@.name, 'A.*')]");
 
 上面的标准形式在**过滤表达式内部**使用。当前 SJF4J 的 `value()` 实现直接返回输入值，不强制执行 RFC 对单元素节点列表的限制。`match()` 与 `search()` 使用 Java `Pattern` 语义，**并非严格的 [RFC 9485 I-Regexp](https://www.rfc-editor.org/rfc/rfc9485.html)**。`match()` 要求全字符串匹配，`search()` 只要求匹配子串。
 
+所有正则操作默认启用 Guard。参阅[正则安全](#regex-safety)。
+
 SJF4J 也支持点号形式的末尾函数，具体运行时语义见下文。
 
 #### SJF4J 扩展 {#sjf4j-extensions}

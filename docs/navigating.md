@@ -176,6 +176,8 @@ Logical precedence is `!`, then `&&`, then `||`. Parentheses make grouping expli
 
 The standard function style above is used **inside filters**. SJF4J's current `value()` implementation returns its input unchanged rather than enforcing the RFC's singular-nodelist restriction. `match()` and `search()` use Java `Pattern` semantics, **not strict [RFC 9485 I-Regexp](https://www.rfc-editor.org/rfc/rfc9485.html)**. `match()` requires a full-string match; `search()` finds a matching substring.
 
+All regex operations are guarded by default. See [Regex Safety](#regex-safety).
+
 SJF4J also supports terminal functions in dot notation, with runtime evaluation semantics described below.
 
 #### SJF4J Extensions
