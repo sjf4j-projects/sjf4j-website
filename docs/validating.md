@@ -133,6 +133,8 @@ Common type, object, array, string, numeric, and composition constraints can com
 
 See the [CompiledValidator reference](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/compiled-validator.md) for keyword coverage, limitations, and generated-code behavior.
 
+Declare custom value codecs, external node adapters, and a regex engine as interface fields. See [Compiled APIs](/docs/compiled#extension-scope) for extension scope and fallback rules.
+
 ## Schema References
 
 SJF4J supports `$ref`, `$defs`, anchors, and referenced schemas. Register external documents with a `SchemaRegistry` before creating a Runtime plan:
