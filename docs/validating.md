@@ -259,7 +259,7 @@ Choose an engine explicitly to change regex semantics or the guard policy:
 | `Ecma262RegexEngine.DEFAULT` | JDK with ECMA-262 compatibility adjustments | Enabled |
 | `Ecma262RegexEngine.JDK_ENGINE` | JDK with ECMA-262 compatibility adjustments | Disabled |
 
-The ECMA-262 adapter covers selected whitespace, control escapes and Unicode property aliases; it is not a complete ECMA-262 implementation. Explicit custom engines receive the original schema expressions, without implicit normalization or a guard.
+The ECMA-262 adapter covers selected whitespace, control escapes and Unicode property aliases; it is not a complete ECMA-262 implementation. Explicit custom engines receive the original schema expressions, without implicit normalization or a guard. Engines must translate invalid expressions and unsupported syntax or flags to `RegexCompileException`, preserving the cause when available. Schema validation wraps this exception in `SchemaException` with schema diagnostics. Security-policy rejections use `RegexRejectedException`; unexpected implementation failures must not be reported as compilation failures.
 
 For Runtime validation, configure the registry's engine:
 
@@ -306,7 +306,7 @@ public final class Re2jRegexEngine implements RegexEngine {
             pattern = com.google.re2j.Pattern.compile(
                     expression, translateFlags(flags));
         } catch (com.google.re2j.PatternSyntaxException e) {
-            throw new IllegalArgumentException(e.getMessage(), e);
+            throw new RegexCompileException(e.getMessage(), e);
         }
 
         return new Regex() {
@@ -328,7 +328,7 @@ public final class Re2jRegexEngine implements RegexEngine {
 
 Replace the engine in either configuration example with `new Re2jRegexEngine()`. The adapter translates the JDK `CASE_INSENSITIVE`, `MULTILINE` and `DOTALL` flags and rejects other flags. RE2/J does not support backreferences or lookaround, and its dialect is not identical to JDK or ECMA-262. Unsupported expressions are reported instead of falling back to JDK. A guard may still be attached to limit expression complexity.
 
-See the complete [RE2/J adapter](https://github.com/sjf4j-projects/sjf4j/blob/86849880279b772dcbc3527e13a09846d83092e0/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) and [integration tests](https://github.com/sjf4j-projects/sjf4j/blob/86849880279b772dcbc3527e13a09846d83092e0/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) in Testbench. RE2/J is not a production dependency of SJF4J.
+See the complete [RE2/J adapter](https://github.com/sjf4j-projects/sjf4j/blob/c679e221976c5b7ece3fb67ea11239628b15c139/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) and [integration tests](https://github.com/sjf4j-projects/sjf4j/blob/c679e221976c5b7ece3fb67ea11239628b15c139/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) in Testbench. RE2/J is not a production dependency of SJF4J.
 
 ## Compliance and Performance
 

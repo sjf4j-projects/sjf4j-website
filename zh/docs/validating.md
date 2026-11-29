@@ -260,7 +260,7 @@ Guard 作用于 Schema 正则匹配关键字，不作用于 `format: regex` 的�
 | `Ecma262RegexEngine.DEFAULT` | 带 ECMA-262 兼容转换的 JDK | 开启 |
 | `Ecma262RegexEngine.JDK_ENGINE` | 带 ECMA-262 兼容转换的 JDK | 关闭 |
 
-ECMA-262 适配层处理部分空白字符、控制字符转义和 Unicode 属性别名，不是完整的 ECMA-262 实现。显式指定的自定义 Engine 接收原始 Schema 正则表达式，框架不会隐式转换或附加 Guard。
+ECMA-262 适配层处理部分空白字符、控制字符转义和 Unicode 属性别名，不是完整的 ECMA-262 实现。显式指定的自定义 Engine 接收原始 Schema 正则表达式，框架不会隐式转换或附加 Guard。Engine 必须将非法表达式、不支持的语法或 flags 转换为 `RegexCompileException`，并保留可用的原始异常。Schema 校验将其包装为包含 Schema 诊断信息的 `SchemaException`。安全策略拒绝使用 `RegexRejectedException`；非预期的实现错误不得转换为编译异常。
 
 对于 Runtime 校验，在 Registry 中配置 Engine：
 
@@ -307,7 +307,7 @@ public final class Re2jRegexEngine implements RegexEngine {
             pattern = com.google.re2j.Pattern.compile(
                     expression, translateFlags(flags));
         } catch (com.google.re2j.PatternSyntaxException e) {
-            throw new IllegalArgumentException(e.getMessage(), e);
+            throw new RegexCompileException(e.getMessage(), e);
         }
 
         return new Regex() {
@@ -329,7 +329,7 @@ public final class Re2jRegexEngine implements RegexEngine {
 
 将上述 Runtime 或 Compiled 配置中的 Engine 替换为 `new Re2jRegexEngine()` 即可。适配器转换 JDK 的 `CASE_INSENSITIVE`、`MULTILINE` 和 `DOTALL` flags，并拒绝其他 flags。RE2/J 不支持反向引用、lookaround 等语法，与 JDK 和 ECMA-262 的正则语义并不完全一致。不支持的表达式会报错，不会回退到 JDK。仍可按需附加 Guard 来限制表达式复杂度。
 
-完整的 [RE2/J 适配器](https://github.com/sjf4j-projects/sjf4j/blob/86849880279b772dcbc3527e13a09846d83092e0/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) 和[集成测试](https://github.com/sjf4j-projects/sjf4j/blob/86849880279b772dcbc3527e13a09846d83092e0/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) 位于 Testbench。RE2/J 不是 SJF4J 的生产依赖。
+完整的 [RE2/J 适配器](https://github.com/sjf4j-projects/sjf4j/blob/c679e221976c5b7ece3fb67ea11239628b15c139/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) 和[集成测试](https://github.com/sjf4j-projects/sjf4j/blob/c679e221976c5b7ece3fb67ea11239628b15c139/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) 位于 Testbench。RE2/J 不是 SJF4J 的生产依赖。
 
 ## 标准兼容性与性能 {#compliance-and-performance}
 

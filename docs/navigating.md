@@ -372,7 +372,7 @@ For annotation processing setup, see [Installation](/docs/installation). For cod
 
 ## Regex Safety {#regex-safety}
 
-JSONPath's `=~`, `match()` and `search()` use `RegexEngine.DEFAULT` (JDK regex with `RegexGuard.DEFAULT` enabled). The guard checks expressions before compilation; rejection throws `RegexRejectedException` rather than returning a mismatch.
+JSONPath's `=~`, `match()` and `search()` use `RegexEngine.DEFAULT` (JDK regex with `RegexGuard.DEFAULT` enabled). The guard checks expressions before compilation; rejection throws `RegexRejectedException` rather than returning a mismatch. Invalid or unsupported expressions (`RegexCompileException`) are propagated by `=~`, while `match()` and `search()` return `false`. Unexpected engine failures are not treated as mismatches.
 
 Constant expressions are compiled when the path is parsed or the generated navigator is initialized. With dynamic `match()` or `search()` arguments, the guard and compilation run during evaluation.
 
