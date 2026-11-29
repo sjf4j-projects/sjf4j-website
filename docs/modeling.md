@@ -322,7 +322,7 @@ For reusable or multi-format conversions, SJF4J also supports `ValueCodec` regis
 
 ### External node integration
 
-`ExternalNode<N>` integrates backend-native JSON trees and other structural representations into OBNT. The same adapter can expose different instances as object, array, or value nodes.
+`ExternalNode<N, C>` integrates native JSON trees and other node representations into OBNT. The adapted node and direct child types are independent; adapters may support any subset of JSON shapes.
 
 An adapter identifies its node type and JSON shape, then implements the access, iteration, mutation, conversion, and copying operations it supports. This keeps existing native trees available instead of forcing an eager conversion into `Map` / `List`. Not every operation is automatically supported: unimplemented adapter operations can fail explicitly.
 

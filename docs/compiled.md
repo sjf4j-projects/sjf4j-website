@@ -81,7 +81,7 @@ Open the generated `UserNavigator_Impl.java` to inspect the actual code. It is r
 
 ## Custom Extensions
 
-Declare `ValueCodec<V, R>`, `ExternalNode<N>`, or `RegexEngine` fields directly on a compiled interface. The processor discovers them by type, without registration or an additional annotation.
+Declare `ValueCodec<V, R>`, `ExternalNode<N, C>`, or `RegexEngine` fields directly on a compiled interface. The processor discovers them by type, without registration or an additional annotation.
 
 ```java
 @CompiledBinder
@@ -116,7 +116,7 @@ interface OrderBinder extends AppExtensions {
 }
 ```
 
-Only the compiled interface and its superinterfaces are searched. Unrelated interfaces are not scanned. Codec formats and external root types must be unambiguous; only one regex engine may be declared.
+Only the compiled interface and its superinterfaces are searched. Unrelated interfaces are not scanned. Codec formats must be unambiguous, external adapter roots must not overlap, and only one regex engine may be declared.
 
 ## Runtime vs. Compiled
 

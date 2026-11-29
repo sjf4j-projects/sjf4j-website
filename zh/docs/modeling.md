@@ -1,7 +1,7 @@
 ---
 title: "对象模型（OBNT）"
 description: "了解 SJF4J 的 OBNT 对象模型、Java 类型表示、节点操作及扩展方式。"
-translationSourceSha: "e5c0fc311c17443904b145260f2e3ca4caa2d98e"
+translationSourceSha: "e8ce274a7d28b8203446d6b7a42029b4c53cf898"
 ---
 
 # OBNT (Object-Based Node Tree)
@@ -323,7 +323,7 @@ public final class UserId {
 
 ### ExternalNode 集成 {#external-node-integration}
 
-`ExternalNode<N>` 将后端原生 JSON 树和其他结构化表示接入 OBNT。同一个适配器可以将不同实例暴露为 Object Node、Array Node 或 Value Node。
+`ExternalNode<N, C>` 将原生 JSON 树及其他节点表示接入 OBNT。被适配节点类型与直接子节点类型相互独立，适配器可以仅支持部分 JSON 形态。
 
 适配器声明支持的节点类型与 JSON 形态，并实现相应的访问、迭代、修改、转换和复制操作。这样无需强制提前将原生树转换成 Map/List。**并非所有操作都会自动获得支持**；未实现的适配器操作可能明确失败。
 

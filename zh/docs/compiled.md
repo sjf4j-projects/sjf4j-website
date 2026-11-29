@@ -1,7 +1,7 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "64f0a468e22b4a525f805e7ce071fdae9836a0f5"
+translationSourceSha: "502582383a4a995ce137207a507fefae69cabcd9"
 ---
 
 # Compiled APIs {#compiled-apis}
@@ -82,7 +82,7 @@ Compiled Binder 也可以接收与所选后端匹配的 Binder，以定制原生
 
 ## 自定义扩展 {#custom-extensions}
 
-直接在 Compiled 接口中声明 `ValueCodec<V, R>`、`ExternalNode<N>` 或 `RegexEngine` 字段。注解处理器按类型自动发现，无须额外注解或注册。
+直接在 Compiled 接口中声明 `ValueCodec<V, R>`、`ExternalNode<N, C>` 或 `RegexEngine` 字段。注解处理器按类型自动发现，无须额外注解或注册。
 
 ```java
 @CompiledBinder
@@ -117,7 +117,7 @@ interface OrderBinder extends AppExtensions {
 }
 ```
 
-只扫描当前 Compiled 接口及其父接口，不扫描无关接口。Codec 格式和 ExternalNode 根类型不得存在歧义；RegexEngine 只能声明一个。
+只扫描当前 Compiled 接口及其父接口，不扫描无关接口。Codec 格式不得存在歧义，ExternalNode 根类型不得重叠，RegexEngine 只能声明一个。
 
 ## Runtime API 与 Compiled API {#runtime-vs-compiled}
 

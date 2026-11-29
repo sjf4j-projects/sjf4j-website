@@ -7,6 +7,23 @@ description: "Use native JSON tree models directly with SJF4J and learn how to a
 
 An `ExternalNode` adapter brings a third-party JSON tree into SJF4J's **OBNT (Object-Based Node Tree)** model. Structural APIs operate on native objects without converting them into Maps, Lists, or POJOs.
 
+## Adapter Contract
+
+`ExternalNode<N, C>` separates the adapted node type (`N`) from the common direct child type (`C`).
+
+| Representation | Adapter |
+| --- | --- |
+| Homogeneous AST | `ExternalNode<JsonElement, JsonElement>` |
+| Heterogeneous object | `ExternalNode<Document, Object>` |
+| Scalar-only node | `ExternalNode<MyString, Object>` |
+
+Every adapter declares `nodeType()`, `childType()` and `jsonType()`. Other operations depend on its supported shapes. Adapter roots must not overlap within one discovery scope; each node type may match only one adapter. Native OBNT types cannot be adapter roots.
+
+- Structural reads preserve native representations. A present JSON null may be Java `null` or a native null node; use presence metadata to distinguish it from a missing member.
+- Node arguments are non-null. Mapping and binding handle null conversion; `createValueNode()` accepts only non-null scalars. An adapter exposing native JSON null must return Java `null` from `toString()`, `toNumber()` and `toBoolean()` for that node. Identity and copy preserve native nodes.
+- Writes store Java `null` using the container's own JSON null representation.
+- Default `convertContainer()` converts children to `childType()`; adapters can override it for immutable containers or member-specific constraints.
+
 ## Supported Native Models
 
 | Library | Native node type |
@@ -22,6 +39,7 @@ The matching SJF4J backend module already supplies the adapter. See [Backends & 
 
 ```java
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 JsonObject user = new JsonObject();
 user.addProperty("name", "Alice");
@@ -44,7 +62,7 @@ To try the example independently, include `sjf4j-core` and the Gson library, *wi
 
 ### 1. Implement ExternalNode
 
-Implement `ExternalNode<N>` for the library's root node type. Only `nodeType()` and `jsonType()` are mandatory; implement the operations you want to expose.
+Implement `ExternalNode<N, C>` for the library's root node type. Implement the three type methods and operations required by the supported shapes.
 
 ```java
 // ExampleGsonNode.java
@@ -58,9 +76,14 @@ import org.sjf4j.JsonType;
 import org.sjf4j.exception.NodeException;
 import org.sjf4j.external.ExternalNode;
 
-public final class ExampleGsonNode implements ExternalNode<JsonElement> {
+public final class ExampleGsonNode implements ExternalNode<JsonElement, JsonElement> {
     @Override
     public Class<JsonElement> nodeType() {
+        return JsonElement.class;
+    }
+
+    @Override
+    public Class<JsonElement> childType() {
         return JsonElement.class;
     }
 
@@ -77,12 +100,20 @@ public final class ExampleGsonNode implements ExternalNode<JsonElement> {
     }
 
     @Override
-    public Object getInObject(JsonElement node, String key) {
+    public JsonElement getInObject(JsonElement node, String key) {
+        if (!node.isJsonObject()) throw new NodeException("expected object node");
         return node.getAsJsonObject().get(key);
     }
 
     @Override
-    public Object putInObject(JsonElement node, String key, Object value) {
+    public boolean containsInObject(JsonElement node, String key) {
+        if (!node.isJsonObject()) throw new NodeException("expected object node");
+        return node.getAsJsonObject().has(key);
+    }
+
+    @Override
+    public JsonElement putInObject(JsonElement node, String key, Object value) {
+        if (!node.isJsonObject()) throw new NodeException("expected object node");
         if (value != null && !(value instanceof JsonElement)) {
             throw new NodeException("expected a Gson JsonElement");
         }
@@ -100,10 +131,28 @@ public final class ExampleGsonNode implements ExternalNode<JsonElement> {
         }
         throw new NodeException("expected a Gson string node");
     }
+
+    @Override
+    public Number toNumber(JsonElement node) {
+        if (node.isJsonNull()) return null;
+        if (node.isJsonPrimitive() && node.getAsJsonPrimitive().isNumber()) {
+            return node.getAsNumber();
+        }
+        throw new NodeException("expected a Gson number node");
+    }
+
+    @Override
+    public Boolean toBoolean(JsonElement node) {
+        if (node.isJsonNull()) return null;
+        if (node.isJsonPrimitive() && node.getAsJsonPrimitive().isBoolean()) {
+            return node.getAsBoolean();
+        }
+        throw new NodeException("expected a Gson boolean node");
+    }
 }
 ```
 
-This minimal adapter supports type classification, direct object lookup/mutation, and string conversion. Implement additional operations (array access, traversal, copying, and access metadata) as needed. Unimplemented operations fail fast.
+This minimal adapter supports type classification, direct object lookup/mutation, and scalar extraction. Implement additional operations (array access, traversal, copying, and access metadata) as needed. Unimplemented operations fail fast.
 
 ### 2. Provide the adapter
 
@@ -116,13 +165,13 @@ import org.sjf4j.external.ExternalProvider;
 
 public final class ExampleGsonProvider implements ExternalProvider {
     @Override
-    public ExternalNode<?> externalNode() {
+    public ExternalNode<?, ?> externalNode() {
         return new ExampleGsonNode();
     }
 }
 ```
 
-If the native library is optional, check whether it is available before constructing the adapter; return `null` only when the library is absent. Keep the provider class itself loadable without that optional dependency.
+With a required library dependency, return the adapter directly. If the native library is optional, check whether it is available before constructing the adapter; return `null` only when the library is absent. Keep the provider class itself loadable without that optional dependency.
 
 ### 3. Registration via SPI
 
@@ -147,10 +196,10 @@ Declare an adapter directly on a compiled interface (or inherit it from a superi
 ```java
 @CompiledNavigator
 interface ExampleNavigator {
-    ExternalNode<JsonElement> GSON = new ExampleGsonNode();
+    ExternalNode<JsonElement, JsonElement> GSON = new ExampleGsonNode();
 
     @GetByPath("$.name")
-    String name(JsonElement root);
+    JsonElement name(JsonElement root);
 }
 ```
 
