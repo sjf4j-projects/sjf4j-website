@@ -81,7 +81,7 @@ Open the generated `UserNavigator_Impl.java` to inspect the actual code. It is r
 
 ## Custom Extensions
 
-Declare `ValueCodec<V, R>`, `ExternalNode<N>`, or `RegexEngine` fields directly on a compiled interface. The processor discovers them by type, without registration or an additional annotation.
+Declare `ValueCodec<V, R>`, `ExternalNode<N, C>`, or `RegexEngine` fields directly on a compiled interface. The processor discovers them by type, without registration or an additional annotation.
 
 ```java
 @CompiledBinder

@@ -82,7 +82,7 @@ Compiled Binder 也可以接收与所选后端匹配的 Binder，以定制原生
 
 ## 自定义扩展 {#custom-extensions}
 
-直接在 Compiled 接口中声明 `ValueCodec<V, R>`、`ExternalNode<N>` 或 `RegexEngine` 字段。注解处理器按类型自动发现，无须额外注解或注册。
+直接在 Compiled 接口中声明 `ValueCodec<V, R>`、`ExternalNode<N, C>` 或 `RegexEngine` 字段。注解处理器按类型自动发现，无须额外注解或注册。
 
 ```java
 @CompiledBinder

@@ -8,6 +8,23 @@ translationSourceSha: "aa4f1ff2b717ddfbfc4350307982bcd8dac80f3e"
 
 `ExternalNode` 适配器可以将第三方 JSON 树接入 SJF4J 的 **OBNT (Object-Based Node Tree)** 模型。结构化 API 直接操作原生对象，无需转换成 Map、List 或 POJO。
 
+## 适配器契约 {#adapter-contract}
+
+`ExternalNode<N, C>` 分别声明被适配节点类型（`N`）和直接子节点的公共类型（`C`）。
+
+| 表示形式 | 适配器 |
+| --- | --- |
+| 同构 AST | `ExternalNode<JsonElement, JsonElement>` |
+| 异构对象 | `ExternalNode<Document, Object>` |
+| 纯标量节点 | `ExternalNode<MyString, Object>` |
+
+只有 `nodeType()`、`childType()` 和 `jsonType()` 是必需方法。适配器不必支持所有 JSON 形态。
+
+- 结构读取保留原生表示。存在的 JSON null 可以是 Java `null` 或原生 null 节点；通过 presence 信息区分节点缺失。
+- 待操作节点参数非空。值转换将 JSON null 转为 Java `null`；`createValueNode()` 只接受非空标量。同类型直接返回及复制保留原生节点。
+- 写入 Java `null` 时采用容器自身的 JSON null 表示。
+- 默认 `convertContainer()` 将子节点转换为 `childType()`；不可变容器或有特殊成员约束的适配器可以覆盖该方法。
+
 ## 支持的原生模型 {#supported-native-models}
 
 | 第三方库 | 原生节点类型 |
@@ -23,6 +40,7 @@ translationSourceSha: "aa4f1ff2b717ddfbfc4350307982bcd8dac80f3e"
 
 ```java
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 JsonObject user = new JsonObject();
 user.addProperty("name", "Alice");
@@ -47,7 +65,7 @@ Nodes.putInObject(user, "active", new JsonPrimitive(true));
 
 ### 1. 实现 ExternalNode {#1-implement-externalnode}
 
-针对第三方库的根节点类型实现 `ExternalNode<N>`。只有 `nodeType()` 和 `jsonType()` 是必需方法；按需实现其他操作。
+针对第三方库的根节点类型实现 `ExternalNode<N, C>`。只有 `nodeType()`、`childType()` 和 `jsonType()` 是必需方法；按需实现其他操作。
 
 ```java
 // ExampleGsonNode.java
@@ -61,9 +79,14 @@ import org.sjf4j.JsonType;
 import org.sjf4j.exception.NodeException;
 import org.sjf4j.external.ExternalNode;
 
-public final class ExampleGsonNode implements ExternalNode<JsonElement> {
+public final class ExampleGsonNode implements ExternalNode<JsonElement, JsonElement> {
     @Override
     public Class<JsonElement> nodeType() {
+        return JsonElement.class;
+    }
+
+    @Override
+    public Class<JsonElement> childType() {
         return JsonElement.class;
     }
 
@@ -80,12 +103,20 @@ public final class ExampleGsonNode implements ExternalNode<JsonElement> {
     }
 
     @Override
-    public Object getInObject(JsonElement node, String key) {
+    public JsonElement getInObject(JsonElement node, String key) {
+        if (!node.isJsonObject()) throw new NodeException("expected object node");
         return node.getAsJsonObject().get(key);
     }
 
     @Override
-    public Object putInObject(JsonElement node, String key, Object value) {
+    public boolean containsInObject(JsonElement node, String key) {
+        if (!node.isJsonObject()) throw new NodeException("expected object node");
+        return node.getAsJsonObject().has(key);
+    }
+
+    @Override
+    public JsonElement putInObject(JsonElement node, String key, Object value) {
+        if (!node.isJsonObject()) throw new NodeException("expected object node");
         if (value != null && !(value instanceof JsonElement)) {
             throw new NodeException("expected a Gson JsonElement");
         }
@@ -119,7 +150,7 @@ import org.sjf4j.external.ExternalProvider;
 
 public final class ExampleGsonProvider implements ExternalProvider {
     @Override
-    public ExternalNode<?> externalNode() {
+    public ExternalNode<?, ?> externalNode() {
         return new ExampleGsonNode();
     }
 }
@@ -150,10 +181,10 @@ com.example.sjf4j.ExampleGsonProvider
 ```java
 @CompiledNavigator
 interface ExampleNavigator {
-    ExternalNode<JsonElement> GSON = new ExampleGsonNode();
+    ExternalNode<JsonElement, JsonElement> GSON = new ExampleGsonNode();
 
     @GetByPath("$.name")
-    String name(JsonElement root);
+    JsonElement name(JsonElement root);
 }
 ```
 
