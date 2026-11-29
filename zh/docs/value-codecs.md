@@ -1,7 +1,7 @@
 ---
 title: "Value Codecs"
 description: "为业务 Java 类型定义、注册和发现 SJF4J ValueCodec，支持命名格式和 Compiled Binding。"
-translationSourceSha: "aab3beebb2046d6fd24905a8f020b81d2b3e4185"
+translationSourceSha: "520fe921dee05df5fe782b2a47dedc1eb0c54b97"
 ---
 
 # Value Codecs {#value-codecs}
@@ -26,7 +26,7 @@ public interface ValueCodec<V, R> {
 }
 ```
 
-`valueClazz()` 指定业务类型；`rawClazz()` 指定与 JSON 兼容的原始类型（`String`、`Number`、`Boolean`、`Map` 或 `List`）。两个转换方法分别用于写入和读取，`null` 表示 JSON null。对于可变值，应重写 `valueCopy()`。简单的转换可以使用 `ValueCodec.SimpleValueCodec`，通过编码和解码函数实现。
+`valueClazz()` 指定业务类型；`rawClazz()` 指定与 JSON 兼容的原始类型（`String`、`Number`、`Boolean`、`Map` 或 `List`）。两个转换方向均只接受和返回**非 null 值**。SJF4J 自行处理 null，不调用 Codec。`valueCopy()` 和基于注解的值转换也遵循相同契约。违反契约的行为未规定。对于可变值，应重写 `valueCopy()`。简单的转换可以使用 `ValueCodec.SimpleValueCodec`，通过编码和解码函数实现。
 
 ## 声明 Codec {#declare-a-codec}
 
@@ -120,8 +120,8 @@ interface OrderBinder extends AppCodecs {
 
 ## 原始值与流式处理 {#raw-values-and-streaming}
 
-Codec 可以将 `String`、数字类型、`Boolean`、`Map` 或 `List` 声明为原始类型，**不能使用 `Object`**。Map 的值应使用 `Map<String, Object>`；SJF4J 不会在 Codec 边界递归绑定已带具体类型的 Map 内容。对于可变的逻辑值，应重写 `valueCopy()` 定义复制语义。
+Codec 可以将 `String`、数字类型、`Boolean`、`Map` 或 `List` 声明为原始类型，**不能使用 `Object`**。Map/List 内部可以包含 null。Map 的值应使用 `Map<String, Object>`；SJF4J 不会在 Codec 边界递归绑定已带具体类型的 Map 内容。对于可变的逻辑值，应重写 `valueCopy()` 定义复制语义。
 
-若希望在解析和写入时跳过中间原始值转换，可使用 `ValueCodec.StreamingValueCodec`。普通的 `valueToRaw()` 与 `rawToValue()` 契约仍然可用。
+若希望在解析和写入时跳过中间原始值转换，可使用 `ValueCodec.StreamingValueCodec`。流式回调遵循相同的非 null 契约：每次读取或写入一个非 null JSON 值，JSON null 由框架处理。
 
 **API 参考：** [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html) · [ValueRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueRegistry.html)

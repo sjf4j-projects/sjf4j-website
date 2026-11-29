@@ -25,7 +25,7 @@ public interface ValueCodec<V, R> {
 }
 ```
 
-`valueClazz()` identifies the domain type; `rawClazz()` identifies its JSON-compatible shape (`String`, `Number`, `Boolean`, `Map`, or `List`). The two conversion methods handle writing and reading; `null` represents JSON null. Override `valueCopy()` for mutable values. For simple conversions, `ValueCodec.SimpleValueCodec` accepts encoder and decoder functions, as shown below.
+`valueClazz()` identifies the domain type; `rawClazz()` identifies its JSON-compatible shape (`String`, `Number`, `Boolean`, `Map`, or `List`). Both conversion directions accept and return **non-null values only**. SJF4J handles null without invoking the codec. The same contract applies to `valueCopy()` and annotated value conversions. Violations have unspecified behavior. Override `valueCopy()` for mutable values. For simple conversions, `ValueCodec.SimpleValueCodec` accepts encoder and decoder functions, as shown below.
 
 ## Declare a Codec
 
@@ -119,8 +119,8 @@ Generated code resolves local codecs without global registration. Runtime fallba
 
 ## Raw Values and Streaming
 
-A codec may declare a raw `String`, numeric type, `Boolean`, `Map`, or `List`—not `Object`. Map values should use `Map<String, Object>`; SJF4J does not recursively bind typed Map contents at the codec boundary. For mutable logical values, override `valueCopy()` to define copy semantics.
+A codec may declare a raw `String`, numeric type, `Boolean`, `Map`, or `List`—not `Object`. Map/List contents may contain null. Map values should use `Map<String, Object>`; SJF4J does not recursively bind typed Map contents at the codec boundary. For mutable logical values, override `valueCopy()` to define copy semantics.
 
-For specialized parsing and writing without intermediate raw conversion, use `ValueCodec.StreamingValueCodec`. The ordinary `valueToRaw()` and `rawToValue()` contract remains available.
+For specialized parsing and writing without intermediate raw conversion, use `ValueCodec.StreamingValueCodec`. Streaming callbacks follow the same non-null contract: they consume or write exactly one non-null JSON value. The framework handles JSON null.
 
 **API Reference:** [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html) · [ValueRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueRegistry.html)
