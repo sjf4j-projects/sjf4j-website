@@ -1,7 +1,7 @@
 ---
 title: "JDBC 结果映射"
 description: "使用编译式 CompiledJdbcMapper 将 JDBC ResultSet 直接映射为 Java 对象。"
-translationSourceSha: "2c32fb4646097065e6256c7ce0cad9408dbb39f1"
+translationSourceSha: "13d6d93c9cc42f7c791ac3c085e7e271e9297fa1"
 ---
 
 # JDBC 结果映射 {#jdbc-result-mapping}
@@ -97,6 +97,10 @@ interface LegacyUserMapper {
 - `columnNaming` 选择上表中的匹配策略。
 
 同一命名匹配层级如果存在歧义，映射会明确失败。JDBC 映射还支持构造器 / record 目标，以及通过 `@MappingCreator` 自定义对象构造。
+
+### 自定义 ValueCodec {#custom-value-codecs}
+
+在 Mapper 接口中声明 `ValueCodec<V, R>` 字段，将列值转换为业务类型。生成代码直接调用 Codec 时，无须 Runtime 注册。参阅 [Compiled 扩展作用域](/docs/compiled#extension-scope)。
 
 ## 框架集成 {#framework-integration}
 
