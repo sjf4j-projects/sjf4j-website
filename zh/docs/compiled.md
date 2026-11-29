@@ -1,7 +1,7 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "9b2d547205f4f60e3f45a62ac456168b26e09f63"
+translationSourceSha: "64f0a468e22b4a525f805e7ce071fdae9836a0f5"
 ---
 
 # Compiled APIs {#compiled-apis}
@@ -80,6 +80,45 @@ Compiled Binder 也可以接收与所选后端匹配的 Binder，以定制原生
 
 打开 `UserNavigator_Impl.java` 即可检查实际生成代码。它是普通 Java 源码，可以直接用 IDE 调试。
 
+## 自定义扩展 {#custom-extensions}
+
+直接在 Compiled 接口中声明 `ValueCodec<V, R>`、`ExternalNode<N>` 或 `RegexEngine` 字段。注解处理器按类型自动发现，无须额外注解或注册。
+
+```java
+@CompiledBinder
+interface OrderBinder {
+    ValueCodec<Money, String> MONEY = MoneyCodecs.TEXT;
+
+    @Read Order read(String json);
+    @Write String write(Order order);
+}
+```
+
+| Compiled API | [ValueCodec](/docs/value-codecs) | [ExternalNode](/docs/external-nodes) | [RegexEngine](/docs/validating#custom-regex-engines) |
+| --- | --- | --- | --- |
+| Binder | ✓ | ✓ | — |
+| Mapper | ✓ | ✓ | — |
+| JDBC Mapper | ✓ | — | — |
+| Navigator | ✓ | ✓ | ✓ |
+| Validator | ✓ | ✓ | ✓ |
+
+### 共享扩展 {#sharing-extensions}
+
+通过普通 Java 接口继承复用扩展字段：
+
+```java
+interface AppExtensions {
+    ValueCodec<Money, String> MONEY = MoneyCodecs.TEXT;
+}
+
+@CompiledBinder
+interface OrderBinder extends AppExtensions {
+    @Read Order read(String json);
+}
+```
+
+只扫描当前 Compiled 接口及其父接口，不扫描无关接口。Codec 格式和 ExternalNode 根类型不得存在歧义；RegexEngine 只能声明一个。
+
 ## Runtime API 与 Compiled API {#runtime-vs-compiled}
 
 根据操作在执行前能够确定多少信息来选择 API：
@@ -94,6 +133,18 @@ Compiled Binder 也可以接收与所选后端匹配的 Binder，以定制原生
 
 两者都操作 SJF4J 的 [OBNT (Object-Based Node Tree)](/docs/modeling)，因此使用 Compiled API 并不需要更换 Java 对象模型。
 
+### 扩展作用域 {#extension-scope}
+
+两类 API 共享 OBNT，但独立解析扩展：
+
+| 扩展 | Compiled 执行 | Runtime 执行 |
+| --- | --- | --- |
+| ValueCodec | 接口字段与内置扩展 | ValueRegistry |
+| ExternalNode | 接口字段与内置扩展 | ExternalRegistry |
+| RegexEngine | 所选 Engine | Runtime 配置的 Engine |
+
+生成代码直接引用接口扩展字段，不进行全局注册。Runtime 类型元数据由 `TypeRegistry` 独立解析和缓存。
+
 ### 编译限制与回退 {#compilation-limits-and-fallback}
 
 **并非所有 Runtime 功能都能生成直接执行的 Java 代码。** 对于不支持的操作，编译器可能给出诊断错误，而不会悄悄改变行为。
@@ -103,7 +154,11 @@ Fallback 是**针对具体能力的选项**，不是全局开关。例如：
 - `@CompiledNavigator(fallback = true)` 允许部分 `@FindByPath` 过滤器使用运行时求值。
 - `@CompiledValidator(fallback = true)` 可以将不支持的 Schema 校验委托给 Runtime `SchemaPlan`；默认值为 `false`，即在编译阶段拒绝不支持的结构。
 
-这并不意味着所有动态表达式或转换都能自动编译或回退。应根据对应功能文档选择 Runtime 或 Compiled 方式。
+Fallback 遵循 Runtime 语义，包括生成代码委托给 `TypeRegistry` 的类型解析。接口局部的 ValueCodec 和 ExternalNode 不会传入 Runtime。如需一致行为，请单独进行 Runtime 注册。
+
+RegexEngine 是例外：生成谓词及其 Runtime fallback 使用同一个 Engine。
+
+具体编译限制参阅相应功能文档。
 
 ## 性能 {#performance}
 

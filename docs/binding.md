@@ -199,7 +199,7 @@ class EventRecord {
 }
 ```
 
-To define domain-specific values, use `@NodeValue` on a value class or declare a `ValueCodec<V, R>` in a `@ValueCodecRegistry` class. See [Value Codecs](/docs/value-codecs) for custom factories, named formats, registration, `ServiceLoader`, and Compiled Binding support.
+Define domain-specific values with `@NodeValue` on the value class or a custom `ValueCodec<V, R>`. See [Value Codecs](/docs/value-codecs) for named formats and Runtime registration. Compiled binders discover codec and external node fields on their interfaces; [Runtime fallback](/docs/compiled#compilation-limits-and-fallback) uses Runtime registrations.
 
 ## Backends and Streaming
 

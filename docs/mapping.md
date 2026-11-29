@@ -119,7 +119,7 @@ By default, null source properties overwrite target values. `NullValuePolicy.IGN
 | Null, collection, and Map updates | `@MappingOptions` |
 | Supported polymorphic mappings | `@OneOf` |
 
-Compiled mapping supports type-safe enum conversions and selected `@NodeValue`/`ValueCodec` conversions. It follows declared source/target types and has compile-time restrictions; it is not a drop-in replacement for every Runtime conversion.
+Compiled mapping supports type-safe enum conversions and selected `@NodeValue`/`ValueCodec` conversions. Declare custom codec or external node fields on the mapper interface. See [Compiled extension scope](/docs/compiled#extension-scope) for Runtime boundaries. Mapping follows declared types and compile-time restrictions.
 
 For exact signatures and constraints, consult the API reference below.
 

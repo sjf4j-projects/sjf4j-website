@@ -1,7 +1,7 @@
 ---
 title: "数据校验"
 description: "使用 Runtime 与 Compiled API，直接根据 JSON Schema 校验 Java 对象。"
-translationSourceSha: "9b6d590d787461eb28d4efba9bcbb01cbd8cbe9a"
+translationSourceSha: "dab5608f0953e984a357da5d93cc43dec4479e12"
 ---
 
 # 数据校验 {#validating}
@@ -133,6 +133,8 @@ Compiled 方法接受一个待校验值，并可额外接受 `boolean strictForm
 常见的类型、对象、数组、字符串、数字和组合规则可以直接编译。部分组合，包括跨 Schema 的复杂 `unevaluated*` 跟踪，仍需要 fallback。
 
 各关键字的覆盖情况、限制和生成行为参阅 [CompiledValidator 参考文档](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/compiled-validator.md)。
+
+在接口中声明自定义 ValueCodec、ExternalNode 和 RegexEngine 字段。扩展作用域与回退规则参阅 [Compiled APIs](/docs/compiled#extension-scope)。
 
 ## Schema 引用 {#schema-references}
 

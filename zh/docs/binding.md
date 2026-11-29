@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过运行时或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "a2dc2d4eadfc604a2af52ba97fd59dbb0c5f2f80"
+translationSourceSha: "5ba513fd67fa98f8d75700b05763b5692b385f04"
 ---
 
 # 数据绑定 {#binding}
@@ -202,7 +202,7 @@ class EventRecord {
 }
 ```
 
-若要定义业务值类型，可以在类上使用 `@NodeValue`，或在 `@ValueCodecRegistry` 中声明 `ValueCodec<V, R>`。自定义工厂、命名格式、注册、`ServiceLoader` 以及 Compiled Binding 支持方式，请参阅 [Value Codecs](/docs/value-codecs)。
+使用 `@NodeValue` 或自定义 `ValueCodec<V, R>` 定义业务值类型。命名格式与 Runtime 注册参阅 [Value Codecs](/docs/value-codecs)。Compiled Binder 自动发现接口中的 Codec 和 ExternalNode 字段；[Runtime fallback](/docs/compiled#compilation-limits-and-fallback) 使用 Runtime 注册的扩展。
 
 ## 后端与流式处理 {#backends-and-streaming}
 

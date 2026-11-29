@@ -1,7 +1,7 @@
 ---
 title: "对象导航"
 description: "使用 JSONPath、JSON Pointer、NodeStream 和 Compiled Navigation 查询、修改 Java 对象。"
-translationSourceSha: "48669d7fde4b349b349b533cc4ad2221a381324c"
+translationSourceSha: "a471f6d3b33de6f5fdf85e79f7025d982840a896"
 ---
 
 # 对象导航 {#navigating}
@@ -371,7 +371,7 @@ Compiled Navigation**不会将整条路径委托给运行时求值器**。支持
 
 配置 `@CompiledNavigator(fallback = true)` 后，`@FindByPath` 的过滤谓词可以通过缓存的 Runtime `FilterExpr` 求值，而外围遍历仍使用生成代码。这**不是整条路径的回退**；不支持的操作仍会在编译期失败。
 
-注解处理器配置参阅 [Installation](/docs/installation)；代码生成与实例生命周期参阅 [Compiled APIs](/docs/compiled)。
+在接口中声明自定义 ValueCodec、ExternalNode 和 RegexEngine 字段。扩展作用域与回退规则参阅 [Compiled APIs](/docs/compiled#extension-scope)，注解处理器配置参阅 [Installation](/docs/installation)。
 
 ## 正则安全 {#regex-safety}
 

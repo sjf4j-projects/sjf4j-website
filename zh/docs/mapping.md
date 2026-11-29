@@ -1,7 +1,7 @@
 ---
 title: "对象映射"
 description: "通过 Runtime API 或生成的 CompiledMapper 实现转换 Java 对象图。"
-translationSourceSha: "7640903eb551155be748772b25015ee091465913"
+translationSourceSha: "5bbfb856fac66a2a60820051d6d22a4bec5a9ea9"
 ---
 
 # 对象映射 {#object-mapping}
@@ -120,7 +120,7 @@ updater.update(dto, user);
 | null、集合和 Map 更新 | `@MappingOptions` |
 | 受支持的多态映射 | `@OneOf` |
 
-Compiled Mapping 支持类型安全的枚举转换，以及部分 `@NodeValue` / `ValueCodec` 转换。它根据声明的源、目标类型生成代码，也存在编译期限制；不能视为所有 Runtime 转换的直接替代品。
+Compiled Mapping 支持类型安全的枚举转换，以及部分 `@NodeValue` / `ValueCodec` 转换。自定义 Codec 或 ExternalNode 可直接声明在 Mapper 接口中。Runtime 边界参阅 [Compiled 扩展作用域](/docs/compiled#extension-scope)。映射遵循声明类型及编译期限制。
 
 准确的方法签名与约束请参考下方 API 文档。
 

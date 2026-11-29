@@ -1,7 +1,7 @@
 ---
 title: "External Nodes"
 description: "直接使用第三方库的原生 JSON 树，并通过 ExternalNode 适配器扩展 SJF4J 的 OBNT 模型。"
-translationSourceSha: "771c104b81d1c82a3d0c33a24f6c4060ca568b75"
+translationSourceSha: "aa4f1ff2b717ddfbfc4350307982bcd8dac80f3e"
 ---
 
 # External Nodes {#external-nodes}
@@ -142,5 +142,21 @@ com.example.sjf4j.ExampleGsonProvider
 在应用类路径中加入 Provider 后，[前面的 Gson 示例](#example-gson) 即可通过相同的 `JsonType` 和 `Nodes` API 工作，无需显式注册。
 
 完整实现参阅 [GsonNode](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/external/GsonNode.java) 与 [GsonExternalProvider](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/external/GsonExternalProvider.java)。另请参阅 [ExternalNode](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/external/ExternalNode.java) 和 [OBNT 模型](/docs/modeling)。
+
+## Compiled 使用方式 {#compiled-usage}
+
+在 Compiled 接口中直接声明适配器，或通过父接口继承：
+
+```java
+@CompiledNavigator
+interface ExampleNavigator {
+    ExternalNode<JsonElement> GSON = new ExampleGsonNode();
+
+    @GetByPath("$.name")
+    String name(JsonElement root);
+}
+```
+
+该声明仅对生成代码生效。Runtime 操作及 fallback 仍需按上文通过 SPI 注册。参阅 [Compiled APIs](/docs/compiled#extension-scope)。
 
 **API 参考（最新发布版本）：** [ExternalNode](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/external/ExternalNode.html) · [ExternalProvider](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/external/ExternalProvider.html) · [ExternalRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/external/ExternalRegistry.html)
