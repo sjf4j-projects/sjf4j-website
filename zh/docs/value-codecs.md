@@ -1,7 +1,7 @@
 ---
 title: "Value Codecs"
 description: "定义业务值类型、使用内置 Codec、选择格式并扩展 SJF4J 值转换。"
-translationSourceSha: "3304a6d48256a90d88aeb170150f21ebea6dd926"
+translationSourceSha: "a0b36d21d25e5b535576f2357510c9d18e82bb67"
 ---
 
 # Value Codecs {#value-codecs}
@@ -258,7 +258,7 @@ String json = sjf.toJsonString(event);
 
 Pattern 优先于 `valueFormat`，对默认 Codec 进行参数化，同时应用于读取和写出。内置支持范围见上表，不应假设所有日期时间类型均支持。自定义 Codec 可实现 `PatternedValueCodec<V, R>` 及其 `withPattern(String)` 方法；同一 Pattern 的重复调用必须返回行为等价的 Codec。不支持或无效的 Pattern 会报错；Pattern 不是通用字符串转换。
 
-## Raw 值与 Streaming {#raw-values-and-streaming}
+## Raw 值 {#raw-values-and-streaming}
 
 ### 支持的 Raw 类型 {#supported-raw-types}
 
@@ -312,29 +312,14 @@ JsonType.rawOf(Point.class); // OBJECT
 
 虽然 Point 编码为 Object，但 Point 实例在 OBNT 中仍是原子值，其 Raw Map 不是可导航的子树。List 编码遵循同样规则。如果模型成员需要独立遍历，应使用 Object Node 或 Array Node。Compiled 字段发现要求 Raw Map Codec 使用擦除后的 `Map` 类型声明，并显式处理其内容；注解方法可如上声明 `Map<String, Object>`。
 
-### 直接 Streaming 回调 {#direct-streaming-callbacks}
-
-对于专用 Binding，可使用 `ValueCodec.StreamingValueCodec` 为普通 Codec 增加可选的读写回调。例如，以下是 OrderId Codec 的另一种声明方式，而非同一格式的额外注册：
-
-```java
-ValueCodec<OrderId, String> ORDER_ID_STREAM =
-        new ValueCodec.StreamingValueCodec<>(
-                OrderId.class, String.class,
-                id -> id.value, OrderId::new,
-                parser -> new OrderId(parser.readString()),
-                (generator, id) -> generator.writeStringValue(id.value));
-```
-
-回调恰好消费或写出一个非 null JSON 值，且必须保持 Codec 声明的 Wire 表示。某个可选回调传 null 时，该方向保留普通 Raw 转换。仍需提供 Encoder 与 Decoder，非 Streaming 操作依然使用它们。Streaming 是 Binding 优化，不是另一种值契约。只有专用读写能够明显减少开销时才使用；简单标量 Codec 通常不需要自定义 Streaming 路径。
-
 ## Null 与复制 {#null-and-copying}
 
 ### Null 契约 {#null-contract}
 
 | 输入 | 行为 |
 | --- | --- |
-| 写入 Java null | 框架处理 null，不调用 Encoder 或 Streaming 回调 |
-| 读取 JSON null | Java null，不调用 Decoder 或 Streaming 回调 |
+| 写入 Java null | 框架处理 null，不调用 Encoder |
+| 读取 JSON null | Java null，不调用 Decoder |
 | 非 null 值 / Raw 输入 | Codec 必须返回非 null 结果 |
 | Raw Map/List 内部 null | 允许，由 Codec 负责内容 |
 
