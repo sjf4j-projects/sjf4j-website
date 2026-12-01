@@ -1,7 +1,7 @@
 ---
 title: "安装指南"
 description: "使用 Gradle 或 Maven 安装 SJF4J，选择所需模块和后端，并启用 Compiled API。"
-translationSourceSha: "685d53374221e02b7de4e1f346db62d5af10a889"
+translationSourceSha: "933eda7256eb3164d3eb1b10994c95dea502806b"
 ---
 
 # 安装指南 {#installation}
@@ -70,7 +70,7 @@ dependencies {
 | `sjf4j-core` | 结构化 API、数据绑定、导航、映射和补丁 | — |
 | `sjf4j-schema` | JSON Schema 校验 | Core |
 | `sjf4j-processor` | 编译时代码生成 | Core、Schema |
-| `sjf4j-spring` | 将编译式接口注册为 Spring Bean（Java 17+） | Core、Spring Framework |
+| `sjf4j-spring` | 将Compiled 接口注册为 Spring Bean（Java 17+） | Core、Spring Framework |
 | `sjf4j-spring-boot-starter` | Compiled API 的 Spring Boot 自动配置（Java 17+） | Spring、Spring Boot |
 | `sjf4j-backend-*` | JSON/YAML 后端适配器 | Core、对应的第三方库 |
 
@@ -136,7 +136,7 @@ SJF4J 内置及可选后端如下：
 
 ### Spring Framework {#spring-framework}
 
-使用原生 **Spring Framework 6.2+** 时，通过 `@EnableSjf4j` 启用编译式接口注册。
+使用原生 **Spring Framework 6.2+** 时，通过 `@EnableSjf4j` 启用Compiled 接口注册。
 
 ::: code-group
 
@@ -164,7 +164,7 @@ public class AppConfig {
 
 ### Spring Boot {#spring-boot}
 
-使用 **Spring Boot 3.x** 时，引入 Starter 即可自动启用相同的集成功能，无须添加 `@EnableSjf4j`。
+使用 **Spring Boot 3.x（Spring Framework 6.2+）** 时，引入 Starter 即可自动启用相同的集成功能，无须添加 `@EnableSjf4j`。
 
 ::: code-group
 
