@@ -146,7 +146,7 @@ The framework handles null conversion without calling `createValueNode(null)`. N
 
 ## Mutability and Copying
 
-Native representations retain their own mutation capabilities. Gson and Jackson object/array trees support writes; JSON-P object/array trees are immutable. An immutable tree can be read, validated, serialized and copied, but cannot be modified in place or constructed through mutable external-container factories.
+Native representations retain their own mutation capabilities. Gson and Jackson object/array trees support writes; JSON-P object/array trees are immutable. An immutable tree can be read, validated, serialized and copied, but cannot be modified in place or constructed through mutable external-container factories. Use JSON-P's own parser or builders to create its native containers.
 
 ```java
 com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(
@@ -291,12 +291,12 @@ public final class DocumentNode implements ExternalNode<Document, Object> {
     }
 
     @Override
-    public void forEachObject(Document node, BiConsumer<String, Object> consumer) {
+    public void forEachObject(Document node, BiConsumer<String, ? super Object> consumer) {
         node.members.forEach(consumer);
     }
 
     @Override
-    public boolean anyMatchObject(Document node, BiPredicate<String, Object> predicate) {
+    public boolean anyMatchObject(Document node, BiPredicate<String, ? super Object> predicate) {
         for (Map.Entry<String, Object> entry : node.members.entrySet()) {
             if (predicate.test(entry.getKey(), entry.getValue())) return true;
         }
@@ -338,7 +338,7 @@ public final class DocumentNode implements ExternalNode<Document, Object> {
     }
 
     @Override
-    public boolean removeIfInObject(Document node, BiPredicate<String, Object> predicate) {
+    public boolean removeIfInObject(Document node, BiPredicate<String, ? super Object> predicate) {
         return node.members.entrySet().removeIf(
                 entry -> predicate.test(entry.getKey(), entry.getValue()));
     }
@@ -457,6 +457,21 @@ public interface DocumentMapper extends DocumentExtensions {
 DocumentMapper mapper = CompiledInstances.create(DocumentMapper.class);
 Document document = mapper.fromMap(
         Collections.singletonMap("name", "Alice"));
+```
+
+The same interface can provide the adapter for Compiled Binding. This example reads an object-shaped document:
+
+```java
+@CompiledBinder
+public interface DocumentBinder extends DocumentExtensions {
+    @Read Document read(String json);
+    @Write String write(Document document);
+}
+
+DocumentBinder binder = CompiledInstances.create(DocumentBinder.class);
+Document doc = binder.read("{\"name\":\"Alice\"}");
+// Writing through Runtime requires the SPI provider above.
+String json = binder.write(doc);
 ```
 
 For a known external target, generated binding reads and mapping can use the declared factories and child writes. Other operations require the relevant read, traversal or mutation capabilities. A local adapter is available only to the compiled interface and its generated code; declaring a field does not register it with Runtime. Operations resolving types through Runtime, including fallback and serialization that delegates to Runtime, require the corresponding SPI provider. Dynamic children declared as Object may also need Runtime resolution. See [Compiled APIs](/docs/compiled#extension-scope).
