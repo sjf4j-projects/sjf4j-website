@@ -1,14 +1,14 @@
 ---
 title: "后端与数据格式"
-description: "将 SJF4J 接入 JSON 和 YAML 库，选择后端，并扩展流式处理 API。"
-translationSourceSha: "444bb94add84f2bac8c323d83e66191df0e4fddc"
+description: "选择并配置 JSON 与 YAML 后端，了解数据格式边界并接入自定义格式。"
+translationSourceSha: "66e41f608fc7ae0f04811a5579be2c03dfe1aa7a"
 ---
 
 # 后端与数据格式 {#backends-formats}
 
 SJF4J 为 JSON、YAML 和 Java Properties 提供统一 API，同时允许你选择底层解析器和生成器。
 
-本页详细介绍**流式后端与自定义格式**。Java 对象绑定参阅 [Binding](/docs/binding)；自定义值格式及注册参阅 [Value Codecs](/docs/value-codecs)；OBNT 结构表示参阅 [Modeling (OBNT)](/docs/modeling)。
+Format 决定文档表示；Backend 为该格式提供 Parser 与 Generator。Java 对象绑定遵循 SJF4J 自身的 [OBNT 模型](/docs/modeling) 与 [Binding](/docs/binding) 契约，而非第三方对象映射器。值编码通过 [Value Codecs](/docs/value-codecs) 独立配置。
 
 ## 支持的后端 {#supported-backends}
 
@@ -23,7 +23,7 @@ SJF4J 为 JSON、YAML 和 Java Properties 提供统一 API，同时允许你选�
 | YAML | SnakeYAML | `sjf4j-backend-snake` |
 | Properties | 内置 | `sjf4j-core` |
 
-只需引入对应的 SJF4J 后端模块，所需原生库会通过传递依赖引入。例如使用 Jackson 2.x：
+引入所需的 SJF4J 后端模块，原生库会通过传递依赖引入。JSON-P 模块还包含默认 Runtime 实现。仅使用 `sjf4j-core` 时即可使用 JSON 与 Properties，但 YAML 需要 YAML Provider。例如使用 Jackson 2.x：
 
 ```kotlin
 implementation("org.sjf4j:sjf4j-core:{version}")
@@ -40,7 +40,37 @@ Maven 配置、后端库版本及其他模块详见 [Installation](/docs/install
 
 **Runtime：** `new Sjf4j()` 通过 `ServiceLoader` 发现 `BinderProvider` 实现，并选择优先级最高的可用提供者。内置优先级分别为 Jackson 3（600）、Jackson 2（500）、Gson（400）、Fastjson2（300）和 JSON-P（200）；Simple 作为回退。适配器和原生库必须可用，JSON-P 还需要实现库。自定义提供者可以设定自己的优先级。也可以使用 `Sjf4j.builder().jsonProvider(...)` 显式选择。
 
-**Compiled：** `@CompiledBinder(backend = Backend.AUTO)` 使用相同的内置顺序，但会在**编译类路径**上选择第一个可用后端，不会发现自定义 Runtime Provider。需要时可以显式指定后端：
+### 选择 Runtime 后端 {#select-a-runtime-backend}
+
+自动选择是默认行为，并非强制要求。不同 Sjf4j 实例可以同时使用不同 Provider：
+
+```java
+Sjf4j jackson = Sjf4j.builder()
+        .jsonProvider(new Jackson2BinderProvider())
+        .build();
+
+Sjf4j gson = Sjf4j.builder()
+        .jsonProvider(new GsonBinderProvider())
+        .build();
+
+String json = jackson.toJsonString(user);
+User restored = gson.fromJson(json, User.class);
+```
+
+两者都遵循 SJF4J Binding 规则。一个实例上的 Provider 不会改变其他实例或 `Sjf4j.global()`。
+
+即使已安装可选 Adapter，也可以显式选择 Simple：
+
+```java
+Sjf4j simple = Sjf4j.builder()
+        .jsonProvider(BinderProvider.of(
+                org.sjf4j.binding.Format.JSON, 0, SimpleJsonBinder::new))
+        .build();
+```
+
+### 选择 Compiled 后端 {#select-a-compiled-backend}
+
+`@CompiledBinder(backend = Backend.AUTO)` 使用相同的内置顺序，但在**编译类路径**上选择第一个可用后端，不考虑自定义 Runtime Provider。需要固定后端选择或定制原生配置时，应显式指定后端：
 
 ```java
 @CompiledBinder(backend = Backend.JACKSON2)
@@ -49,11 +79,130 @@ interface UserJson {
 }
 ```
 
-生成实现所使用的后端是固定的。完整 API 参阅 [Binding](/docs/binding) 和 [Compiled APIs](/docs/compiled)。
+生成实现所使用的后端是固定的。改变 Runtime Classpath 或默认 Provider 不会改变该选择。运行时仍需有所选 Adapter 及原生库。
+
+### 查看已选择的后端 {#inspect-the-selected-backend}
+
+```java
+Sjf4j sjf = new Sjf4j();
+System.out.println(sjf.jsonBinder().getClass().getName());
+
+for (BinderProvider provider : BinderFactory.providers(
+        org.sjf4j.binding.Format.JSON)) {
+    System.out.println(provider.getClass().getName()
+            + ": available=" + provider.isAvailable()
+            + ", priority=" + provider.priority());
+}
+```
+
+`BinderFactory.providers(format)` 列出发现的 Provider，包括不可用的 Provider。Simple 是内置回退后端，不属于 ServiceLoader Provider。Provider 发现与自动选择只进行一次。缺少可选库可能导致 Provider 不可用；配置及链接错误不会被视为静默切换到其他后端的请求。
+
+对于 Compiled Binding，可通过生成的 `_Impl` 类查看所选后端。参阅 [Compiled APIs](/docs/compiled)。
+
+## 后端配置 {#backend-configuration}
+
+原生配置与 SJF4J Binding 配置相互独立。原生 Parser/Generator 选项控制文档的读写方式（例如接受的 JSON 语法与输出格式）；SJF4J 控制属性绑定、null 输出、数字精度与值格式。
+
+### 原生配置入口 {#native-configuration-entry-points}
+
+| 后端 | Provider Factory | 原生配置 |
+| --- | --- | --- |
+| Jackson 3 | `Jackson3BinderProvider.of(factory)` | Jackson 3 JsonFactory |
+| Jackson 2 | `Jackson2BinderProvider.of(factory)` | Jackson 2 JsonFactory |
+| Gson | `GsonBinderProvider.of(gson)` | Gson |
+| Fastjson2 | `Fastjson2BinderProvider.of(readerContext, writerContext)` | JSONReader.Context、JSONWriter.Context |
+| JSON-P | `JsonpBinderProvider.of(provider)` | JsonProvider |
+| SnakeYAML | `SnakeBinderProvider.of(loaderOptions, dumperOptions)` | LoaderOptions、DumperOptions |
+
+例如，启用 Jackson 2 的注释支持，同时独立配置 null Object 成员省略：
+
+```java
+JsonFactory factory = new JsonFactory()
+        .enable(JsonParser.Feature.ALLOW_COMMENTS);
+
+Sjf4j sjf = Sjf4j.builder()
+        .jsonProvider(Jackson2BinderProvider.of(factory))
+        .includeNulls(false)
+        .build();
+```
+
+应在构造 SJF4J 实例前配置原生对象。部分 Adapter 会原地调整传入的原生对象，以保持 SJF4J 的 Streaming 与资源所有权契约。原生对象映射器的自定义 Serializer、Deserializer 与 Module 不会自动成为 SJF4J Binding 扩展。
+
+### 配置 Compiled 后端 {#configure-a-compiled-backend}
+
+创建生成的 Binder 时传入匹配的后端 Binder，后端必须与编译期选择一致：
+
+```java
+@CompiledBinder(backend = Backend.JACKSON2, includeNulls = false)
+public interface UserJson {
+    @Read User read(String json);
+    @Write String write(User user);
+}
+
+UserJson binder = CompiledInstances.create(
+        UserJson.class, sjf.jsonBinder());
+```
+
+传入的 Binder 提供原生 Parser/Generator 配置。生成接口决定 includeNulls 与 exactNumbers 等 Compiled Binding 选项，不继承 Runtime 实例的 NodeConfig。参阅 [Binding 配置](/docs/binding#configuration)。
+
+## 数据格式 {#data-formats}
+
+| 格式 | Runtime | Compiled | 文档模型 |
+| --- | --- | --- | --- |
+| JSON | 支持 | 支持 | 兼容 JSON 的值 |
+| YAML | 需要 YAML Provider | SnakeYAML | 使用 YAML 表达兼容 JSON 的值 |
+| Properties | 内置 | 不支持 | Object 根节点及字符串叶子值 |
+
+### JSON {#json}
+
+无须可选后端即可使用 JSON。内置后端的 JSON 字节输入与输出使用 UTF-8。由外部管理字符编码时，使用 String 或 Reader/Writer。数据流所有权及类型化 Binding 参阅 [Binding](/docs/binding)。
+
+### YAML {#yaml}
+
+安装 `sjf4j-backend-snake` 即可读写 YAML。没有 YAML Provider 的 Runtime 在调用 YAML 操作时会失败。
+
+```java
+Sjf4j sjf = new Sjf4j();
+
+Object config = sjf.fromYaml(
+        "server:\n  host: localhost\n  port: 8080\n");
+
+String json = sjf.toJsonString(config);
+String yaml = sjf.toYamlString(config);
+```
+
+同一个结构模型可以序列化为 JSON 或 YAML。SnakeYAML Binding 支持兼容 JSON 的 Mapping、Sequence 与标量，而不是任意 YAML 对象图：
+
+- Mapping 的 Key 必须是字符串。如果 Key 或标量会被解析为数字、Boolean 或非 JSON Tag，应使用引号。
+- 不支持 Anchor、Alias 与非 JSON 兼容 Tag。
+- 对象绑定不会保留文档排版、注释或 YAML 对象图的引用标识。
+
+编译期 YAML Binding 使用 `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)`，其中 Format 来自 Binding 注解包。参阅 [Binding](/docs/binding#bind-yaml)。
+
+### Java Properties {#java-properties}
+
+Properties 是对象图的扁平字符串表示，无须额外后端依赖。
+
+```java
+Properties properties = new Properties();
+properties.setProperty("server.port", "8080");
+properties.setProperty("tags[0]", "dev");
+properties.setProperty("tags[1]", "test");
+
+JsonObject config = (JsonObject) sjf.fromProperties(properties);
+String port = config.getJsonObject("server").getString("port");
+Properties flattened = sjf.toProperties(config);
+```
+
+嵌套名称使用点号，数组元素使用非负下标，包含字面量点号或方括号的名称可以使用 `['a.b']` 等带引号的方括号语法。
+
+Properties 无法保留所有 JSON 信息。根节点必须是 Object；读取标量叶子值时得到字符串，写出时将其字符串化。null Object 成员与空容器被省略；null 或空数组元素、稀疏下标及标量/容器路径冲突会被拒绝。Properties 并非无损交换格式，需要保留节点类型以及 null 与空容器区别时，请使用 JSON 或 YAML。
+
+类型化读取与可选的 `PropertiesBinder` 定制属于 Runtime 能力。参阅 [Binding](/docs/binding#java-properties)。
 
 ## 自定义格式与流式处理 {#custom-formats-and-streaming}
 
-SJF4J 将**结构化数据绑定**与底层解析器、写入器分离。后端实现 `StreamingParser` 和 `StreamingGenerator` 契约；SJF4J 则负责将数据绑定到 POJO、Map、List 等受支持的 Java 类型。
+SJF4J 将**结构化数据绑定**与底层解析器、写入器分离。后端实现 `StreamingParser` 和 `StreamingGenerator` 契约；SJF4J 则负责对受支持的 OBNT 模型进行绑定。本节面向后端实现者，普通应用只需选择和配置后端。
 
 ```mermaid
 flowchart TD
@@ -131,7 +280,18 @@ com.example.MyJsonProvider
 
 `priority()` 仅影响通过 `BinderFactory` 进行的 Runtime 自动选择：优先级高者胜出，同一格式出现可用 Provider 的优先级冲突时会报错。使用 `Sjf4j.builder().jsonProvider(...)` 显式指定 Provider，或使用 Compiled 后端时，该优先级不生效。
 
-可以使用 `Format.JSON`、`Format.YAML` 或 `Format.of("com.example:toml")` 这样的自定义标识。自定义格式可通过 `BinderFactory` 解析；`Sjf4j` 门面提供内置 JSON、YAML 和 Properties 的入口。
+可以使用 `Format.JSON`、`Format.YAML` 或 `Format.of("com.example:toml")` 这样的自定义标识。自定义格式可通过 `BinderFactory` 解析；`Sjf4j` 门面提供内置 JSON、YAML 和 Properties 的入口。例如，安装自定义格式的 Provider 后：
+
+```java
+Binder<?, ?> toml = BinderFactory
+        .provider(org.sjf4j.binding.Format.of("com.example:toml"))
+        .create(NodeConfig.DEFAULT);
+
+User user = (User) toml.readNode(input, User.class);
+String output = toml.writeNodeAsString(user);
+```
+
+Provider 必须实现相应格式；仅定义 Format 标识不会增加解析或写入支持。
 
 ### Compiled 后端支持 {#compiled-backend-support}
 
