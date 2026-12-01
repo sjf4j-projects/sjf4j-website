@@ -279,7 +279,7 @@ For several related files, load and index them first, then resolve the entry sch
 
 ```java
 SchemaLoader.Local loader = new SchemaLoader.Local(
-        Paths.get("schemas").toAbsolutePath().toUri());
+        URI.create("schemas/"));
 SchemaRegistry registry = new SchemaRegistry();
 
 for (String file : Arrays.asList("common.json", "user.json")) {
@@ -387,7 +387,7 @@ Configure execution per validation call. `ValidationOptions` is immutable and re
 
 ```java
 ValidationOptions options = ValidationOptions.builder()
-        .failFast(true)
+        .failFast(false)
         .strictFormat(true)
         .collectAnnotations(false)
         .maxErrors(10)
@@ -498,7 +498,18 @@ public class StoredItem {
 }
 ```
 
-Here `item.json` is a schema referring to a resource in the mapping file. Inline mappings take precedence over mapping files. Mappings belong to the individual schema binding, not the global catalog; two bindings can use different documents at the same URI. For Compiled Validation, keep the mapping and referenced files available to annotation processing and, when fallback is used, at runtime.
+Save the following as `src/main/resources/schemas/item.json`, referring to the previously shown external mapping:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "id": { "$ref": "https://example.org/common" }
+  }
+}
+```
+
+Inline mappings take precedence over mapping files. Mappings belong to the individual schema binding, not the global catalog; two bindings can use different documents at the same URI. For Compiled Validation, keep the mapping and referenced files available to annotation processing and, when fallback is used, at runtime.
 
 ## Compiled Validation
 
@@ -585,7 +596,33 @@ If a method needs fallback, its complete validation uses Runtime rather than onl
 
 ### Custom extensions
 
-Compiled validators discover ValueCodec, ExternalNode and RegexEngine fields on their interface or superinterfaces. For example, declare a shared extension interface with codecs and inherit it from the validator. Local codecs and adapters are not globally registered; register them separately when Runtime resolution is needed. See [Compiled APIs](/docs/compiled#extension-scope), [Value Codecs](/docs/value-codecs), and [External Nodes](/docs/external-nodes). Regex engine selection is described below.
+Compiled validators discover ValueCodec, ExternalNode and RegexEngine fields on their interface or superinterfaces. For example, validate a domain identifier using its string representation:
+
+```java
+public class OrderId {
+    public final String value;
+
+    public OrderId(String value) {
+        this.value = value;
+    }
+}
+
+@CompiledValidator
+public interface OrderIdValidator {
+    ValueCodec<OrderId, String> CODEC =
+            new ValueCodec.SimpleValueCodec<>(
+                    OrderId.class, String.class,
+                    id -> id.value, OrderId::new);
+
+    @ValidJsonSchema("{\"type\":\"string\",\"minLength\":1}")
+    boolean isValid(OrderId id);
+}
+
+OrderIdValidator ids = CompiledInstances.create(OrderIdValidator.class);
+ids.isValid(new OrderId("A-42")); // true
+```
+
+Extension fields can also be inherited from a shared interface. Local codecs and adapters are not globally registered; register them separately when Runtime resolution is needed. See [Compiled APIs](/docs/compiled#extension-scope), [Value Codecs](/docs/value-codecs), and [External Nodes](/docs/external-nodes). Regex engine selection is described below.
 
 ## Security & Resource Limits {#security-resource-limits}
 
@@ -679,7 +716,7 @@ SchemaRegistry registry = new SchemaRegistry(planning);
 SchemaPlan plan = JsonSchema.fromJson(schemaJson).formulate(registry);
 ```
 
-For CompiledValidator, declare one static engine field on the interface or a superinterface. It also applies to runtime fallback and referenced schemas:
+For CompiledValidator, declare one static engine field on the interface or a superinterface. It also applies to runtime fallback and referenced schemas planned in that validator's environment:
 
 ```java
 @CompiledValidator
@@ -700,17 +737,24 @@ implementation("com.google.re2j:re2j:1.8")
 ```
 
 ```java
+import com.google.re2j.Pattern;
+import com.google.re2j.PatternSyntaxException;
+import org.sjf4j.exception.RegexCompileException;
+import org.sjf4j.regex.Regex;
+import org.sjf4j.regex.RegexEngine;
+
+/** Example adapter for RE2/J's regex dialect; not a complete ECMA-262 engine. */
 public final class Re2jRegexEngine implements RegexEngine {
+
     @Override
     public Regex create(String expression, int flags) {
-        final com.google.re2j.Pattern pattern;
+        int translated = translateFlags(flags);
+        final Pattern pattern;
         try {
-            pattern = com.google.re2j.Pattern.compile(
-                    expression, translateFlags(flags));
-        } catch (com.google.re2j.PatternSyntaxException e) {
+            pattern = Pattern.compile(expression, translated);
+        } catch (PatternSyntaxException e) {
             throw new RegexCompileException(e.getMessage(), e);
         }
-
         return new Regex() {
             @Override
             public boolean matches(String input) {
@@ -724,7 +768,21 @@ public final class Re2jRegexEngine implements RegexEngine {
         };
     }
 
-    // See the complete example for translateFlags().
+    private static int translateFlags(int flags) {
+        int supported = java.util.regex.Pattern.CASE_INSENSITIVE
+                | java.util.regex.Pattern.MULTILINE | java.util.regex.Pattern.DOTALL;
+        if ((flags & ~supported) != 0) {
+            throw new RegexCompileException("Unsupported regex flags: " + (flags & ~supported));
+        }
+        int translated = 0;
+        if ((flags & java.util.regex.Pattern.CASE_INSENSITIVE) != 0)
+            translated |= Pattern.CASE_INSENSITIVE;
+        if ((flags & java.util.regex.Pattern.MULTILINE) != 0)
+            translated |= Pattern.MULTILINE;
+        if ((flags & java.util.regex.Pattern.DOTALL) != 0)
+            translated |= Pattern.DOTALL;
+        return translated;
+    }
 }
 ```
 
