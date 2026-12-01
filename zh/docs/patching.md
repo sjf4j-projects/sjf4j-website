@@ -1,7 +1,7 @@
 ---
 title: "对象补丁"
 description: "直接对 Java 对象应用基于路径的 JSON Patch、JSON Merge Patch 和按索引深度合并。"
-translationSourceSha: "aa2125e29d81590e1e0e1dca4287d67e99e5ff74"
+translationSourceSha: "a14a14190c6e9673d3f2ee0a47d36f6631b1acd7"
 ---
 
 # 对象补丁 {#patching}
@@ -11,7 +11,7 @@ SJF4J 直接对 Java 对象图应用补丁，无须序列化。根据更新需�
 | 机制 | 适用场景 | API |
 | --- | --- | --- |
 | [JSON Patch (RFC 6902)](https://www.rfc-editor.org/rfc/rfc6902) | 按顺序执行精确路径更新和断言 | `JsonPatch` |
-| [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7386) | 对象局部更新与成员删除 | `Patches.mergePatch()` |
+| [JSON Merge Patch (RFC 7396)](https://www.rfc-editor.org/rfc/rfc7396) | 对象局部更新与成员删除 | `Patches.mergePatch()` |
 | Indexed Merge | 对象和数组的递归更新及默认值填充 | `Patches.indexedMerge()` |
 
 三种机制均适用于受支持的 [OBNT 模型](/docs/modeling)，包括 POJO、Map、List、SJF4J 节点及 [External Nodes](/docs/external-nodes)，具体修改能力取决于目标对象。
@@ -218,7 +218,7 @@ Object result = patch.apply(new ArrayList<>(source));
 // [1, 5, 3, 4]
 ```
 
-此例生成的操作为：
+此例生成的操作如下（省略未使用字段）：
 
 ```json
 [
@@ -229,7 +229,7 @@ Object result = patch.apply(new ArrayList<>(source));
 
 Object 按成员名称比较，Array 按索引比较。Array 增长时生成追加操作，缩短时从末尾生成删除操作。Diff 不保证最少编辑操作，也不会推断移动或元素标识。支持根与 null 之间的转换。仅需要操作列表时使用 `Patches.diff(source, target)`。Payload 可能与目标对象图共享引用；应用补丁时，目标模型必须支持生成的全部修改。
 
-## JSON Merge Patch (RFC 7386) {#json-merge-patch-rfc-7386}
+## JSON Merge Patch (RFC 7396) {#json-merge-patch-rfc-7386}
 
 ### 对象局部更新 {#partial-object-updates}
 
@@ -443,7 +443,7 @@ user.getJsonObject("profile").put("name", "Bob");
 
 ### 错误与隔离更新 {#errors-and-isolated-updates}
 
-补丁操作失败会抛出 `NodeException` 并停止执行。JSON Patch Handler 错误包含操作及 Pointer，并保留原始异常作为 Cause。解析失败属于绑定错误。**补丁不具备事务性**：后续操作失败时，此前的修改可能保留，Merge 也一样。移动操作在目标插入失败时尝试恢复源位置，但这并不是通用回滚保证。
+JSON Patch 操作失败会抛出 `NodeException` 并停止执行。JSON Patch Handler 错误包含操作及 Pointer，并保留原始异常作为 Cause。解析失败属于绑定错误。**补丁不具备事务性**：后续操作失败时，此前的修改可能保留，Merge 也一样。Merge 操作也可能直接传播底层 Java 容器的修改异常。移动操作在目标插入失败时尝试恢复源位置，但这并不是通用回滚保证。
 
 ```java
 JsonObject original = JsonObject.of("name", "Alice", "version", 1);
@@ -474,29 +474,29 @@ Object updated = JsonPatch.fromJson(patchJson).apply(working);
 
 ## 自定义补丁操作 {#advanced-usage}
 
-使用 `OperationRegistry.register(name, handler)` 扩展 JSON Patch，提供应用特定操作。`OperationHandler` 接收目标根及 `PatchOperation`，返回 void。例如定义整数递增操作：
+使用 `OperationRegistry.register(name, handler)` 扩展 JSON Patch，提供应用特定操作。`OperationHandler` 接收目标根及 `PatchOperation`，返回 void。例如定义向已有字符串成员追加文本的操作：
 
 ```java
-OperationRegistry.register("appIncrement", (target, operation) -> {
+OperationRegistry.register("appAppendText", (target, operation) -> {
     JsonPointer path = operation.getPath();
-    if (!path.contains(target)) {
-        throw new NodeException("Missing counter: " + path);
+    if (path.length() == 1 || !path.contains(target)) {
+        throw new NodeException("Expected an existing non-root path");
     }
 
     Object current = path.getNode(target);
-    Object delta = operation.getValue();
-    if (!(current instanceof Integer) || !(delta instanceof Integer)) {
-        throw new NodeException("Expected integer counter and increment");
+    Object suffix = operation.getValue();
+    if (!(current instanceof String) || !(suffix instanceof String)) {
+        throw new NodeException("Expected string values");
     }
 
-    path.replace(target, Math.addExact((Integer) current, (Integer) delta));
+    path.replace(target, (String) current + (String) suffix);
 });
 
-JsonObject state = JsonObject.of("count", 10);
+JsonObject state = JsonObject.of("name", "Alice");
 JsonPatch.fromJson(
-        "[{\"op\":\"appIncrement\",\"path\":\"/count\",\"value\":2}]")
+        "[{\"op\":\"appAppendText\",\"path\":\"/name\",\"value\":\" Smith\"}]")
         .apply(state);
-// {"count":12}
+// {"name":"Alice Smith"}
 ```
 
 自定义操作应在应用启动时注册。注册是全局性的，会替换同名 Handler；应使用独立应用名称，不要覆盖标准操作。使用 `OperationRegistry.exists(name)` 或 `get(name)` 检查 Registry。未知操作在应用时失败。自定义 Handler 可修改传入根，但不能返回替换根，必须显式处理或拒绝根路径。标准根操作由 SJF4J 自身处理。自定义操作与普通 RFC 6902 实现不具备互操作性。
