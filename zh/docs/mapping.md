@@ -1,7 +1,7 @@
 ---
 title: "对象映射"
 description: "通过 Runtime API 或生成的 CompiledMapper 实现转换 Java 对象图。"
-translationSourceSha: "1390107aa3b6b3cf0d21ea19d8540a373a617e0c"
+translationSourceSha: "a76c6eb5871260651f1d74c0dc30cc186b701c47"
 ---
 
 # 对象映射 {#object-mapping}
@@ -321,7 +321,7 @@ interface IdMapper {
 }
 ```
 
-在 Mapper 接口中声明自定义 Value Codec 字段。对于支持 Direct 路径的 Codec，生成代码直接调用，无须 Runtime 注册；null 值不经过 Codec。参阅 [Value Codecs](/docs/value-codecs) 和 [Compiled 扩展作用域](/docs/compiled#extension-scope)。
+在 Mapper 接口中声明自定义 ValueCodec 和 ExternalNode 字段。对于支持 Direct 路径的 Codec，生成代码直接调用，无须 Runtime 注册；null 值不经过 Codec。参阅 [Value Codecs](/docs/value-codecs) 和 [Compiled 扩展作用域](/docs/compiled#extension-scope)。
 
 ## 多态映射 {#polymorphic-mapping}
 
