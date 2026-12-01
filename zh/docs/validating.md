@@ -1,7 +1,7 @@
 ---
 title: "数据校验"
 description: "通过 Runtime 和 Compiled API 使用 JSON Schema 直接校验 Java 对象，管理 SchemaPlan 与本地 Schema 资源。"
-translationSourceSha: "e569f8c553def87ca80f7482a5e84802834f5494"
+translationSourceSha: "7c113468fe4503784c0d8568fc4e5da7eeb2adbe"
 ---
 
 # 数据校验 {#validating}
@@ -280,7 +280,7 @@ SchemaPlan plan = registry.register(uri, loaded);
 
 ```java
 SchemaLoader.Local loader = new SchemaLoader.Local(
-        Paths.get("schemas").toAbsolutePath().toUri());
+        URI.create("schemas/"));
 SchemaRegistry registry = new SchemaRegistry();
 
 for (String file : Arrays.asList("common.json", "user.json")) {
@@ -388,7 +388,7 @@ SchemaPlan plan = JsonSchema.fromJson(
 
 ```java
 ValidationOptions options = ValidationOptions.builder()
-        .failFast(true)
+        .failFast(false)
         .strictFormat(true)
         .collectAnnotations(false)
         .maxErrors(10)
@@ -499,7 +499,18 @@ public class StoredItem {
 }
 ```
 
-这里的 `item.json` 引用映射文件中的资源。内联映射优先于映射文件。映射只属于单个 Schema 绑定，不属于全局目录；两个绑定可以在同一个 URI 下使用不同文档。Compiled Validation 的映射与引用文件必须在注解处理时可用，使用 fallback 时还需在运行时可用。
+将以下内容保存为 `src/main/resources/schemas/item.json`，引用前面示例的外部映射：
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "id": { "$ref": "https://example.org/common" }
+  }
+}
+```
+
+内联映射优先于映射文件。映射只属于单个 Schema 绑定，不属于全局目录；两个绑定可以在同一个 URI 下使用不同文档。Compiled Validation 的映射与引用文件必须在注解处理时可用，使用 fallback 时还需在运行时可用。
 
 ## Compiled Validation {#compiled-validation}
 
@@ -586,7 +597,33 @@ ValidationResult result = diagnostics.validate(user);
 
 ### 自定义扩展 {#custom-extensions}
 
-Compiled Validator 自动发现接口及父接口中的 ValueCodec、ExternalNode 与 RegexEngine 字段。例如定义包含 Codec 的共享扩展接口，再由 Validator 继承。局部 Codec 和 Adapter 不会全局注册；需要 Runtime 解析时应单独注册。参阅 [Compiled APIs](/docs/compiled#extension-scope)、[Value Codecs](/docs/value-codecs) 和 [External Nodes](/docs/external-nodes)。正则引擎选择见下文。
+Compiled Validator 自动发现接口及父接口中的 ValueCodec、ExternalNode 与 RegexEngine 字段。例如，使用字符串表示校验业务标识类型：
+
+```java
+public class OrderId {
+    public final String value;
+
+    public OrderId(String value) {
+        this.value = value;
+    }
+}
+
+@CompiledValidator
+public interface OrderIdValidator {
+    ValueCodec<OrderId, String> CODEC =
+            new ValueCodec.SimpleValueCodec<>(
+                    OrderId.class, String.class,
+                    id -> id.value, OrderId::new);
+
+    @ValidJsonSchema("{\"type\":\"string\",\"minLength\":1}")
+    boolean isValid(OrderId id);
+}
+
+OrderIdValidator ids = CompiledInstances.create(OrderIdValidator.class);
+ids.isValid(new OrderId("A-42")); // true
+```
+
+扩展字段也可以从共享接口继承。局部 Codec 和 Adapter 不会全局注册；需要 Runtime 解析时应单独注册。参阅 [Compiled APIs](/docs/compiled#extension-scope)、[Value Codecs](/docs/value-codecs) 和 [External Nodes](/docs/external-nodes)。正则引擎选择见下文。
 
 ## 安全与资源限制 {#security-resource-limits}
 
@@ -680,7 +717,7 @@ SchemaRegistry registry = new SchemaRegistry(planning);
 SchemaPlan plan = JsonSchema.fromJson(schemaJson).formulate(registry);
 ```
 
-对于 CompiledValidator，在接口或父接口中声明一个静态 Engine 字段。该 Engine 同样适用于 Runtime fallback 和引用的 Schema：
+对于 CompiledValidator，在接口或父接口中声明一个静态 Engine 字段。该 Engine 同样适用于 Runtime fallback 和在该 Validator 环境中规划的引用 Schema：
 
 ```java
 @CompiledValidator
@@ -701,17 +738,24 @@ implementation("com.google.re2j:re2j:1.8")
 ```
 
 ```java
+import com.google.re2j.Pattern;
+import com.google.re2j.PatternSyntaxException;
+import org.sjf4j.exception.RegexCompileException;
+import org.sjf4j.regex.Regex;
+import org.sjf4j.regex.RegexEngine;
+
+/** Example adapter for RE2/J's regex dialect; not a complete ECMA-262 engine. */
 public final class Re2jRegexEngine implements RegexEngine {
+
     @Override
     public Regex create(String expression, int flags) {
-        final com.google.re2j.Pattern pattern;
+        int translated = translateFlags(flags);
+        final Pattern pattern;
         try {
-            pattern = com.google.re2j.Pattern.compile(
-                    expression, translateFlags(flags));
-        } catch (com.google.re2j.PatternSyntaxException e) {
+            pattern = Pattern.compile(expression, translated);
+        } catch (PatternSyntaxException e) {
             throw new RegexCompileException(e.getMessage(), e);
         }
-
         return new Regex() {
             @Override
             public boolean matches(String input) {
@@ -725,7 +769,21 @@ public final class Re2jRegexEngine implements RegexEngine {
         };
     }
 
-    // See the complete example for translateFlags().
+    private static int translateFlags(int flags) {
+        int supported = java.util.regex.Pattern.CASE_INSENSITIVE
+                | java.util.regex.Pattern.MULTILINE | java.util.regex.Pattern.DOTALL;
+        if ((flags & ~supported) != 0) {
+            throw new RegexCompileException("Unsupported regex flags: " + (flags & ~supported));
+        }
+        int translated = 0;
+        if ((flags & java.util.regex.Pattern.CASE_INSENSITIVE) != 0)
+            translated |= Pattern.CASE_INSENSITIVE;
+        if ((flags & java.util.regex.Pattern.MULTILINE) != 0)
+            translated |= Pattern.MULTILINE;
+        if ((flags & java.util.regex.Pattern.DOTALL) != 0)
+            translated |= Pattern.DOTALL;
+        return translated;
+    }
 }
 ```
 
