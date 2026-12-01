@@ -117,7 +117,7 @@ Annotations describe an instance or schema; `default` does not populate missing 
 
 ## Validating Java Models
 
-The same plan can validate POJOs, records, Maps, Lists, JSON-oriented nodes, and supported [External Nodes](/docs/external-nodes). Use the JSON-facing property names defined by [Modeling](/docs/modeling).
+The same plan can validate any supported [OBNT model](/docs/modeling). Use its JSON-facing property names.
 
 ```java
 Map<String, Object> data = new HashMap<>();
@@ -596,7 +596,7 @@ If a method needs fallback, its complete validation uses Runtime rather than onl
 
 ### Custom extensions
 
-Compiled validators discover ValueCodec, ExternalNode and RegexEngine fields on their interface or superinterfaces. For example, validate a domain identifier using its string representation:
+Compiled validators discover extension fields on their interface or superinterfaces. For example, validate a domain identifier using its string representation:
 
 ```java
 public class OrderId {
@@ -622,7 +622,7 @@ OrderIdValidator ids = CompiledInstances.create(OrderIdValidator.class);
 ids.isValid(new OrderId("A-42")); // true
 ```
 
-Extension fields can also be inherited from a shared interface. Local codecs and adapters are not globally registered; register them separately when Runtime resolution is needed. See [Compiled APIs](/docs/compiled#extension-scope), [Value Codecs](/docs/value-codecs), and [External Nodes](/docs/external-nodes). Regex engine selection is described below.
+See [Compiled APIs](/docs/compiled#extension-scope) for extension scope and [Value Codecs](/docs/value-codecs) for custom logical values. Regex engine selection is described below.
 
 ## Security & Resource Limits {#security-resource-limits}
 
