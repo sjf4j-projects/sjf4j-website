@@ -1,7 +1,7 @@
 ---
 title: "后端与数据格式"
 description: "选择并配置 JSON 与 YAML 后端，了解数据格式边界并接入自定义格式。"
-translationSourceSha: "147d7cb2397fc06d6e3973b922cf5b4f61d64409"
+translationSourceSha: "ce0ea348537f4b2e18ddc2c6cc003da31f360175"
 ---
 
 # 后端与数据格式 {#backends-formats}
@@ -170,8 +170,11 @@ UserJson binder = CompiledInstances.create(
 ```java
 Sjf4j sjf = new Sjf4j();
 
-Object config = sjf.fromYaml(
-        "server:\n  host: localhost\n  port: 8080\n");
+Object config = sjf.fromYaml("""
+        server:
+          host: localhost
+          port: 8080
+        """);
 
 String json = sjf.toJsonString(config);
 String yaml = sjf.toYamlString(config);
