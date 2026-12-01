@@ -282,7 +282,7 @@ A filter selector `[?expression]` selects array elements or object members for w
 | `<`, `<=`, `>`, `>=` | Ordered comparisons | `?@.age >= 18` |
 | `&&` | Logical AND | `?@.active == true && @.age >= 18` |
 | `\|\|` | Logical OR | `?@.vip == true \|\| @.score >= 90` |
-| `!` | Logical NOT | `?@.disabled == false` |
+| `!` | Logical NOT | `?!@.email` |
 | `( ... )` | Grouping | `?(@.age >= 18 \|\| @.vip == true) && @.active == true` |
 | `null`, `true`, `false` | Literal values | `?@.enabled == true` |
 | `'text'`, `"text"` | String literals | `?@.role == 'admin'` |
@@ -349,7 +349,7 @@ The following are SJF4J conveniences or extensions, not portable RFC 9535 JSONPa
 | Root omitted | Parse a relative-looking expression from root | `name` |
 | `.function()` | Terminal function evaluation | `$.prices.sum()` |
 
-The `=~` operator performs a Java regex substring search and compiles its regex literal when the path is parsed. Unlike `=~`, `match()` and `search()` also accept dynamically evaluated pattern arguments, such as `match(@.name, @.pattern)` or `search(@.name, $.pattern)`; these functions compile the regex when evaluated.
+The `=~` operator performs a Java regex substring search and compiles its regex literal when the path is parsed. Unlike `=~`, `match()` and `search()` also accept dynamically evaluated pattern arguments, such as `match(@.name, @.pattern)` or `search(@.name, $.pattern)`; dynamic pattern expressions are compiled when evaluated, while constant patterns are compiled once.
 
 Regex literals accept `i` (case-insensitive), `m` (multiline), `s` (dotall), and `u` (Unicode case) flags. `g` is accepted but has no effect. `in` and `nin` accept array expressions, including array literals.
 
