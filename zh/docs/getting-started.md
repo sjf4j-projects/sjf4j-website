@@ -1,7 +1,7 @@
 ---
 title: "快速开始"
 description: "了解 SJF4J 的核心能力，并通过示例快速上手。"
-translationSourceSha: "06d8b487c4006452435bb3e4b963ebf9963881a0"
+translationSourceSha: "d282f3bf60836732c097dbb0a7411e0fe22fc27a"
 ---
 
 # 快速开始 {#getting-started}
@@ -117,7 +117,7 @@ interface UserJsonBinder {
 }
 ```
 
-开放的流式架构支持自定义数据格式与后端。Binding 支持 `@OneOf` 多态、跨格式 `ValueCodec` 以及 `ExternalNode` 集成。
+开放的流式架构支持自定义数据格式与后端。绑定功能还包括 `@OneOf` 多态、跨格式 `ValueCodec` 以及 `ExternalNode` 集成。
 
 了解更多 → [Binding](/docs/binding)
 
@@ -279,7 +279,7 @@ OBNT 支持可扩展的对象模型：
 - 继承 `JsonArray` 创建 **JAJO (JSON Array Java Object)**，构建可扩展的类型化 Array Node。
 - 使用 `@NodeValue` 将 Java 类型建模为 Value Node。
 - 使用 `@OneOf` 定义多态节点类型。
-- 使用 `ExternalNode` 将自定义结构类型接入 OBNT。
+- 注册 `ExternalNode`，将自定义结构类型接入 OBNT。
 
 了解更多 → [Modeling (OBNT)](/docs/modeling)
 
