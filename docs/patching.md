@@ -10,7 +10,7 @@ SJF4J applies patches directly to Java object graphs without serializing them. C
 | Mechanism | Best for | API |
 | --- | --- | --- |
 | [JSON Patch (RFC 6902)](https://www.rfc-editor.org/rfc/rfc6902) | Ordered, precise path-based updates and assertions | `JsonPatch` |
-| [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7386) | Partial object updates and member deletion | `Patches.mergePatch()` |
+| [JSON Merge Patch (RFC 7396)](https://www.rfc-editor.org/rfc/rfc7396) | Partial object updates and member deletion | `Patches.mergePatch()` |
 | Indexed Merge | Recursive updates and defaults for objects and arrays | `Patches.indexedMerge()` |
 
 All three work with supported [OBNT models](/docs/modeling), including POJOs, Maps, Lists, SJF4J nodes, and [External Nodes](/docs/external-nodes), subject to the target's mutation capabilities.
@@ -217,7 +217,7 @@ Object result = patch.apply(new ArrayList<>(source));
 // [1, 5, 3, 4]
 ```
 
-The generated operations for this example are:
+The generated operations, shown without unused fields, are:
 
 ```json
 [
@@ -228,7 +228,7 @@ The generated operations for this example are:
 
 Objects are compared by member name and arrays by index. Array growth produces append operations; shrinkage produces removals from the end. The diff is not a minimal edit script and does not infer moves or element identities. Root transitions to and from null are supported. Use `Patches.diff(source, target)` when only the operation list is needed. Payloads can share references with the target graph; applying the patch requires a target model that supports every generated mutation.
 
-## JSON Merge Patch (RFC 7386) {#json-merge-patch-rfc-7386}
+## JSON Merge Patch (RFC 7396) {#json-merge-patch-rfc-7386}
 
 ### Partial object updates
 
@@ -442,7 +442,7 @@ When reusing a patch across multiple targets, do not assume its payloads are ind
 
 ### Errors and isolated updates
 
-A failing patch operation throws `NodeException` and stops execution. JSON Patch handler errors include the operation and pointer, with the original exception as the cause. Parsing failures are binding errors. **Patches are not transactions**: earlier writes can remain when a later operation fails, including during a merge. A failed move attempts to restore its source if destination insertion fails, but that is not a general rollback guarantee.
+A failing JSON Patch operation throws `NodeException` and stops execution. JSON Patch handler errors include the operation and pointer, with the original exception as the cause. Parsing failures are binding errors. **Patches are not transactions**: earlier writes can remain when a later operation fails, including during a merge. Merge operations may propagate mutation errors from the underlying Java container. A failed move attempts to restore its source if destination insertion fails, but that is not a general rollback guarantee.
 
 ```java
 JsonObject original = JsonObject.of("name", "Alice", "version", 1);
@@ -473,29 +473,29 @@ A copy-based update protects the original supported structure, not external side
 
 ## Custom Patch Operations {#advanced-usage}
 
-Use `OperationRegistry.register(name, handler)` to extend JSON Patch with application-specific operations. An `OperationHandler` receives the target root and a `PatchOperation`, and returns void. For example, define an integer increment operation:
+Use `OperationRegistry.register(name, handler)` to extend JSON Patch with application-specific operations. An `OperationHandler` receives the target root and a `PatchOperation`, and returns void. For example, define an operation that appends text to an existing string member:
 
 ```java
-OperationRegistry.register("appIncrement", (target, operation) -> {
+OperationRegistry.register("appAppendText", (target, operation) -> {
     JsonPointer path = operation.getPath();
-    if (!path.contains(target)) {
-        throw new NodeException("Missing counter: " + path);
+    if (path.length() == 1 || !path.contains(target)) {
+        throw new NodeException("Expected an existing non-root path");
     }
 
     Object current = path.getNode(target);
-    Object delta = operation.getValue();
-    if (!(current instanceof Integer) || !(delta instanceof Integer)) {
-        throw new NodeException("Expected integer counter and increment");
+    Object suffix = operation.getValue();
+    if (!(current instanceof String) || !(suffix instanceof String)) {
+        throw new NodeException("Expected string values");
     }
 
-    path.replace(target, Math.addExact((Integer) current, (Integer) delta));
+    path.replace(target, (String) current + (String) suffix);
 });
 
-JsonObject state = JsonObject.of("count", 10);
+JsonObject state = JsonObject.of("name", "Alice");
 JsonPatch.fromJson(
-        "[{\"op\":\"appIncrement\",\"path\":\"/count\",\"value\":2}]")
+        "[{\"op\":\"appAppendText\",\"path\":\"/name\",\"value\":\" Smith\"}]")
         .apply(state);
-// {"count":12}
+// {"name":"Alice Smith"}
 ```
 
 Register custom operations during application startup. Registration is global and replaces any existing handler with the same name; choose distinct application names instead of overriding standard operations. Use `OperationRegistry.exists(name)` or `get(name)` to inspect the registry. Unknown operations fail when applied. Custom handlers can mutate the supplied root but cannot return a replacement root, and must handle or reject root paths explicitly. Standard root operations are handled by SJF4J itself. Custom operations are not interoperable with ordinary RFC 6902 implementations.
