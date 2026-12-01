@@ -125,6 +125,15 @@ String json = sjf.toJsonString(id); // "A-42"
 
 Register custom codecs once during application initialization, before SJF4J analyzes the value type or models containing it. The Runtime registry is global and shared by all Sjf4j instances; registering a new codec does not refresh metadata already cached for a type. An empty format (or null) represents the unnamed format. The third argument, `forceDefault`, selects whether a newly registered format replaces the existing default. Register each format explicitly; annotating an interface field does not register it at runtime.
 
+A registered codec also controls how the value participates in other Runtime operations:
+
+```java
+String raw = Nodes.toString(id); // "A-42"
+OrderId restored = sjf.convert("A-42", OrderId.class);
+```
+
+Codec lookup prefers an exact type registration, then an annotated value binding, then the nearest registered superclass or interface. Equally near matching registrations are ambiguous. A codec inherited from a supertype can encode a compatible subtype; decoding into that subtype requires its own compatible value binding.
+
 ### Compiled usage {#compiled-usage}
 
 ```java
@@ -361,6 +370,6 @@ original.count = 2;
 // copied.count == 1
 ```
 
-For an explicit codec, override `valueCopy(V)`, or pass a copier as the fifth argument to SimpleValueCodec. Without a copy hook, deep copying a graph may retain references to mutable codec-backed values, including built-in mutable types whose codecs use identity copying. Do not rely on a codec's raw representation to infer its copying behavior.
+For an explicit codec, override `valueCopy(V)`, or pass a copier as the fifth argument to SimpleValueCodec. Without a copy hook, deep copying a graph may retain references to mutable codec-backed values, including built-in mutable types such as `Date` and `Calendar` whose codecs use identity copying. Do not rely on a codec's raw representation to infer its copying behavior.
 
 **API Reference (latest release):** [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html) · [ValueRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueRegistry.html) · [PatternedValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/PatternedValueCodec.html)
