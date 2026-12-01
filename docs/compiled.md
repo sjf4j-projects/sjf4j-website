@@ -84,7 +84,7 @@ String city = UserNavigator.INSTANCE.getCity(user);
 
 Create instances once where practical rather than repeatedly constructing them in a hot loop. The generated implementation may initialize reusable metadata, regex patterns or validation plans. If a matching backend binder is supplied to `CompiledInstances.create(type, backendBinder)`, native parser/generator customization is retained, but compiled settings such as `includeNulls` and `exactNumbers` come from `@CompiledBinder`. See [Binding](/docs/binding#configuration).
 
-In **Spring Framework 6.2+**, `sjf4j-spring` registers generated interfaces via `@EnableSjf4j`. **Spring Boot 3.x** can use the Starter for the same behavior without extra configuration. Both support `@Autowired` instead of calling `CompiledInstances.create()`. See [Spring Integration](/docs/spring-integration).
+In **Spring Framework 6.2+**, `sjf4j-spring` registers generated interfaces via `@EnableSjf4j`. **Spring Boot 3.x with Spring Framework 6.2+** can use the Starter for the same behavior without extra configuration. Both support `@Autowired` instead of calling `CompiledInstances.create()`. See [Spring Integration](/docs/spring-integration).
 
 ### Inspect generated source
 

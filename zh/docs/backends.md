@@ -301,9 +301,9 @@ Provider 必须实现相应格式；仅定义 Format 标识不会增加解析或
 
 ### Compiled 后端支持 {#compiled-backend-support}
 
-自定义 `BinderProvider` 可以用于 **Runtime Binding**，但不会自动得到 `@CompiledBinder` 支持。目前编译式后端在 SJF4J 注解处理器中注册。
+自定义 `BinderProvider` 可以用于 **Runtime Binding**，但不会自动得到 `@CompiledBinder` 支持。目前Compiled 后端在 SJF4J 注解处理器中注册。
 
-要为新后端添加编译式支持，可以从 [`Backend`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/annotation/binding/Backend.java) 和 [`BackendCatalog`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-processor/src/main/java/org/sjf4j/processor/binding/BackendCatalog.java) 开始，再根据需要修改 [`ReadEmitter`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-processor/src/main/java/org/sjf4j/processor/binding/ReadEmitter.java) 与 [`WriteEmitter`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-processor/src/main/java/org/sjf4j/processor/binding/WriteEmitter.java) 的代码生成，并补充生成代码及往返测试。
+要为新后端添加Compiled 支持，可以从 [`Backend`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/annotation/binding/Backend.java) 和 [`BackendCatalog`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-processor/src/main/java/org/sjf4j/processor/binding/BackendCatalog.java) 开始，再根据需要修改 [`ReadEmitter`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-processor/src/main/java/org/sjf4j/processor/binding/ReadEmitter.java) 与 [`WriteEmitter`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-processor/src/main/java/org/sjf4j/processor/binding/WriteEmitter.java) 的代码生成，并补充生成代码及往返测试。
 
 **欢迎贡献。** 可以提交 [GitHub Issue](https://github.com/sjf4j-projects/sjf4j/issues) 讨论集成方案，或直接提交 Pull Request。
 

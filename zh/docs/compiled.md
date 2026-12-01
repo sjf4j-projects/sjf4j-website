@@ -1,7 +1,7 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "04496295585d4f4a81259b4e5803367d8b1e592e"
+translationSourceSha: "feb348c170b170f18360061893ab366368f74450"
 ---
 
 # Compiled APIs {#compiled-apis}
@@ -85,7 +85,7 @@ String city = UserNavigator.INSTANCE.getCity(user);
 
 尽可能一次创建、重复使用，不要在热点循环中反复构造实例。生成实现可能初始化可复用的元数据、正则表达式或校验 Plan。向 `CompiledInstances.create(type, backendBinder)` 传入匹配的后端 Binder 时，原生 Parser/Generator 配置会保留，但 `includeNulls`、`exactNumbers` 等 Compiled 配置来自 `@CompiledBinder`。参阅 [Binding](/docs/binding#configuration)。
 
-在 **Spring Framework 6.2+** 中，`sjf4j-spring` 可通过 `@EnableSjf4j` 注册生成接口。**Spring Boot 3.x** 则可以直接使用 Starter，无须额外配置。两者都支持 `@Autowired`，不必手动调用 `CompiledInstances.create()`。参阅 [Spring Integration](/docs/spring-integration)。
+在 **Spring Framework 6.2+** 中，`sjf4j-spring` 可通过 `@EnableSjf4j` 注册生成接口。**Spring Boot 3.x（Spring Framework 6.2+）** 则可以直接使用 Starter，无须额外配置。两者都支持 `@Autowired`，不必手动调用 `CompiledInstances.create()`。参阅 [Spring Integration](/docs/spring-integration)。
 
 ### 查看生成源码 {#inspect-generated-source}
 

@@ -1,7 +1,7 @@
 ---
 title: "对象导航"
 description: "使用 JSONPath、JSON Pointer、NodeStream 和 Compiled Navigation 查询、修改 Java 对象。"
-translationSourceSha: "d02ce1ff6e6ba84ed8b5085a2802e055f965da67"
+translationSourceSha: "29d69620fd42b800af14cce1e8ed75496d85c240"
 ---
 
 # 对象导航 {#navigating}
@@ -389,7 +389,7 @@ Integer result = JsonPath.parse("$.age.twice()")
 
 函数注册在 JVM 内全局生效。函数名称必须唯一，重复注册已有名称会失败。回调接收选中的目标与额外参数；参数数组应视为只读。相同函数也可用于过滤，例如 `$.users[?twice(@.age) >= 36]`。
 
-`$.friends[{index}].name` 这类**编译式占位符**是 `@CompiledNavigator` 的独立功能。它们在注解方法参数中解析，不是通用的 Runtime JSONPath 变量。
+方法参数占位符参阅[路径参数](#path-parameters)。
 
 ### JSON Pointer {#json-pointer}
 
@@ -498,7 +498,7 @@ public interface UserNavigator {
 
 ## 性能 {#performance}
 
-SJF4J 同时提供 Runtime JSONPath 导航与编译式实现。性能取决于路径、对象表示和负载；对于静态类型的 POJO 访问，Compiled Navigation 可以显著降低开销。
+SJF4J 同时提供 Runtime JSONPath 导航与Compiled 实现。性能取决于路径、对象表示和负载；对于静态类型的 POJO 访问，Compiled Navigation 可以显著降低开销。
 
 与 Jayway JsonPath 的测试对比和方法参阅 [Benchmarks](/docs/benchmarks)。
 

@@ -388,7 +388,7 @@ Integer result = JsonPath.parse("$.age.twice()")
 
 Registrations are global to the JVM. Function names must be unique; registering an existing name fails. The callback receives the selected target and additional arguments; treat the argument array as read-only. The same function can be used in a filter, for example `$.users[?twice(@.age) >= 36]`.
 
-**Compiled placeholders** such as `$.friends[{index}].name` are a separate `@CompiledNavigator` feature. They are resolved from annotated method parameters and are not general-purpose runtime JSONPath variables.
+For method-parameter placeholders, see [Path parameters](#path-parameters).
 
 ### JSON Pointer
 

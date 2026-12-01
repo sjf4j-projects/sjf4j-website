@@ -1,7 +1,7 @@
 ---
 title: "对象模型（OBNT）"
 description: "了解 SJF4J 的 OBNT 对象模型、Java 类型表示、节点操作及扩展方式。"
-translationSourceSha: "1540ddadd789e6c43759aa45ad0e3af7b0342a4a"
+translationSourceSha: "3e1a5944c835e04bda47409dc1a004ec58d0f8a6"
 ---
 
 # OBNT (Object-Based Node Tree)
@@ -292,7 +292,7 @@ JsonObject another = Sjf4j.global().deepCopy(user);
 
 `Nodes.equals(...)` 按 JSON 结构和值比较，不要求 Java 容器类型相同；数字按数值比较。`Nodes.hash(...)` 遵循相同的结构化语义。
 
-`Nodes.copy(...)` 和容器的 `copy()` 方法是**浅复制**：只复制最外层结构，嵌套引用仍被共享。深复制递归复制受支持的可变节点。对于任意受支持的 OBNT 模型可使用 `Sjf4j.deepCopy()`，也可使用 `JsonObject` / `JsonArray` 的实例方法。不可变值可以直接复用。
+`Nodes.copy(...)` 和容器的 `copy()` 方法是**浅复制**：只复制最外层结构，嵌套引用仍被共享。深复制递归复制受支持的可变节点。对于任意受支持的 OBNT 模型可使用 `Sjf4j.deepCopy()`，也可使用 `JsonObject` / `JsonArray` 的实例方法。不可变值可以直接复用。使用 ValueCodec 的值遵循相应 Codec 的复制契约；没有复制钩子时，可变值也可能保留原引用。参阅 [Value Codecs](/docs/value-codecs#copying-mutable-values)。
 
 高级操作可参考：[`NodeWalker`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeWalker.java)（结构访问与递归遍历）、[`NodeMapper`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeMapper.java)（Java 节点表示之间的运行时转换），以及 [`NodeStream`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeStream.java)（结合 JSONPath 的流式处理）。
 
@@ -391,7 +391,7 @@ OBNT 提供共用的**结构**，其他 SJF4J 能力则提供不同的**操作**
 | [Validating](/docs/validating) | 直接使用 JSON Schema 校验 Java 值 |
 | [Object Mapping](/docs/mapping) | 在对象模型之间转换，并生成专用映射器 |
 
-Compiled API 可以优化受支持的绑定、导航、校验和映射操作，但 **OBNT 本身不要求注解处理**。你可以从普通 Java 对象和 Runtime API 开始，再按需采用编译式实现。
+Compiled API 可以优化受支持的绑定、导航、校验和映射操作，但 **OBNT 本身不要求注解处理**。你可以从普通 Java 对象和 Runtime API 开始，再按需采用Compiled 实现。
 
 了解更多：[Compiled APIs](/docs/compiled)
 

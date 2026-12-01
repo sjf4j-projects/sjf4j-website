@@ -42,7 +42,7 @@ public class AppConfig {
 }
 ```
 
-应用原有的 Spring 组件扫描和 Bean 配置不受影响。SJF4J 通过生成的索引注册编译式接口，而不依赖扫描这些接口所在的包。
+应用原有的 Spring 组件扫描和 Bean 配置不受影响。SJF4J 通过生成的索引注册Compiled 接口，而不依赖扫描这些接口所在的包。
 
 ### Spring Boot {#spring-boot}
 
@@ -69,7 +69,7 @@ annotationProcessor("org.sjf4j:sjf4j-processor:{version}")
 
 ## 自动注册 Bean {#automatic-bean-registration}
 
-定义一个编译式接口：
+定义一个Compiled 接口：
 
 ```java
 @CompiledMapper
