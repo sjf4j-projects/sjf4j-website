@@ -1,7 +1,7 @@
 ---
 title: "安装指南"
 description: "使用 Gradle 或 Maven 安装 SJF4J，选择所需模块和后端，并启用 Compiled API。"
-translationSourceSha: "d934508048af2c4d74f479e0681affe4bf3d4e77"
+translationSourceSha: "685d53374221e02b7de4e1f346db62d5af10a889"
 ---
 
 # 安装指南 {#installation}
@@ -93,13 +93,9 @@ SJF4J 内置及可选后端如下：
 
 表中的版本为 SJF4J 项目当前使用的版本，其他兼容版本也可能正常工作。各后端模块均将对应的第三方库声明为 API 依赖（Gradle `api`、Maven compile scope），因此在编译期和运行时均可用，无需单独声明 Jackson、Gson、Fastjson2、JSON-P API 或 SnakeYAML 依赖。JSON-P 模块还会通过 `runtimeOnly` 默认引入 Parsson 作为运行时提供者。
 
-**JSON 后端自动选择优先级（由高到低）：**
+**引入需要使用的后端模块。** 仅引入第三方库并不会安装相应的 SJF4J Adapter。未引入可选 JSON 后端模块时使用 Simple；只引入一个可选 JSON 后端模块时默认使用该后端。只有引入多个 JSON 后端模块时才需要考虑优先级选择。
 
-**Jackson 3 → Jackson 2 → Gson → Fastjson2 → JSON-P → Simple**
-
-SJF4J 按此顺序选择第一个可用后端。Runtime Binding 通过 `ServiceLoader` 发现提供者；`@CompiledBinder(backend = Backend.AUTO)` 在编译期选择后端。两者都要求相应适配器及原生库可用（JSON-P 还需要实现库）。Simple 是内置回退选项。
-
-YAML 在 SnakeYAML 可用时使用它；Java Properties 无需额外依赖。选择规则及显式指定方法参阅 [Backends & Formats](/docs/backends#backend-selection)。
+使用 YAML 时引入 `sjf4j-backend-snake`。Java Properties 无需额外依赖。选择规则及显式指定方法参阅 [Backends & Formats](/docs/backends#backend-selection)。
 
 ## Compiled APIs {#compiled-apis}
 
