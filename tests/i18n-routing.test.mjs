@@ -405,8 +405,9 @@ test('JDBC Result Mapping translation preserves code and prepared mapper semanti
   const blocks = value => [...value.matchAll(/```[^\n]*\n[\s\S]*?\n```/g)]
     .map(match => match[0])
   assert.deepEqual(blocks(translation), blocks(source))
-  for (const anchor of ['getting-started', 'prepared-row-mapping',
-    'column-mapping', 'custom-value-codecs', 'framework-integration', 'performance']) {
+  for (const anchor of ['single-and-multiple-rows', 'prepared-row-mapping',
+    'target-types', 'column-mapping', 'automatic-matching', 'explicit-mappings-and-projection',
+    'null-handling-and-computed-values', 'custom-value-codecs', 'framework-integration', 'performance']) {
     assert.ok(translation.includes(`{#${anchor}}`),
       `Missing stable JDBC Mapping anchor: ${anchor}`)
   }
