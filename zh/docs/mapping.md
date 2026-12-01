@@ -1,7 +1,7 @@
 ---
 title: "对象映射"
 description: "通过 Runtime API 或生成的 CompiledMapper 实现转换 Java 对象图。"
-translationSourceSha: "567152d01f1efd8e2d163c9e70fde54f21914743"
+translationSourceSha: "c9773feba7ac9c2f0041a3779630aa2dfef3b668"
 ---
 
 # 对象映射 {#object-mapping}
@@ -21,6 +21,7 @@ data.put("age", 30);
 
 UserDto dto = sjf.convert(data, UserDto.class);
 
+List<Map<String, Object>> rows = Collections.singletonList(data);
 List<UserDto> users = sjf.convert(
         rows, new TypeReference<List<UserDto>>() {});
 ```
@@ -55,6 +56,8 @@ class UserDto {
     public int age;
     public String displayName;
     public String city;
+
+    public UserDto() {}
 }
 
 @CompiledMapper
@@ -136,10 +139,14 @@ interface PathReader {
 ```java
 class Profile {
     public String city;
+
+    public Profile() {}
 }
 
 class ProfileView {
     public Profile profile;
+
+    public ProfileView() {}
 }
 
 @CompiledMapper
@@ -218,7 +225,10 @@ interface AddressMapper {
 @CompiledMapper(importing = AddressMapper.class)
 interface ProfileMapper {
     UserProfile toProfile(User user);
+}
 
+@CompiledMapper(importing = AddressMapper.class)
+interface NormalizedProfileMapper {
     @MappingOptions(converters = "this::normalized")
     UserProfile normalizedProfile(User user);
 
@@ -242,6 +252,8 @@ interface View {}
 
 class ViewImpl implements View {
     public String name;
+
+    public ViewImpl() {}
 }
 
 @CompiledMapper
@@ -402,7 +414,10 @@ SET 覆盖对应下标的元素，并追加多余的源元素，不截断目标�
 
 ```java
 @CompiledMapper
-interface UserConverter extends Converter<User, UserDto> {}
+interface UserConverter extends Converter<User, UserDto> {
+    @Override
+    UserDto convert(User user);
+}
 ```
 
 参阅 [Spring Integration](/docs/spring-integration#spring-converter)。
