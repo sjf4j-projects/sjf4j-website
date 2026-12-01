@@ -320,7 +320,7 @@ interface IdMapper {
 }
 ```
 
-Declare custom codec fields on the mapper interface. Supported direct codecs are called without Runtime registration; null values bypass the codec. See [Value Codecs](/docs/value-codecs) and [Compiled extension scope](/docs/compiled#extension-scope).
+Declare custom ValueCodec and ExternalNode fields on the mapper interface. Supported direct codecs are called without Runtime registration; null values bypass the codec. See [Value Codecs](/docs/value-codecs) and [Compiled extension scope](/docs/compiled#extension-scope).
 
 ## Polymorphic Mapping
 
