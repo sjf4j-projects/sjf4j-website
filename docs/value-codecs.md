@@ -7,8 +7,6 @@ description: "Model domain values, use built-in codecs, select formats, and defi
 
 A ValueCodec converts a domain value into a JSON-compatible raw representation and back. In [OBNT](/docs/modeling), that domain value is one logical Value Node, not a POJO whose properties are independently traversable. Codecs are shared by supported binding, mapping, navigation and validation operations.
 
-## Built-in Codecs {#built-in-codecs}
-
 Common Java types work without custom declarations or registration. The default encoding is a JSON string for the built-in types below; selected timestamp types also support a numeric representation.
 
 ```java
@@ -22,21 +20,7 @@ Instant restored = sjf.fromJson(json, Instant.class);
 UUID id = sjf.fromJson("\"123e4567-e89b-12d3-a456-426614174000\"", UUID.class);
 ```
 
-| Java type | Default format | Other built-in formats / patterns |
-| --- | --- | --- |
-| `UUID` | `standard` (UUID string) | — |
-| `URI`, `URL` | Unnamed (URI/URL string) | — |
-| `Charset`, `Locale`, `Currency`, `ZoneId` | Unnamed (name, language tag, code or ID) | — |
-| `Path`, `File`, `Pattern`, `InetAddress` | Unnamed (path, regex or address string) | — |
-| `Duration`, `Period` | Unnamed (ISO duration or period) | — |
-| `Instant` | `iso` | `epochMillis` (Long) |
-| `LocalDate`, `LocalTime`, `LocalDateTime` | `iso` | Date/time pattern |
-| `OffsetDateTime`, `OffsetTime`, `ZonedDateTime` | `iso` | Date/time pattern |
-| `java.util.Date`, `Calendar` | `iso` | — |
-| `java.sql.Date`, `java.sql.Time` | `iso` (local date/time) | — |
-| `java.sql.Timestamp` | `iso` (local date-time) | `epochMillis` (Long) |
-
-The epoch-millisecond representation loses sub-millisecond precision. SQL date and time types use their local date/time semantics, not the instant-based encoding of `java.util.Date`. These built-ins are available to both Runtime and Compiled APIs.
+See the [complete built-in codec list](#built-in-codecs) below.
 
 ## Annotation-based Value Types {#annotation-based-value-types}
 
@@ -255,7 +239,7 @@ String json = sjf.toJsonString(event);
 // {"date":"2026/01/02","time":"03:04:05"}
 ```
 
-A pattern takes precedence over `valueFormat` and parameterizes the default codec. It applies to both reading and writing. Built-in pattern support is listed above; do not assume every temporal type supports it. For custom codecs implement `PatternedValueCodec<V, R>` and its `withPattern(String)` method, returning an equivalently configured codec for repeated calls with the same pattern. An unsupported or invalid pattern fails; a pattern is not a general-purpose string transformation.
+A pattern takes precedence over `valueFormat` and parameterizes the default codec. It applies to both reading and writing. Built-in pattern support is listed in [Built-in Codecs](#built-in-codecs); do not assume every temporal type supports it. For custom codecs implement `PatternedValueCodec<V, R>` and its `withPattern(String)` method, returning an equivalently configured codec for repeated calls with the same pattern. An unsupported or invalid pattern fails; a pattern is not a general-purpose string transformation.
 
 ## Raw Values and Streaming {#raw-values-and-streaming}
 
@@ -371,5 +355,25 @@ original.count = 2;
 ```
 
 For an explicit codec, override `valueCopy(V)`, or pass a copier as the fifth argument to SimpleValueCodec. Without a copy hook, deep copying a graph may retain references to mutable codec-backed values, including built-in mutable types such as `Date` and `Calendar` whose codecs use identity copying. Do not rely on a codec's raw representation to infer its copying behavior.
+
+## Built-in Codecs {#built-in-codecs}
+
+The following value types are supported out of the box. No registration is required.
+
+| Java type | Default format | Other built-in formats / patterns |
+| --- | --- | --- |
+| `UUID` | `standard` (UUID string) | — |
+| `URI`, `URL` | Unnamed (URI/URL string) | — |
+| `Charset`, `Locale`, `Currency`, `ZoneId` | Unnamed (name, language tag, code or ID) | — |
+| `Path`, `File`, `Pattern`, `InetAddress` | Unnamed (path, regex or address string) | — |
+| `Duration`, `Period` | Unnamed (ISO duration or period) | — |
+| `Instant` | `iso` | `epochMillis` (Long) |
+| `LocalDate`, `LocalTime`, `LocalDateTime` | `iso` | Date/time pattern |
+| `OffsetDateTime`, `OffsetTime`, `ZonedDateTime` | `iso` | Date/time pattern |
+| `java.util.Date`, `Calendar` | `iso` | — |
+| `java.sql.Date`, `java.sql.Time` | `iso` (local date/time) | — |
+| `java.sql.Timestamp` | `iso` (local date-time) | `epochMillis` (Long) |
+
+The epoch-millisecond representation loses sub-millisecond precision. SQL date and time types use their local date/time semantics, not the instant-based encoding of `java.util.Date`. These built-ins are available to both Runtime and Compiled APIs.
 
 **API Reference (latest release):** [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html) · [ValueRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueRegistry.html) · [PatternedValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/PatternedValueCodec.html)

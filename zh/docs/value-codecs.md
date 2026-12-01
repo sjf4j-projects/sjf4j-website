@@ -1,14 +1,12 @@
 ---
 title: "Value Codecs"
 description: "定义业务值类型、使用内置 Codec、选择格式并扩展 SJF4J 值转换。"
-translationSourceSha: "3304a6d48256a90d88aeb170150f21ebea6dd926"
+translationSourceSha: "861c271169ec55db5bdab2924efe80396773bbc9"
 ---
 
 # Value Codecs {#value-codecs}
 
 ValueCodec 在业务值与兼容 JSON 的 Raw 表示之间转换。在 [OBNT](/docs/modeling) 中，业务值是一个逻辑 Value Node，而不是属性可以独立遍历的 POJO。受支持的 Binding、Mapping、Navigation 与 Validation 操作共享 Codec 契约。
-
-## 内置 Codec {#built-in-codecs}
 
 以下常见 Java 类型无须自行声明或注册 Codec。内置类型默认编码为 JSON 字符串，部分时间戳类型还支持数字表示。
 
@@ -23,21 +21,7 @@ Instant restored = sjf.fromJson(json, Instant.class);
 UUID id = sjf.fromJson("\"123e4567-e89b-12d3-a456-426614174000\"", UUID.class);
 ```
 
-| Java 类型 | 默认格式 | 其他内置格式 / Pattern |
-| --- | --- | --- |
-| `UUID` | `standard`（UUID 字符串） | — |
-| `URI`、`URL` | 未命名（URI/URL 字符串） | — |
-| `Charset`、`Locale`、`Currency`、`ZoneId` | 未命名（名称、语言标签、代码或 ID） | — |
-| `Path`、`File`、`Pattern`、`InetAddress` | 未命名（路径、正则或地址字符串） | — |
-| `Duration`、`Period` | 未命名（ISO Duration 或 Period） | — |
-| `Instant` | `iso` | `epochMillis`（Long） |
-| `LocalDate`、`LocalTime`、`LocalDateTime` | `iso` | 日期时间 Pattern |
-| `OffsetDateTime`、`OffsetTime`、`ZonedDateTime` | `iso` | 日期时间 Pattern |
-| `java.util.Date`、`Calendar` | `iso` | — |
-| `java.sql.Date`、`java.sql.Time` | `iso`（本地日期/时间） | — |
-| `java.sql.Timestamp` | `iso`（本地日期时间） | `epochMillis`（Long） |
-
-毫秒时间戳表示会丢失亚毫秒精度。SQL 日期与时间类型遵循本地日期时间语义，而非 `java.util.Date` 的 Instant 编码。Runtime 与 Compiled API 均可使用这些内置 Codec。
+完整清单参阅文末的[内置 Codec](#built-in-codecs)。
 
 ## 基于注解的值类型 {#annotation-based-value-types}
 
@@ -256,7 +240,7 @@ String json = sjf.toJsonString(event);
 // {"date":"2026/01/02","time":"03:04:05"}
 ```
 
-Pattern 优先于 `valueFormat`，对默认 Codec 进行参数化，同时应用于读取和写出。内置支持范围见上表，不应假设所有日期时间类型均支持。自定义 Codec 可实现 `PatternedValueCodec<V, R>` 及其 `withPattern(String)` 方法；同一 Pattern 的重复调用必须返回行为等价的 Codec。不支持或无效的 Pattern 会报错；Pattern 不是通用字符串转换。
+Pattern 优先于 `valueFormat`，对默认 Codec 进行参数化，同时应用于读取和写出。内置支持范围参阅[内置 Codec](#built-in-codecs)，不应假设所有日期时间类型均支持。自定义 Codec 可实现 `PatternedValueCodec<V, R>` 及其 `withPattern(String)` 方法；同一 Pattern 的重复调用必须返回行为等价的 Codec。不支持或无效的 Pattern 会报错；Pattern 不是通用字符串转换。
 
 ## Raw 值与 Streaming {#raw-values-and-streaming}
 
@@ -372,5 +356,25 @@ original.count = 2;
 ```
 
 显式 Codec 可重写 `valueCopy(V)`，或为 SimpleValueCodec 提供第五个复制函数。不提供复制 Hook 时，深复制对象图可能保留可变 Codec 值的引用，包括采用 Identity Copy 的 `Date`、`Calendar` 等内置可变类型。不要根据 Codec 的 Raw 表示推断复制行为。
+
+## 内置 Codec {#built-in-codecs}
+
+以下值类型开箱即用，无须注册。
+
+| Java 类型 | 默认格式 | 其他内置格式 / Pattern |
+| --- | --- | --- |
+| `UUID` | `standard`（UUID 字符串） | — |
+| `URI`、`URL` | 未命名（URI/URL 字符串） | — |
+| `Charset`、`Locale`、`Currency`、`ZoneId` | 未命名（名称、语言标签、代码或 ID） | — |
+| `Path`、`File`、`Pattern`、`InetAddress` | 未命名（路径、正则或地址字符串） | — |
+| `Duration`、`Period` | 未命名（ISO Duration 或 Period） | — |
+| `Instant` | `iso` | `epochMillis`（Long） |
+| `LocalDate`、`LocalTime`、`LocalDateTime` | `iso` | 日期时间 Pattern |
+| `OffsetDateTime`、`OffsetTime`、`ZonedDateTime` | `iso` | 日期时间 Pattern |
+| `java.util.Date`、`Calendar` | `iso` | — |
+| `java.sql.Date`、`java.sql.Time` | `iso`（本地日期/时间） | — |
+| `java.sql.Timestamp` | `iso`（本地日期时间） | `epochMillis`（Long） |
+
+毫秒时间戳表示会丢失亚毫秒精度。SQL 日期与时间类型遵循本地日期时间语义，而非 `java.util.Date` 的 Instant 编码。Runtime 与 Compiled API 均可使用这些内置 Codec。
 
 **API 参考（最新发布版本）：** [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html) · [ValueRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueRegistry.html) · [PatternedValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/PatternedValueCodec.html)
