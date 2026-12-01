@@ -257,7 +257,7 @@ String json = sjf.toJsonString(event);
 
 A pattern takes precedence over `valueFormat` and parameterizes the default codec. It applies to both reading and writing. Built-in pattern support is listed above; do not assume every temporal type supports it. For custom codecs implement `PatternedValueCodec<V, R>` and its `withPattern(String)` method, returning an equivalently configured codec for repeated calls with the same pattern. An unsupported or invalid pattern fails; a pattern is not a general-purpose string transformation.
 
-## Raw Values and Streaming {#raw-values-and-streaming}
+## Raw Values {#raw-values-and-streaming}
 
 ### Supported raw types {#supported-raw-types}
 
@@ -311,29 +311,14 @@ JsonType.rawOf(Point.class); // OBJECT
 
 Although Point is encoded as an object, the Point instance is still atomic in OBNT. Its raw Map is not a navigable subtree. List encodings follow the same rule. For a model whose members should be traversed independently, use an Object Node or Array Node instead. In a raw Map codec declaration, use the erased `Map` type for Compiled field discovery and handle its contents explicitly; annotated methods can express `Map<String, Object>` as above.
 
-### Direct streaming callbacks {#direct-streaming-callbacks}
-
-For specialized binding, `ValueCodec.StreamingValueCodec` adds optional read/write callbacks to an ordinary codec. For example, the following is an alternative declaration of the OrderId codec, not another registration of the same format:
-
-```java
-ValueCodec<OrderId, String> ORDER_ID_STREAM =
-        new ValueCodec.StreamingValueCodec<>(
-                OrderId.class, String.class,
-                id -> id.value, OrderId::new,
-                parser -> new OrderId(parser.readString()),
-                (generator, id) -> generator.writeStringValue(id.value));
-```
-
-A callback consumes or writes exactly one non-null JSON value and must preserve the codec's declared wire representation. Pass null for an optional callback to retain the ordinary raw conversion for that direction. Keep the encoder and decoder: non-streaming operations still use them. Streaming is an optimization for binding, not a different value contract. Use it when specialized reading/writing avoids meaningful overhead; simple scalar codecs usually need no custom streaming path.
-
 ## Null and Copying {#null-and-copying}
 
 ### Null contract {#null-contract}
 
 | Input | Behavior |
 | --- | --- |
-| Java null on write | Framework handles null; no encoder or streaming callback |
-| JSON null on read | Java null; no decoder or streaming callback |
+| Java null on write | Framework handles null; no encoder |
+| JSON null on read | Java null; no decoder |
 | Non-null value / raw input | Codec must return a non-null result |
 | Null inside raw Map/List | Allowed; contents are owned by the codec |
 
