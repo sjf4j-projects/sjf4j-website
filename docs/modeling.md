@@ -104,9 +104,13 @@ public class User extends JsonObject {
     public List<User> friends;
 }
 
-String json = "{\"name\":\"Alice\",\"friends\":["
-        + "{\"name\":\"Bill\",\"active\":true},"
-        + "{\"name\":\"Cindy\"}],\"age\":18}";
+String json = """
+        {
+          "name": "Alice",
+          "friends": [{"name": "Bill", "active": true}, {"name": "Cindy"}],
+          "age": 18
+        }
+        """;
 User user = new Sjf4j().fromJson(json, User.class);
 
 String name = user.name;                // Declared property
