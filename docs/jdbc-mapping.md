@@ -5,31 +5,27 @@ description: "Map JDBC ResultSet rows to Java objects with generated CompiledJdb
 
 # JDBC Result Mapping
 
-`@CompiledJdbcMapper` generates direct mappings from JDBC `ResultSet` columns to Java objects. It handles **row mapping**, not SQL execution, connection management, or transactions.
+`@CompiledJdbcMapper` generates direct JDBC-to-Java mapping code at compile time. It resolves column indexes once for list and prepared mappings and uses typed JDBC getters where supported.
 
-Targets include POJOs, records, JOJOs, and `Map<String, Object>`. This is separate from Java-to-Java [Object Mapping](/docs/mapping).
+It handles row mapping, not SQL execution, connections, or transactions. For Java-to-Java mapping, see [Object Mapping](/docs/mapping). Enable annotation processing as described in [Installation](/docs/installation).
 
-## Getting Started
+## Single and Multiple Rows
 
-Start with an ordinary Java class:
+Define a Java model and declare mapper methods:
 
 ```java
 class User {
     public String userName;
     public int age;
-
-    public User() {}
 }
-```
 
-Declare single-row, multi-row, or prepared mappings:
-
-```java
 @CompiledJdbcMapper
 interface UserJdbcMapper {
     User user(ResultSet rs);
     List<User> users(ResultSet rs);
-    JdbcRowMapper<User> prepare(ResultSetMetaData metadata);
+
+    @JdbcMappingOptions(singleResult = SingleResultPolicy.FIRST)
+    User first(ResultSet rs);
 }
 
 UserJdbcMapper mapper = CompiledInstances.create(UserJdbcMapper.class);
@@ -41,22 +37,25 @@ try (Statement statement = connection.createStatement();
 }
 ```
 
-The `ResultSet` must be positioned **before its first row** for the first two methods; generated code advances the cursor.
-
 | Method | Behavior |
 | --- | --- |
-| `User user(ResultSet rs)` | Returns one object, `null` if empty, and fails on multiple rows by default |
-| `List<User> users(ResultSet rs)` | Reads the remaining rows into a list |
+| `user(rs)` | Returns one object, `null` if empty, and fails on multiple rows |
+| `users(rs)` | Returns all rows as a list, empty if no rows |
+| `first(rs)` | Returns the first object or `null` if empty |
 
-Use `@JdbcMappingOptions(singleResult = SingleResultPolicy.FIRST)` when a single-object method should select only the first row.
-
-SJF4J never closes the supplied ResultSet. Your JDBC code remains responsible for its lifecycle.
+Pass a ResultSet positioned before its first row. These methods advance the cursor but never close it.
 
 ## Prepared Row Mapping
 
-For an existing cursor loop, prepare a reusable row mapper from the result metadata:
+Declare a method accepting ResultSetMetaData to prepare a mapper for an existing cursor loop:
 
 ```java
+@CompiledJdbcMapper
+interface UserRowMapper {
+    JdbcRowMapper<User> prepare(ResultSetMetaData metadata);
+}
+
+UserRowMapper mapper = CompiledInstances.create(UserRowMapper.class);
 JdbcRowMapper<User> rowMapper = mapper.prepare(rs.getMetaData());
 
 while (rs.next()) {
@@ -65,68 +64,123 @@ while (rs.next()) {
 }
 ```
 
-`prepare()` resolves the column layout once. The returned `JdbcRowMapper<User>` keeps column indexes and labels but **does not own the ResultSet**.
+Column resolution happens once in `prepare()`. The prepared mapper retains only the column layout, not the ResultSet. It maps the current row without advancing or closing the cursor and can be reused with the same column layout. List mapping uses the same prepared row execution path.
 
-`map(rs)` maps only the current row: it does not advance or close the cursor. Prepared row mappers are stateless and reusable for results with the same column layout.
+## Target Types
 
-## Column Mapping
-
-Column labels match Java properties automatically. For example, `user_name` maps to `userName` by default.
-
-| `ColumnNamingPolicy` | Matching |
-| --- | --- |
-| `EXACT` | Exact label and case |
-| `INSENSITIVE` | Exact first, then case-insensitive |
-| `INSENSITIVE_SNAKE` | Also matches camelCase to snake_case (**default**) |
-
-Override individual columns with `@Mapping`:
+JDBC mapping supports mutable POJOs, records, single-constructor classes, Maps, and JOJOs.
 
 ```java
+record UserRecord(String userName, int age) {}
+
+class UserJojo extends JsonObject {
+    public String userName;
+    public int age;
+}
+
 @CompiledJdbcMapper
-interface LegacyUserMapper {
-    @Mapping(target = "userName", source = "full_name")
-    User user(ResultSet rs);
+interface UserViews {
+    List<UserRecord> records(ResultSet rs);
+    List<Map<String, Object>> maps(ResultSet rs);
+    List<UserJojo> jojos(ResultSet rs);
 }
 ```
 
-Use `@JdbcMappingOptions` for method-specific behavior:
+Records and single-constructor classes use constructor arguments. Maps preserve column labels and raw JDBC values. JOJOs map declared properties and retain unconsumed columns as dynamic members. Duplicate labels in the dynamic members or Maps use the last column's value.
 
-- `columnProjection = REQUIRE_ALL` (default) requires columns for mapped POJO properties; `PRESENT_ONLY` leaves absent mutable properties at their initial values.
-- `singleResult = FAIL_ON_MULTIPLE` (default) rejects multiple rows for a single-object method; `FIRST` selects one.
-- `columnNaming` selects the matching policy above.
+Use `@MappingCreator` to select an implementation or custom factory. JDBC mapping does not synthesize nested object graphs or update existing objects.
 
-An ambiguous match within the same naming tier fails explicitly. JDBC mapping also supports constructor/record targets and `@MappingCreator` for custom construction.
+## Column Mapping
 
-### Custom value codecs
+### Automatic matching
 
-Declare a `ValueCodec<V, R>` field on the mapper interface to decode a column into a domain value. Generated direct codec calls do not require Runtime registration. See [Compiled extension scope](/docs/compiled#extension-scope).
+By default, `user_name` maps to `userName`. Change the policy with `@JdbcMappingOptions(columnNaming = ...)`.
+
+| ColumnNamingPolicy | Matching order |
+| --- | --- |
+| `EXACT` | Exact label |
+| `INSENSITIVE` | Exact, then case-insensitive |
+| `INSENSITIVE_SNAKE` (default) | Exact, case-insensitive, then snake_case |
+
+Ambiguous matches within the same tier fail explicitly.
+
+### Explicit mappings and projection
+
+```java
+@CompiledJdbcMapper
+interface CustomUserMapper {
+    @Mapping(target = "userName", source = "full_name")
+    List<User> renamed(ResultSet rs);
+
+    @Mapping(target = "age", ignore = true)
+    List<User> names(ResultSet rs);
+
+    @JdbcMappingOptions(columnProjection = ColumnProjectionPolicy.PRESENT_ONLY)
+    List<User> partial(ResultSet rs);
+}
+```
+
+Explicit mappings take precedence over automatic matching. SQL column aliases are also supported. The default `REQUIRE_ALL` projection requires all mapped columns; `PRESENT_ONLY` leaves missing mutable properties at their initial values. Required constructor arguments cannot be ignored.
+
+For a nested target property such as `$.profile.name`, specify a flat source column explicitly. All intermediate target objects must already exist.
+
+## Null Handling and Computed Values
+
+SQL NULL maps to Java `null` for reference types. Mapping it to a primitive throws a `BindingException`.
+
+Use `@Mapping.compute` to apply a default value or calculate a property from one or more columns:
+
+```java
+@CompiledJdbcMapper
+interface DefaultUserMapper {
+    @Mapping(target = "age", sources = "age",
+             compute = "this::ageOrDefault")
+    List<User> users(ResultSet rs);
+
+    default int ageOrDefault(Integer age) {
+        return age == null ? 0 : age;
+    }
+}
+```
+
+The generated code calls the default method directly. Use boxed input types to receive SQL NULL and a primitive return type for a primitive target. JDBC compute uses supported JDBC input types and default-method references.
+
+## Custom Value Codecs
+
+Declare a `ValueCodec<V, R>` field on the mapper interface to map a column into a domain value:
+
+```java
+record UserId(long value) {}
+record Account(UserId id) {}
+
+@CompiledJdbcMapper
+interface AccountMapper {
+    ValueCodec<UserId, Long> USER_ID = new ValueCodec.SimpleValueCodec<>(
+            UserId.class, Long.class, UserId::value, UserId::new);
+
+    List<Account> accounts(ResultSet rs);
+}
+```
+
+For supported direct codecs, generated code reads the declared raw type and calls the codec without Runtime registration. SQL NULL bypasses the codec. See [Value Codecs](/docs/value-codecs) and [Compiled extension scope](/docs/compiled#extension-scope).
+
+Invalid mapping definitions fail at compile time where possible. Missing required or ambiguous columns fail when the actual column layout is resolved. Driver conversion errors and SQL exceptions can occur at runtime.
 
 ## Framework Integration
 
-Prepared mappers work with existing JDBC frameworks. For example, with Spring `JdbcTemplate`:
+Use the generated mapper directly with Spring JDBC:
 
 ```java
-UserJdbcMapper mapper = CompiledInstances.create(UserJdbcMapper.class);
-
 List<User> users = jdbcTemplate.query(
-        "SELECT user_name, age FROM users", rs -> {
-            JdbcRowMapper<User> rowMapper = mapper.prepare(rs.getMetaData());
-            List<User> result = new ArrayList<>();
-            while (rs.next()) {
-                result.add(rowMapper.map(rs));
-            }
-            return result;
-        });
+        "SELECT user_name, age FROM users", mapper::users);
 ```
 
-Spring handles query execution and resource management; SJF4J maps the rows. With `sjf4j-spring` or the Spring Boot Starter, `UserJdbcMapper` is available through `@Autowired` — no manual `CompiledInstances.create()` needed. See [Spring Integration](/docs/spring-integration#spring-jdbc). Plain JDBC requires no Spring dependency.
-
-To enable code generation, see [Installation](/docs/installation).
+Spring handles query execution and resources; SJF4J maps the results. With `sjf4j-spring` or Spring Boot Starter, mapper interfaces can be injected using `@Autowired`. See [Spring Integration](/docs/spring-integration#spring-jdbc). Plain JDBC requires no Spring dependency.
 
 ## Performance
 
-In the measured Customer Account POJO workload, generated list mapping outperforms Spring JDBC's `BeanPropertyRowMapper` and MyBatis automatic mapping.
+Generated mapping avoids per-row column resolution and reflective property assignment. See [JDBC Result Mapping benchmarks](/docs/benchmarks#jdbc-result-mapping) and the [full benchmark report](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/jdbc-mapping-benchmark.md) comparing Spring JDBC, MyBatis, and SJF4J.
 
-See [JDBC Result Mapping benchmarks](/docs/benchmarks#jdbc-result-mapping) and the [full benchmark report](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/jdbc-mapping.md). The benchmarks include ResultSet traversal and object materialization, **not SQL execution or network I/O**.
+The benchmarks measure ResultSet traversal and object materialization, not SQL execution or network I/O.
 
 **API Reference (latest release):** [@CompiledJdbcMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/jdbc/CompiledJdbcMapper.html) · [JdbcRowMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/mapping/JdbcRowMapper.html) · [@JdbcMappingOptions](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/jdbc/JdbcMappingOptions.html)
