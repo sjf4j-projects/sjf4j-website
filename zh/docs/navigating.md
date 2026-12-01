@@ -1,7 +1,7 @@
 ---
 title: "对象导航"
 description: "使用 JSONPath、JSON Pointer、NodeStream 和 Compiled Navigation 查询、修改 Java 对象。"
-translationSourceSha: "fe42af0e066beb1b5d5e4be06cbd0f6e456cb18c"
+translationSourceSha: "b1acc96e0d8cf27fa436cf028dd4ed4b6a45efa9"
 ---
 
 # 对象导航 {#navigating}
@@ -23,6 +23,83 @@ String city3 = path.get(jsonObject, String.class);
 ```
 
 `JsonPath.parse()` 接受 JSONPath 表达式和以斜杠开头的 JSON Pointer。需要保留 Pointer 原始空白时使用 `JsonPointer.parse()`。固定表达式应解析一次，并在不同根对象之间复用解析后的路径。
+
+## Compiled Navigation {#compiled-navigation}
+
+对于构建时已知的路径，`@CompiledNavigator` 生成专用 Java 实现。直接属性访问和受支持的遍历可以避免重复解释表达式。
+
+针对自己的模型定义接口。这里 `User` 包含 `name`、`List<Friend> friends`、`Settings settings` 和 `Map<String, String> labels`；`Friend` 包含 `name` 与 `age`，`Settings` 包含可写的 `theme`。
+
+```java
+@CompiledNavigator
+interface UserNavigator {
+
+    @GetByPath("$.name")
+    String name(User user);
+
+    @GetByPath("$.friends[{index}].name")
+    String friendName(User user, int index);
+
+    @GetByPath("$.labels[{key}]")
+    String label(User user, String key);
+
+    @PutByPath("$.friends[{index}].name")
+    void renameFriend(User user, int index, String value);
+
+    @FindByPath("$.friends[*].name")
+    List<String> friendNames(User user);
+
+    @FindByPath("$.friends[?@.age >= 18].name")
+    List<String> adultNames(User user);
+
+    @EnsurePutByPath("$.settings.theme")
+    void setTheme(User user, String value);
+}
+```
+
+创建并复用生成的实现：
+
+```java
+UserNavigator nav = CompiledInstances.create(UserNavigator.class);
+
+String name = nav.name(user);
+String friend = nav.friendName(user, 0);
+List<String> adults = nav.adultNames(user);
+
+nav.renameFriend(user, 0, "Alice");
+nav.setTheme(user, "dark");
+```
+
+### 支持的操作 {#supported-operations}
+
+| 注解 | 行为 |
+| --- | --- |
+| `@GetByPath` | 读取单个目标 |
+| `@FindByPath` | 多目标查询，返回 `List<T>` |
+| `@PutByPath` | 父节点存在时写入 |
+| `@PutIfParentPresentByPath` | 父节点缺失时跳过写入 |
+| `@EnsurePutByPath` | 创建缺失的中间容器并写入 |
+| `@EnsurePutIfAbsentByPath` | 按需创建父节点，仅在目标缺失或为 null 时写入 |
+
+### 路径参数 {#path-parameters}
+
+根对象是方法的第一个参数。单位置读取与写入方法中的路径占位符按名称引用方法参数，例如上例的 `{index}` 与 `{key}`。数组下标使用 int 参数，对象成员使用 String 参数。写入方法的最后一个参数为新值。每个路径占位符必须匹配方法参数，多余的未使用参数会被拒绝。
+
+路径本身在编译期固定。`@FindByPath` 只接受根对象，不支持路径占位符。占位符不是通用 Runtime JSONPath 变量。
+
+### 读取与写入 {#compiled-reads-and-writes}
+
+`@GetByPath` 和写入注解要求非根节点的单位置路径；`@FindByPath` 支持通配符、切片、联合、后代与过滤选择，以及受支持的嵌套组合。生成的 getter 对缺失路径在返回类型为引用类型时返回 null；基本类型不能表示缺失值。
+
+写入方法可以返回 void。带返回值的写入在可取得旧值时返回旧值；追加写入返回 null。`@PutIfParentPresentByPath` 跳过缺失的父节点，`@EnsurePutIfAbsentByPath` 跳过写入时返回已有非 null 值。可能返回 null 的操作应使用引用类型或 void 作为返回类型。Ensure 操作不能创建根对象或扩容固定长度的 Java 数组。共享路径更新规则参阅[修改](#mutating)。
+
+### 编译与回退 {#compilation-and-fallback}
+
+Compiled Navigation**不会将整条路径委托给运行时求值器**。支持的属性、下标、通配符、切片、联合与递归后代遍历会生成 Java 代码。
+
+默认 `fallback = false`。设置 `@CompiledNavigator(fallback = true)` 后，不支持的 `@FindByPath` 过滤谓词可以使用 Runtime 求值，外围遍历仍使用生成代码。这不是整条路径的 Fallback。不支持的路径操作或无效声明仍会在编译期失败。
+
+在接口中声明自定义 ValueCodec、ExternalNode 和 RegexEngine 字段。扩展作用域与回退规则参阅 [Compiled APIs](/docs/compiled#extension-scope)，注解处理器配置参阅 [Installation](/docs/installation)。
 
 ## 查询 {#querying}
 
@@ -391,68 +468,6 @@ List<String> names = NodeStream.of(user)
 | `toList()`、`count()`、`collect()` | 终止操作 |
 
 每个 `NodeStream` 都包装了一个只能使用一次的 Java Stream；终止操作会消费它。`NodeStream.of(list)` 遍历 List 元素，`NodeStream.of((Object) list)` 将整个 List 作为一个根对象。单位置操作为每个输入保留一个结果（缺失路径返回 null）；`findByPath()` 展开匹配结果并保留匹配到的 null。`evalByPath()` 展开 List 结果并跳过 null 求值结果。
-
-## Compiled Navigation {#compiled-navigation}
-
-对于构建时已知的路径，`@CompiledNavigator` 生成专用 Java 实现。直接属性访问和受支持的遍历可以避免重复解释表达式。
-
-定义接口（`User`、`Friend` 和 `Settings` 均为普通 Java 类）：
-
-```java
-@CompiledNavigator
-interface UserNavigator {
-
-    @GetByPath("$.name")
-    String name(User user);
-
-    @GetByPath("$.friends[{index}].name")
-    String friendName(User user, int index);
-
-    @FindByPath("$.friends[*].name")
-    List<String> friendNames(User user);
-
-    @FindByPath("$.friends[?@.age >= 18].name")
-    List<String> adultNames(User user);
-
-    @EnsurePutByPath("$.settings.theme")
-    void setTheme(User user, String value);
-}
-```
-
-创建并复用生成的实现：
-
-```java
-UserNavigator nav = CompiledInstances.create(UserNavigator.class);
-
-String name = nav.name(user);
-String friend = nav.friendName(user, 0);
-List<String> adults = nav.adultNames(user);
-
-nav.setTheme(user, "dark");
-```
-
-### 支持的操作 {#supported-operations}
-
-| 注解 | 行为 |
-| --- | --- |
-| `@GetByPath` | 读取单个目标 |
-| `@FindByPath` | 多目标查询，返回 `List<T>` |
-| `@PutByPath` | 父节点存在时写入 |
-| `@PutIfParentPresentByPath` | 父节点缺失时跳过写入 |
-| `@EnsurePutByPath` | 创建缺失的中间容器并写入 |
-| `@EnsurePutIfAbsentByPath` | 仅在目标缺失或为 null 时写入 |
-
-根对象是方法的第一个参数。写操作的值参数位于最后；中间参数可以为 `{index}`（数组下标）、`{key}`（对象成员名）等占位符提供值。路径在编译期固定，占位符的值则在运行时传入。
-
-`@GetByPath` 和写注解要求单目标路径；`@FindByPath` 支持通配符、切片、联合和后代遍历，包括嵌套组合。生成的读取方法在路径缺失且返回类型是引用类型时返回 `null`；基本类型无法表示缺失值。写操作仍受父节点是否存在的限制，`ensure` 操作也不能创建根对象或扩容固定长度的 Java 数组。
-
-### 编译与回退 {#compilation-and-fallback}
-
-Compiled Navigation**不会将整条路径委托给运行时求值器**。支持的属性、下标、通配符、切片、联合与递归后代遍历会生成 Java 代码。
-
-配置 `@CompiledNavigator(fallback = true)` 后，`@FindByPath` 的过滤谓词可以通过缓存的 Runtime `FilterExpr` 求值，而外围遍历仍使用生成代码。这**不是整条路径的回退**；不支持的操作仍会在编译期失败。
-
-在接口中声明自定义 ValueCodec、ExternalNode 和 RegexEngine 字段。扩展作用域与回退规则参阅 [Compiled APIs](/docs/compiled#extension-scope)，注解处理器配置参阅 [Installation](/docs/installation)。
 
 ## 正则安全 {#regex-safety}
 
