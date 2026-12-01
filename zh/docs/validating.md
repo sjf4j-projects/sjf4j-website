@@ -1,7 +1,7 @@
 ---
 title: "数据校验"
 description: "通过 Runtime 和 Compiled API 使用 JSON Schema 直接校验 Java 对象，管理 SchemaPlan 与本地 Schema 资源。"
-translationSourceSha: "d0047f2c0ac10c188c79d274c11e50015195173d"
+translationSourceSha: "49431beacd8b3ac35b37eecab18cbd39cb3fc1cb"
 ---
 
 # 数据校验 {#validating}
@@ -118,7 +118,7 @@ for (ValidationResult.Detail detail : annotated.getAnnotations()) {
 
 ## 校验 Java 模型 {#validating-java-models}
 
-同一 Plan 可以校验 POJO、Record、Map、List、JSON 风格节点以及受支持的 [External Nodes](/docs/external-nodes)。使用 [Modeling](/docs/modeling) 定义的 JSON 属性名称。
+同一 Plan 可以校验任意受支持的 [OBNT 模型](/docs/modeling)。使用模型定义的 JSON 属性名称。
 
 ```java
 Map<String, Object> data = new HashMap<>();
@@ -597,7 +597,7 @@ ValidationResult result = diagnostics.validate(user);
 
 ### 自定义扩展 {#custom-extensions}
 
-Compiled Validator 自动发现接口及父接口中的 ValueCodec、ExternalNode 与 RegexEngine 字段。例如，使用字符串表示校验业务标识类型：
+Compiled Validator 自动发现接口及父接口中的扩展字段。例如，使用字符串表示校验业务标识类型：
 
 ```java
 public class OrderId {
@@ -623,7 +623,7 @@ OrderIdValidator ids = CompiledInstances.create(OrderIdValidator.class);
 ids.isValid(new OrderId("A-42")); // true
 ```
 
-扩展字段也可以从共享接口继承。局部 Codec 和 Adapter 不会全局注册；需要 Runtime 解析时应单独注册。参阅 [Compiled APIs](/docs/compiled#extension-scope)、[Value Codecs](/docs/value-codecs) 和 [External Nodes](/docs/external-nodes)。正则引擎选择见下文。
+扩展作用域参阅 [Compiled APIs](/docs/compiled#extension-scope)，自定义逻辑值参阅 [Value Codecs](/docs/value-codecs)。正则引擎选择见下文。
 
 ## 安全与资源限制 {#security-resource-limits}
 
