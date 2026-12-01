@@ -7,7 +7,7 @@ description: "Generate specialized Java implementations at compile time for bind
 
 **Runtime Flexibility, Compiled Speed.** SJF4J can turn annotated Java interfaces into specialized implementations during compilation. The result is ordinary, readable Java source code that can be inspected, debugged, and optimized by the JVM.
 
-Compiled APIs complement SJF4J's flexible runtime APIs. They are designed for stable operations where type information and expressions are known ahead of time.
+Compiled APIs complement SJF4J's flexible Runtime APIs. Both operate on the same [OBNT model](/docs/modeling) and share its property, value and polymorphism semantics within each operation's contract. Use Compiled APIs for stable operations where types, expressions or schemas are known ahead of time; use Runtime APIs when these inputs need to vary dynamically.
 
 ## How It Works
 
@@ -24,7 +24,7 @@ UserNavigator navigator = CompiledInstances.create(UserNavigator.class);
 String city = navigator.getCity(user);
 ```
 
-The generated class is named `UserNavigator_Impl`. Its compiled methods can replace repeated path interpretation and generic dispatch with direct Java access where the model permits. Some operations still call SJF4J runtime support where necessary.
+The generated class is named `UserNavigator_Impl`. Its methods can replace repeated path interpretation and generic dispatch with direct Java access where the model permits. A method may combine specialized access with shared Runtime operations when part of the model is dynamic. Compilation specializes the operation, not the Java model itself.
 
 The process is straightforward: **declare an interface → compile the generated Java → call the implementation**. There is no separate bytecode interpreter or required intermediate JSON tree.
 
@@ -44,9 +44,27 @@ Each annotation generates a dedicated `_Impl` class for its interface, but the s
 
 In particular, `@CompiledJdbcMapper` maps database columns directly rather than transforming a Java object graph. It can also prepare reusable, stateless `JdbcRowMapper<T>` instances from `ResultSetMetaData`. See the feature guides for the operation-specific APIs and examples.
 
-## Getting Started
+## Defining and Using Compiled Interfaces {#getting-started}
 
-For dependencies and annotation processor setup, see [Installation](/docs/installation).
+Add `sjf4j-processor` to the annotation processor path, alongside the normal SJF4J dependencies in your project. See [Installation](/docs/installation) for Gradle and Maven configuration. The processor is a build-time dependency; generated code uses the regular SJF4J libraries at runtime.
+
+### Declare operations {#declare-operations}
+
+Annotate an interface with the appropriate `@Compiled...` annotation and declare abstract methods using the corresponding operation annotations or signatures. Ordinary Java default methods can compose generated methods, and static methods stay on the interface.
+
+```java
+@CompiledNavigator
+public interface UserNavigator {
+    @GetByPath("$.address.city")
+    String getCity(User user);
+
+    default boolean livesIn(User user, String city) {
+        return Objects.equals(getCity(user), city);
+    }
+}
+```
+
+Use concrete declared types wherever possible. Annotated interfaces and generated method signatures must satisfy the operation-specific type rules. A public field or accessor can often be accessed directly; private implementation details are not automatically available to generated code. Follow the relevant guide for member access and construction rules.
 
 ### Create and reuse instances
 
@@ -64,7 +82,7 @@ interface UserNavigator {
 String city = UserNavigator.INSTANCE.getCity(user);
 ```
 
-Compiled binders may also accept a matching backend binder to customize native parser and generator settings. See [Binding](/docs/binding#configuration).
+Create instances once where practical rather than repeatedly constructing them in a hot loop. The generated implementation may initialize reusable metadata, regex patterns or validation plans. If a matching backend binder is supplied to `CompiledInstances.create(type, backendBinder)`, native parser/generator customization is retained, but compiled settings such as `includeNulls` and `exactNumbers` come from `@CompiledBinder`. See [Binding](/docs/binding#configuration).
 
 In **Spring Framework 6.2+**, `sjf4j-spring` registers generated interfaces via `@EnableSjf4j`. **Spring Boot 3.x** can use the Starter for the same behavior without extra configuration. Both support `@Autowired` instead of calling `CompiledInstances.create()`. See [Spring Integration](/docs/spring-integration).
 
@@ -79,9 +97,15 @@ Generated Java uses the interface name with an `_Impl` suffix and appears in the
 
 Open the generated `UserNavigator_Impl.java` to inspect the actual code. It is regular Java source, so you can debug it with ordinary IDE tooling.
 
+### Recompile when declarations change {#recompile-when-declarations-change}
+
+Changes to model declarations, operation annotations or extension fields require recompilation of the affected interfaces. Compiled Validator also analyzes schema resources during compilation: changing a schema file alone may not trigger Java annotation processing. Track schema resources as build inputs, or perform a clean rebuild when they change.
+
+If `CompiledInstances.create()` reports a missing implementation, check that the processor is configured for the source set, compilation succeeded, and the generated class is included in the application's classpath. The factory does not generate a replacement at runtime.
+
 ## Custom Extensions
 
-Declare `ValueCodec<V, R>`, `ExternalNode<N, C>`, or `RegexEngine` fields directly on a compiled interface. The processor discovers them by type, without registration or an additional annotation.
+Declare `ValueCodec<V, R>`, `ExternalNode<N, C>` or `RegexEngine` fields directly on a Compiled interface. The processor discovers these extensions from the declared field types, without global registration or an extra discovery annotation. `@NodeValue` on a codec field is optional and selects a named format or default. Model annotations such as `@NodeProperty` and `@OneOf` remain declarations on the Java model itself; they are not extension fields.
 
 ```java
 @CompiledBinder
@@ -116,7 +140,15 @@ interface OrderBinder extends AppExtensions {
 }
 ```
 
-Only the compiled interface and its superinterfaces are searched. Unrelated interfaces are not scanned. Codec formats must be unambiguous, external adapter roots must not overlap, and only one regex engine may be declared.
+Only the Compiled interface and its superinterfaces are searched for custom fields; unrelated interfaces are not scanned. This means two Compiled interfaces may choose different extensions for the same Java model without changing global behavior.
+
+| Extension | Declaration rules |
+| --- | --- |
+| ValueCodec | Concrete value and raw classes; unique format names and at most one declared default per value type |
+| ExternalNode | Declare `ExternalNode<N, C>` with concrete node and child classes; root types must not overlap |
+| RegexEngine | At most one engine in the interface's extension scope |
+
+Native OBNT representations cannot be replaced by custom codecs or adapters. Built-in codecs are available automatically. See the linked extension guides for their individual contracts.
 
 ## Runtime vs. Compiled
 
@@ -138,29 +170,49 @@ Both API styles share OBNT, but resolve extensions independently:
 
 | Extension | Compiled execution | Runtime execution |
 | --- | --- | --- |
-| ValueCodec | Interface fields and built-ins | ValueRegistry |
-| ExternalNode | Interface fields and built-ins | ExternalRegistry |
-| RegexEngine | Selected engine | Runtime-configured engine |
+| ValueCodec | Class-level value annotations, interface fields and built-in codecs | Class-level value annotations and ValueRegistry |
+| ExternalNode | Interface-local adapter declarations | ExternalRegistry, including installed backend integrations |
+| RegexEngine | Engine declared on the interface, or the operation's default | Runtime-configured engine |
 
-Generated code references interface-local extensions directly. These declarations do not register anything globally. Runtime type metadata is resolved and cached independently by `TypeRegistry`.
+Generated code can reference interface-local extensions directly. These declarations do not register anything globally. Likewise, a Runtime registration is not a compile-time declaration: annotation processing cannot infer arbitrary registrations executed by application startup code.
+
+For example, use the same codec field in both scopes when necessary:
+
+```java
+// Available to OrderBinder through AppExtensions:
+OrderBinder binder = CompiledInstances.create(OrderBinder.class);
+
+// Separately, during Runtime application initialization:
+ValueRegistry.register(AppExtensions.MONEY, "", false);
+Sjf4j sjf = new Sjf4j();
+```
+
+A statically typed operation uses the model and extensions visible to its Compiled interface. Unknown values (for example, a property declared as Object) and operations delegated to general Runtime APIs use Runtime metadata. Thus a codec registered only at runtime does not automatically turn a statically compiled POJO into a logical Value Node. The inverse is also true: a local codec or adapter does not become available to unrelated Runtime operations.
+
+Built-in backend binding and dynamic access may handle supported native tree representations through their Runtime support without a local adapter declaration. Local discovery is needed for statically selected custom adapter operations; see [External Nodes](/docs/external-nodes).
 
 ### Compilation limits and fallback
 
-**Not every runtime feature can be generated as direct Java code.** Unsupported operations may produce compiler diagnostics rather than silently changing behavior.
+Compiled operations preserve the meaning of shared OBNT concepts within their operation-specific contracts. They do not promise that every Runtime operation can be generated. In particular, binding, mapping, navigation and validation use different property, construction and mutation rules where their public contracts differ.
 
-Fallback is **capability-specific**, not a universal switch. For example:
+A generated method may use direct typed access, dynamic node access, or delegate a semantic unit to a Runtime operation. Dynamic access (such as accessing a member of an Object-typed value) does not by itself mean fallback: the surrounding operation can still be generated.
 
-- `@CompiledNavigator(fallback = true)` permits runtime evaluation for certain `@FindByPath` filters.
-- `@CompiledValidator(fallback = true)` can delegate unsupported schema checks to the runtime `SchemaPlan`; its default is `false`, which rejects unsupported constructs during compilation.
+Fallback is capability-specific, not a universal switch:
 
-Fallback uses Runtime semantics, including any generated code that delegates type resolution to `TypeRegistry`. Interface-local value codecs and external node adapters are not propagated. Register them separately if the same behavior is needed at runtime.
+| Compiled API | Runtime delegation |
+| --- | --- |
+| Binder | May delegate selected values or containing objects to Runtime binding |
+| Mapper | May use Runtime conversion for selected values; no whole-method fallback option |
+| JDBC Mapper | May use Runtime conversion for selected columns; no general row-mapper fallback |
+| Navigator | `fallback = true` permits unsupported find predicates to use Runtime evaluation; traversal remains generated |
+| Validator | `fallback = true` permits a whole validation method to delegate to SchemaPlan, and is required for ValidationResult methods |
 
-Regex engines are an exception: generated predicates and their runtime fallback use the same selected engine.
+For Navigator and Validator, `fallback` defaults to false. Invalid declarations and unsupported operations outside the permitted fallback boundary are rejected rather than silently ignored. Fallback is not a retry mechanism for invalid input.
 
-Consult the relevant feature guide for operation-specific compilation limits.
+General Runtime delegation uses Runtime metadata, as described in [Extension scope](#extension-scope). RegexEngine selection is shared with the corresponding predicate or validation fallback. Consult the relevant feature guide for the supported signatures, operations and limitations.
 
 ## Performance
 
-Compiled APIs generate specialized Java code to reduce runtime overhead for supported operations. Results vary by workload; see [Benchmarks](/docs/benchmarks) for measurements and methodology.
+Compiled APIs generate specialized Java code to reduce repeated interpretation, type resolution and generic dispatch. Prefer concrete property and element types, stable declarations, and reusable instances when practical. Dynamic portions of a model remain useful; a Compiled operation does not have to be entirely direct to benefit from specialization. Results vary by workload; see [Benchmarks](/docs/benchmarks) for measurements and methodology.
 
-**API Reference (latest release):** [CompiledInstances](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/CompiledInstances.html) · [@CompiledNavigator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/path/CompiledNavigator.html) · [@CompiledMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/CompiledMapper.html) · [@CompiledValidator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/schema/CompiledValidator.html)
+**API Reference (latest release):** [CompiledInstances](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/CompiledInstances.html) · [@CompiledBinder](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/binding/CompiledBinder.html) · [@CompiledJdbcMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/jdbc/CompiledJdbcMapper.html) · [@CompiledNavigator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/path/CompiledNavigator.html) · [@CompiledMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/CompiledMapper.html) · [@CompiledValidator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/schema/CompiledValidator.html)
