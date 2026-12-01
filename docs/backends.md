@@ -169,8 +169,11 @@ Install `sjf4j-backend-snake` to read and write YAML. A Runtime without a YAML p
 ```java
 Sjf4j sjf = new Sjf4j();
 
-Object config = sjf.fromYaml(
-        "server:\n  host: localhost\n  port: 8080\n");
+Object config = sjf.fromYaml("""
+        server:
+          host: localhost
+          port: 8080
+        """);
 
 String json = sjf.toJsonString(config);
 String yaml = sjf.toYamlString(config);
