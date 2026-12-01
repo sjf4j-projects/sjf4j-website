@@ -1,17 +1,80 @@
 ---
 title: "Value Codecs"
-description: "Define, register, and discover SJF4J value codecs for domain-specific Java types, named formats, and compiled binding."
+description: "Model domain values, use built-in codecs, select formats, and define custom value conversions in SJF4J."
 ---
 
-# Value Codecs
+# Value Codecs {#value-codecs}
 
-**For a type you own, prefer `@NodeValue`** with `@ValueToRaw` and `@RawToValue` methods. Use a `ValueCodec<V, R>` when the type comes from an external library or you want to keep its definition unchanged. See [Modeling (OBNT)](/docs/modeling#custom-value-types) for the annotation-based approach.
+A ValueCodec converts a domain value into a JSON-compatible raw representation and back. In [OBNT](/docs/modeling), that domain value is one logical Value Node, not a POJO whose properties are independently traversable. Codecs are shared by supported binding, mapping, navigation and validation operations.
 
-A codec converts a Java value `V` to and from a JSON-compatible raw value `R`. In OBNT, it remains a **logical value node**, even when its raw representation is a Map or List. SJF4J includes codecs for common types such as `UUID`, `URI`, `Instant`, and `LocalDate`.
+## Built-in Codecs {#built-in-codecs}
 
-## ValueCodec Interface
+Common Java types work without custom declarations or registration. The default encoding is a JSON string for the built-in types below; selected timestamp types also support a numeric representation.
 
-`ValueCodec<V, R>` defines how a Java value `V` maps to a raw representation `R`. Its core contract is:
+```java
+Sjf4j sjf = new Sjf4j();
+
+Instant instant = Instant.parse("2026-01-02T03:04:05Z");
+String json = sjf.toJsonString(instant);
+// "2026-01-02T03:04:05Z"
+
+Instant restored = sjf.fromJson(json, Instant.class);
+UUID id = sjf.fromJson("\"123e4567-e89b-12d3-a456-426614174000\"", UUID.class);
+```
+
+| Java type | Default format | Other built-in formats / patterns |
+| --- | --- | --- |
+| `UUID` | `standard` (UUID string) | — |
+| `URI`, `URL` | Unnamed (URI/URL string) | — |
+| `Charset`, `Locale`, `Currency`, `ZoneId` | Unnamed (name, language tag, code or ID) | — |
+| `Path`, `File`, `Pattern`, `InetAddress` | Unnamed (path, regex or address string) | — |
+| `Duration`, `Period` | Unnamed (ISO duration or period) | — |
+| `Instant` | `iso` | `epochMillis` (Long) |
+| `LocalDate`, `LocalTime`, `LocalDateTime` | `iso` | Date/time pattern |
+| `OffsetDateTime`, `OffsetTime`, `ZonedDateTime` | `iso` | Date/time pattern |
+| `java.util.Date`, `Calendar` | `iso` | — |
+| `java.sql.Date`, `java.sql.Time` | `iso` (local date/time) | — |
+| `java.sql.Timestamp` | `iso` (local date-time) | `epochMillis` (Long) |
+
+The epoch-millisecond representation loses sub-millisecond precision. SQL date and time types use their local date/time semantics, not the instant-based encoding of `java.util.Date`. These built-ins are available to both Runtime and Compiled APIs.
+
+## Annotation-based Value Types {#annotation-based-value-types}
+
+For a type you own, prefer `@NodeValue` with conversion methods. No registration is required. Use a codec field when the type cannot be modified, when several named encodings are needed, or when conversion logic should be separate from the type.
+
+```java
+@NodeValue
+public final class UserId {
+    public final String value;
+
+    @RawToValue
+    public UserId(String value) {
+        this.value = value;
+    }
+
+    @ValueToRaw
+    public String toRaw() {
+        return value;
+    }
+}
+
+Sjf4j sjf = new Sjf4j();
+UserId id = sjf.fromJson("\"U-42\"", UserId.class);
+String json = sjf.toJsonString(id); // "U-42"
+```
+
+| Annotation | Declaration |
+| --- | --- |
+| `@NodeValue` | On the value class |
+| `@ValueToRaw` | Non-static, no-argument encoder returning the supported raw type |
+| `@RawToValue` | One-argument constructor or static factory returning the value type |
+| `@ValueCopy` | Optional non-static, no-argument method returning the value type |
+
+The decoder parameter must match the encoder return type after primitive boxing. The encoder and decoder each have one declaration. Both conversion directions accept and return non-null values only. For copy behavior, see [Copying mutable values](#copying-mutable-values).
+
+## Custom ValueCodec {#custom-valuecodec}
+
+### ValueCodec interface {#valuecodec-interface}
 
 ```java
 public interface ValueCodec<V, R> {
@@ -21,18 +84,18 @@ public interface ValueCodec<V, R> {
     R valueToRaw(V value);
     V rawToValue(R raw);
 
-    default V valueCopy(V value) { return value; }
+    default V valueCopy(V value) {
+        return value;
+    }
 }
 ```
 
-`valueClazz()` identifies the domain type; `rawClazz()` identifies its JSON-compatible shape (`String`, `Number`, `Boolean`, `Map`, or `List`). Both conversion directions accept and return **non-null values only**. SJF4J handles null without invoking the codec. The same contract applies to `valueCopy()` and annotated value conversions. Violations have unspecified behavior. Override `valueCopy()` for mutable values. For simple conversions, `ValueCodec.SimpleValueCodec` accepts encoder and decoder functions, as shown below.
+`V` is the domain type; `R` is its fixed raw representation. Implement these methods directly for custom behavior, or use `ValueCodec.SimpleValueCodec` for function-based conversions. Do not redefine native OBNT types such as String, Number, Map or List as codec-backed domain types.
 
-## Declare a Codec
-
-Declare `ValueCodec<V, R>` fields on an ordinary interface. Both generic arguments must be concrete classes.
+### Declare a codec {#declare-a-codec}
 
 ```java
-final class OrderId {
+public final class OrderId {
     public final String value;
 
     public OrderId(String value) {
@@ -40,7 +103,7 @@ final class OrderId {
     }
 }
 
-interface AppCodecs {
+public interface AppCodecs {
     ValueCodec<OrderId, String> ORDER_ID =
             new ValueCodec.SimpleValueCodec<>(
                     OrderId.class, String.class,
@@ -48,79 +111,256 @@ interface AppCodecs {
 }
 ```
 
-## Runtime Registration
+The four constructor arguments are the value class, raw class, encoder and decoder. A fifth optional function supplies a copier. Use a shared interface to reuse declarations across multiple Compiled APIs and Runtime registration. For Compiled discovery, the field must declare concrete, non-parameterized value and raw class arguments; do not use wildcards or a raw ValueCodec field.
 
-Register each codec instance during application startup, before SJF4J analyzes the affected types:
+### Runtime registration {#runtime-registration}
 
 ```java
 ValueRegistry.register(AppCodecs.ORDER_ID, "", false);
 
-Sjf4j sjf4j = new Sjf4j();
-OrderId id = sjf4j.fromJson("\"A-42\"", OrderId.class);
-String json = sjf4j.toJsonString(id); // "A-42"
+Sjf4j sjf = new Sjf4j();
+OrderId id = sjf.fromJson("\"A-42\"", OrderId.class);
+String json = sjf.toJsonString(id); // "A-42"
 ```
 
-Runtime registration is global.
+Register custom codecs once during application initialization, before SJF4J analyzes the value type or models containing it. The Runtime registry is global and shared by all Sjf4j instances; registering a new codec does not refresh metadata already cached for a type. An empty format (or null) represents the unnamed format. The third argument, `forceDefault`, selects whether a newly registered format replaces the existing default. Register each format explicitly; annotating an interface field does not register it at runtime.
 
-## Named Formats
-
-For Compiled APIs, use `@NodeValue` on a codec field to declare a named representation:
+### Compiled usage {#compiled-usage}
 
 ```java
-interface AppCodecs {
-    ValueCodec<OrderId, String> ORDER_ID =
-            new ValueCodec.SimpleValueCodec<>(
-                    OrderId.class, String.class,
-                    id -> id.value, OrderId::new);
+@CompiledBinder
+public interface OrderBinder extends AppCodecs {
+    @Read OrderId read(String json);
+    @Write String write(OrderId value);
+}
 
+OrderBinder binder = CompiledInstances.create(OrderBinder.class);
+OrderId id = binder.read("\"A-42\"");
+String json = binder.write(id); // "A-42"
+```
+
+Declare a codec directly on a compiled interface, or inherit a shared interface as above. The same declaration can be used for supported Compiled Mapping, JDBC Mapping, Navigation and Validation operations. Local declarations are not global registrations. Runtime type resolution uses the Runtime registry; see [Compiled APIs](/docs/compiled#extension-scope) for extension scope and [Installation](/docs/installation) for annotation processing.
+
+## Named Formats {#named-formats}
+
+### Multiple representations for one value type {#multiple-representations-for-one-value-type}
+
+A named format is a separate codec for the same Java value type. Formats may use the same raw type or different JSON shapes. For example, extend the existing OrderId codecs with a prefixed string representation:
+
+```java
+public interface PurchaseCodecs extends AppCodecs {
     @NodeValue(format = "prefixed")
     ValueCodec<OrderId, String> PREFIXED =
             new ValueCodec.SimpleValueCodec<>(
                     OrderId.class, String.class,
                     id -> "ord:" + id.value,
-                    raw -> new OrderId(raw.substring(4)));
+                    raw -> {
+                        if (!raw.startsWith("ord:")) {
+                            throw new IllegalArgumentException("Invalid order ID");
+                        }
+                        return new OrderId(raw.substring(4));
+                    });
 }
+
+// In addition to registering ORDER_ID:
+ValueRegistry.register(PurchaseCodecs.PREFIXED, "prefixed", false);
 ```
 
-For Runtime APIs, register the named format explicitly before use:
+The field annotation names the format for Compiled discovery; the Runtime registration supplies the name explicitly. A format name is unique within a value type and scope. Do not reuse the same codec instance under several Runtime format names.
+
+### Selecting a default format {#selecting-a-default-format}
+
+| Scope | Default selection |
+| --- | --- |
+| Runtime | First registered codec; a later registration can set `forceDefault = true` |
+| Compiled | Unnamed codec, or a named codec with `@NodeValue(defaultCodec = true)`; otherwise a discovered named format |
+
+In one Compiled extension scope, do not declare duplicate formats or multiple explicit defaults for the same value type. A named default should be the only default declaration for that type. Prefer an explicit default when several named formats exist rather than relying on discovery order.
+
+### Selecting a property or Runtime format {#selecting-a-property-or-runtime-format}
 
 ```java
-ValueRegistry.register(AppCodecs.PREFIXED, "prefixed", false);
-```
-
-Select a format on a property or configure a Runtime instance:
-
-```java
-class Purchase {
-    @NodeProperty(valueFormat = "prefixed")
+public class Purchase {
     public OrderId orderId;
+
+    @NodeProperty(valueFormat = "prefixed")
+    public OrderId externalId;
 }
 
-Sjf4j sjf4j = Sjf4j.builder()
+Purchase purchase = new Purchase();
+purchase.orderId = new OrderId("A-42");
+purchase.externalId = new OrderId("A-42");
+
+Sjf4j sjf = new Sjf4j();
+String json = sjf.toJsonString(purchase);
+// {"orderId":"A-42","externalId":"ord:A-42"}
+
+Sjf4j prefixed = Sjf4j.builder()
         .valueFormat(OrderId.class, "prefixed")
         .build();
+
+String raw = prefixed.toJsonString(purchase.orderId); // "ord:A-42"
 ```
 
-For Compiled APIs, an unnamed codec is the default; `@NodeValue(format = "...", defaultCodec = true)` declares a named default. Duplicate formats and multiple defaults in one interface are rejected. For Runtime APIs, the first registered codec is the default unless a later registration sets `forceDefault` to `true`.
+A property-level format overrides the Runtime instance's type-level format. Without either, writes use the selected default codec. An explicit property format selects that codec for both reading and writing. Compiled interfaces use the declared extensions and property rules rather than inheriting a Runtime instance's format configuration. A compiled binder for Purchase should inherit `PurchaseCodecs` to make both declarations available.
 
-## Compiled Usage
+### Reading different JSON shapes {#reading-different-json-shapes}
 
-Declare codec fields on a compiled interface or inherit them:
+A type can accept more than one raw JSON shape. Instant already supports both an ISO string and a numeric epoch-millisecond input:
 
 ```java
-@CompiledBinder
-interface OrderBinder extends AppCodecs {
-    @Read OrderId read(String json);
-    @Write String write(OrderId value);
-}
+Sjf4j sjf = new Sjf4j();
+
+Instant a = sjf.fromJson("\"1970-01-01T00:00:00Z\"", Instant.class);
+Instant b = sjf.fromJson("0", Instant.class);
+// a.equals(b) == true
+
+String iso = sjf.toJsonString(b); // "1970-01-01T00:00:00Z"
+
+Sjf4j epoch = Sjf4j.builder()
+        .valueFormat(Instant.class, "epochMillis")
+        .build();
+
+String millis = epoch.toJsonString(a); // 0
 ```
 
-Generated code resolves local codecs without global registration. Runtime fallback uses only Runtime registrations. See [Compiled APIs](/docs/compiled#extension-scope).
+For reads without an explicit property format or pattern, codec selection considers the input JSON shape. Within that shape, the matching configured Runtime preference is chosen first, then the default if compatible, then the first available codec of that shape. An unmatched input shape fails. A Runtime instance format is therefore a read preference, not a restriction to a single input shape. Writes select a specific format. Codecs sharing a raw shape are not tried one after another on decode failure; select the intended format explicitly when needed.
 
-## Raw Values and Streaming
+## Date and Time Patterns {#date-and-time-patterns}
 
-A codec may declare a raw `String`, numeric type, `Boolean`, `Map`, or `List`—not `Object`. Map/List contents may contain null. Map values should use `Map<String, Object>`; SJF4J does not recursively bind typed Map contents at the codec boundary. For mutable logical values, override `valueCopy()` to define copy semantics.
+Use `@NodeProperty(valuePattern = "...")` to customize the textual representation for a pattern-capable codec. Patterns follow Java DateTimeFormatter conventions.
 
-For specialized parsing and writing without intermediate raw conversion, use `ValueCodec.StreamingValueCodec`. Streaming callbacks follow the same non-null contract: they consume or write exactly one non-null JSON value. The framework handles JSON null.
+```java
+public class Event {
+    @NodeProperty(valuePattern = "uuuu/MM/dd")
+    public LocalDate date;
 
-**API Reference:** [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html) · [ValueRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueRegistry.html)
+    @NodeProperty(valuePattern = "HH:mm:ss")
+    public LocalTime time;
+}
+
+Sjf4j sjf = new Sjf4j();
+Event event = sjf.fromJson(
+        "{\"date\":\"2026/01/02\",\"time\":\"03:04:05\"}", Event.class);
+String json = sjf.toJsonString(event);
+// {"date":"2026/01/02","time":"03:04:05"}
+```
+
+A pattern takes precedence over `valueFormat` and parameterizes the default codec. It applies to both reading and writing. Built-in pattern support is listed above; do not assume every temporal type supports it. For custom codecs implement `PatternedValueCodec<V, R>` and its `withPattern(String)` method, returning an equivalently configured codec for repeated calls with the same pattern. An unsupported or invalid pattern fails; a pattern is not a general-purpose string transformation.
+
+## Raw Values and Streaming {#raw-values-and-streaming}
+
+### Supported raw types {#supported-raw-types}
+
+| Raw class | JSON shape |
+| --- | --- |
+| `String` | String |
+| `Boolean` | Boolean |
+| `Number`, boxed numeric types, `BigInteger`, `BigDecimal` | Number |
+| `Map` | Object |
+| `List` | Array |
+
+Use fixed raw declarations. `Object`, native tree classes and arbitrary POJOs are not supported raw classes. For raw containers declare `Map.class` or `List.class`, not a concrete collection implementation. In ordinary binding, choose one of the supported numeric classes in the table rather than a custom Number subtype.
+
+The codec owns the raw representation; SJF4J does not recursively convert its members to typed domain objects at the codec boundary. Use JSON-compatible contents (including null), with string keys for Maps.
+
+### Object and array encodings {#object-and-array-encodings}
+
+```java
+@NodeValue
+public final class Point {
+    public final int x;
+    public final int y;
+
+    public Point(int x, int y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    @ValueToRaw
+    public Map<String, Object> toRaw() {
+        Map<String, Object> raw = new LinkedHashMap<>();
+        raw.put("x", x);
+        raw.put("y", y);
+        return raw;
+    }
+
+    @RawToValue
+    public static Point fromRaw(Map<String, Object> raw) {
+        return new Point(Nodes.toInt(raw.get("x")), Nodes.toInt(raw.get("y")));
+    }
+}
+
+Sjf4j sjf = new Sjf4j();
+Point point = sjf.fromJson("{\"x\":1,\"y\":2}", Point.class);
+String json = sjf.toJsonString(point); // {"x":1,"y":2}
+
+NodeKind.of(point);     // VALUE_CODEC_MAP
+JsonType.of(point);     // UNKNOWN
+JsonType.rawOf(Point.class); // OBJECT
+```
+
+Although Point is encoded as an object, the Point instance is still atomic in OBNT. Its raw Map is not a navigable subtree. List encodings follow the same rule. For a model whose members should be traversed independently, use an Object Node or Array Node instead. In a raw Map codec declaration, use the erased `Map` type for Compiled field discovery and handle its contents explicitly; annotated methods can express `Map<String, Object>` as above.
+
+### Direct streaming callbacks {#direct-streaming-callbacks}
+
+For specialized binding, `ValueCodec.StreamingValueCodec` adds optional read/write callbacks to an ordinary codec. For example, the following is an alternative declaration of the OrderId codec, not another registration of the same format:
+
+```java
+ValueCodec<OrderId, String> ORDER_ID_STREAM =
+        new ValueCodec.StreamingValueCodec<>(
+                OrderId.class, String.class,
+                id -> id.value, OrderId::new,
+                parser -> new OrderId(parser.readString()),
+                (generator, id) -> generator.writeStringValue(id.value));
+```
+
+A callback consumes or writes exactly one non-null JSON value and must preserve the codec's declared wire representation. Pass null for an optional callback to retain the ordinary raw conversion for that direction. Keep the encoder and decoder: non-streaming operations still use them. Streaming is an optimization for binding, not a different value contract. Use it when specialized reading/writing avoids meaningful overhead; simple scalar codecs usually need no custom streaming path.
+
+## Null and Copying {#null-and-copying}
+
+### Null contract {#null-contract}
+
+| Input | Behavior |
+| --- | --- |
+| Java null on write | Framework handles null; no encoder or streaming callback |
+| JSON null on read | Java null; no decoder or streaming callback |
+| Non-null value / raw input | Codec must return a non-null result |
+| Null inside raw Map/List | Allowed; contents are owned by the codec |
+
+Do not implement null-to-non-null defaults or non-null-to-null conversions inside codecs. A null object member may be omitted by binding configuration; see [Binding](/docs/binding). The same non-null contract applies to `@NodeValue` conversion methods and copy callbacks. Invalid non-null inputs should fail rather than return null.
+
+### Copying mutable values {#copying-mutable-values}
+
+Value Nodes are copied as logical units. By default, `valueCopy()` returns the original instance; it does not perform an encode/decode round trip. For mutable values, supply a copy hook that returns an independent value when deep copying is required:
+
+```java
+@NodeValue
+public final class Counter {
+    public int count;
+
+    @RawToValue
+    public Counter(Integer count) {
+        this.count = count;
+    }
+
+    @ValueToRaw
+    public Integer toRaw() {
+        return count;
+    }
+
+    @ValueCopy
+    public Counter copy() {
+        return new Counter(count);
+    }
+}
+
+Counter original = new Counter(1);
+Counter copied = new Sjf4j().deepCopy(original);
+original.count = 2;
+// copied.count == 1
+```
+
+For an explicit codec, override `valueCopy(V)`, or pass a copier as the fifth argument to SimpleValueCodec. Without a copy hook, deep copying a graph may retain references to mutable codec-backed values, including built-in mutable types whose codecs use identity copying. Do not rely on a codec's raw representation to infer its copying behavior.
+
+**API Reference (latest release):** [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html) · [ValueRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueRegistry.html) · [PatternedValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/PatternedValueCodec.html)
