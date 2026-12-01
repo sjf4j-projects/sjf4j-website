@@ -233,12 +233,19 @@ SchemaRegistry registry = new SchemaRegistry();
 URI commonUri = URI.create("https://example.org/common.json");
 URI userUri = URI.create("https://example.org/user.json");
 
-registry.index(commonUri, JsonSchema.fromJson(
-        "{\"$defs\":{\"name\":{\"type\":\"string\",\"minLength\":1}}}"));
+registry.index(commonUri, JsonSchema.fromJson("""
+        {
+          "$defs": {"name": {"type": "string", "minLength": 1}}
+        }
+        """));
 
-JsonSchema userSchema = JsonSchema.fromJson(
-        "{\"type\":\"object\",\"properties\":{\"name\":"
-        + "{\"$ref\":\"common.json#/$defs/name\"}},\"required\":[\"name\"]}");
+JsonSchema userSchema = JsonSchema.fromJson("""
+        {
+          "type": "object",
+          "properties": {"name": {"$ref": "common.json#/$defs/name"}},
+          "required": ["name"]
+        }
+        """);
 
 SchemaPlan users = registry.register(userUri, userSchema);
 SchemaPlan reused = registry.resolve(userUri); // cached plan
@@ -301,9 +308,13 @@ For a directory tree, enumerate its JSON files with ordinary Java file APIs and 
 Use `GlobalSchemas` for shared application schemas, such as common identifiers reused by independent validators. Built-in JSON Schema meta-schemas are already available through this catalog.
 
 ```java
-GlobalSchemas.index(JsonSchema.fromJson(
-        "{\"$id\":\"https://example.org/shared/id\","
-        + "\"type\":\"string\",\"minLength\":1}"));
+GlobalSchemas.index(JsonSchema.fromJson("""
+        {
+          "$id": "https://example.org/shared/id",
+          "type": "string",
+          "minLength": 1
+        }
+        """));
 
 SchemaPlan shared = GlobalSchemas.resolve(
         URI.create("https://example.org/shared/id"));
@@ -347,9 +358,12 @@ URI retrieval = URI.create("classpath:/schemas/common.json");
 URI canonical = URI.create("https://example.org/common.json");
 
 SchemaRegistry registry = new SchemaRegistry();
-registry.index(retrieval, JsonSchema.fromJson(
-        "{\"$id\":\"https://example.org/common.json\","
-        + "\"type\":\"string\"}"));
+registry.index(retrieval, JsonSchema.fromJson("""
+        {
+          "$id": "https://example.org/common.json",
+          "type": "string"
+        }
+        """));
 
 SchemaPlan a = registry.resolve(retrieval);
 SchemaPlan b = registry.resolve(canonical); // same resource
@@ -481,9 +495,17 @@ Supply external documents per annotation with `externalSchemas` (inline JSON map
 
 ```java
 @ValidJsonSchema(
-        value = "{\"type\":\"object\",\"properties\":{\"id\":"
-                + "{\"$ref\":\"https://example.org/common\"}}}",
-        externalSchemas = "{\"https://example.org/common\":{\"type\":\"string\"}}")
+        value = """
+                {
+                  "type": "object",
+                  "properties": {"id": {"$ref": "https://example.org/common"}}
+                }
+                """,
+        externalSchemas = """
+                {
+                  "https://example.org/common": {"type": "string"}
+                }
+                """)
 public class Item {
     public String id;
 }
