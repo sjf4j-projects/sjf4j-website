@@ -1,7 +1,7 @@
 ---
 title: "External Nodes"
 description: "直接操作原生 JSON 树，并通过自定义 ExternalNode 适配器扩展 SJF4J。"
-translationSourceSha: "bb645a97fdb40b7e26f8df1fbd61c656fed1f69b"
+translationSourceSha: "77ffa8ebded3e41da9570a331fbcb438ffac94d0"
 ---
 
 # External Nodes {#external-nodes}
@@ -147,7 +147,7 @@ String text = Nodes.toString(note); // Java null
 
 ## 可变性与复制 {#mutability-and-copying}
 
-原生表示保留自身修改能力。Gson 和 Jackson 的 Object/Array 树支持写入；JSON-P 的 Object/Array 树不可变。不可变树可读取、校验、序列化和复制，但不能原地修改，也不能通过可变 External 容器 Factory 构造。
+原生表示保留自身修改能力。Gson 和 Jackson 的 Object/Array 树支持写入；JSON-P 的 Object/Array 树不可变。不可变树可读取、校验、序列化和复制，但不能原地修改，也不能通过可变 External 容器 Factory 构造。使用 JSON-P 自身的 Parser 或 Builder 创建其原生容器。
 
 ```java
 com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(
@@ -292,12 +292,12 @@ public final class DocumentNode implements ExternalNode<Document, Object> {
     }
 
     @Override
-    public void forEachObject(Document node, BiConsumer<String, Object> consumer) {
+    public void forEachObject(Document node, BiConsumer<String, ? super Object> consumer) {
         node.members.forEach(consumer);
     }
 
     @Override
-    public boolean anyMatchObject(Document node, BiPredicate<String, Object> predicate) {
+    public boolean anyMatchObject(Document node, BiPredicate<String, ? super Object> predicate) {
         for (Map.Entry<String, Object> entry : node.members.entrySet()) {
             if (predicate.test(entry.getKey(), entry.getValue())) return true;
         }
@@ -339,7 +339,7 @@ public final class DocumentNode implements ExternalNode<Document, Object> {
     }
 
     @Override
-    public boolean removeIfInObject(Document node, BiPredicate<String, Object> predicate) {
+    public boolean removeIfInObject(Document node, BiPredicate<String, ? super Object> predicate) {
         return node.members.entrySet().removeIf(
                 entry -> predicate.test(entry.getKey(), entry.getValue()));
     }
@@ -458,6 +458,21 @@ public interface DocumentMapper extends DocumentExtensions {
 DocumentMapper mapper = CompiledInstances.create(DocumentMapper.class);
 Document document = mapper.fromMap(
         Collections.singletonMap("name", "Alice"));
+```
+
+同一接口也可以为 Compiled Binding 提供 Adapter。以下示例读取 Object 形态的文档：
+
+```java
+@CompiledBinder
+public interface DocumentBinder extends DocumentExtensions {
+    @Read Document read(String json);
+    @Write String write(Document document);
+}
+
+DocumentBinder binder = CompiledInstances.create(DocumentBinder.class);
+Document doc = binder.read("{\"name\":\"Alice\"}");
+// Writing through Runtime requires the SPI provider above.
+String json = binder.write(doc);
 ```
 
 对于已知 External 目标，生成的 Binding 读取与 Mapping 可以使用声明的 Factory 和子节点写入方法。其他操作需要对应的读取、遍历或修改能力。局部 Adapter 仅对 Compiled 接口及其生成代码可用；字段声明不会注册到 Runtime。通过 Runtime 解析类型的操作，包括 fallback 及委托给 Runtime 的序列化，需要相应 SPI Provider。声明为 Object 的动态子节点也可能需要 Runtime 解析。参阅 [Compiled APIs](/docs/compiled#extension-scope)。
