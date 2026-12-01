@@ -36,7 +36,7 @@ graph BT
 
 ### Three kinds of nodes
 
-Every supported OBNT value has a logical JSON shape:
+OBNT organizes supported Java values into three structural categories:
 
 | Node | Meaning | Java representations |
 | --- | --- | --- |
@@ -46,14 +46,15 @@ Every supported OBNT value has a logical JSON shape:
 
 The key idea is that a Java class does not have to inherit from an SJF4J base type to participate in this model. A regular POJO can be an object node; a `List` can be an array node; and an application-specific identifier can be a single value node.
 
-OBNT can be extended with [`ExternalNode` adapters](/docs/external-nodes), allowing third-party Java types to represent **object, array, or value nodes** (including JSON null). One adapter may support multiple shapes, as with Gson's `JsonElement` hierarchy.
+Third-party node models can also participate in any of these three categories; see [External node integration](#external-node-integration).
 
 ### JSON semantics vs. Java representations
 
 OBNT separates **what a value represents** from **how Java stores it**:
 
 - `JsonType` describes the logical JSON shape (`OBJECT`, `ARRAY`, `STRING`, `NUMBER`, `BOOLEAN`, `NULL`, or `UNKNOWN`). `INTEGER` is also used for JSON Schema semantics.
-- `NodeKind` identifies the Java representation used for dispatch, such as `OBJECT_MAP`, `OBJECT_POJO`, or `ARRAY_LIST`.
+- `NodeKind` identifies the node category and Java representation, such as `OBJECT_MAP`, `OBJECT_POJO`, or `ARRAY_LIST`.
+- `JsonType.rawOf(Class<?>)` describes the default raw JSON encoding of a Java type, when it can be determined from the class.
 
 For example:
 
@@ -65,6 +66,16 @@ NodeKind.of(user); // NodeKind.OBJECT_MAP
 ```
 
 A `Map`, a POJO, and a JOJO can all have `JsonType.OBJECT` while retaining different `NodeKind` values. Most application code should care about the **JSON structure**, not the representation-specific classification.
+
+For custom logical values, the structural type and raw encoding can differ:
+
+| Value representation | `NodeKind.of(value)` | `JsonType.of(value)` | `JsonType.rawOf(type)` |
+| --- | --- | --- | --- |
+| String-encoded ValueCodec | `VALUE_CODEC_STRING` | `STRING` | `STRING` |
+| Map-encoded ValueCodec | `VALUE_CODEC_MAP` | `UNKNOWN` | `OBJECT` |
+| List-encoded ValueCodec | `VALUE_CODEC_LIST` | `UNKNOWN` | `ARRAY` |
+
+A Map- or List-encoded logical value is still a Value Node: `NodeKind.of(value).isValue()` is true. Its raw encoding is not a traversable subtree of the original Java object. `JsonType.of()` describes the logical shape without invoking the codec; `rawOf()` uses the default encoding, not a property-specific format.
 
 ### No intermediate tree required
 
@@ -99,7 +110,7 @@ String json = "{\"name\":\"Alice\",\"friends\":["
 User user = new Sjf4j().fromJson(json, User.class);
 
 String name = user.name;                // Declared property
-Integer age = user.getInteger("age");   // Dynamic member
+Integer age = user.getInt("age");       // Dynamic member
 ```
 
 `Nodes.inspect(...)` reveals the difference, including in nested JOJOs (output abbreviated):
@@ -115,6 +126,16 @@ System.out.println(Nodes.inspect(user));
 The `*` marks a declared Java property. Unmarked members such as `age` and `active` are dynamic members retained from JSON. You can also add them at runtime with `user.put("verified", true)`.
 
 This is an **open object model**: stable data has Java types, while extensions remain accessible without changing the class. A POJO is still the simpler default for a closed domain model.
+
+| Operation | POJO | JOJO |
+| --- | --- | --- |
+| Read declared property | If readable | If readable |
+| Write declared property | If writable | If writable |
+| Add undeclared member | Not supported | Supported |
+| Remove declared property | Not supported | Not supported |
+| Remove dynamic member | Not applicable | Supported |
+
+For both models, a declared property is structural: assigning Java null to a nullable, writable property changes its value, but does not remove the property. For JOJO, `clear()` removes dynamic members only.
 
 ### Array nodes
 
@@ -144,7 +165,18 @@ labels.add("json");
 String last = labels.getString(-1); // "json"
 ```
 
-`JsonArray` supports negative indexes, with `-1` referring to the last element. Java arrays and Sets have different mutation and ordering constraints; OBNT does not erase those Java collection rules.
+Index-based operations support negative indexes, normalized as size + index; `-1` refers to the last element. For a mutable, resizable List or JsonArray, distinguish replacement, insertion and append:
+
+```java
+List<String> roles = new ArrayList<>(Arrays.asList("reader", "writer"));
+
+Nodes.setInArray(roles, 0, "viewer"); // ["viewer", "writer"]
+Nodes.addInArray(roles, 1, "editor"); // ["viewer", "editor", "writer"]
+Nodes.putInArray(roles, 3, "admin");  // append at size
+Nodes.removeInArray(roles, -1);      // remove "admin"
+```
+
+`setInArray` requires an existing index; `putInArray` replaces or appends at size. Indexed `addInArray` inserts and shifts elements, while the overload without an index appends. These operations do not create sparse arrays. Java arrays permit only in-range replacement; Sets support iteration-based access and adding values, not positional replacement, insertion or removal. OBNT does not erase Java collection constraints.
 
 ### Value nodes
 
@@ -202,6 +234,27 @@ String last = roles.getString(-1); // "admin"
 
 Use `Nodes` for representation-independent code and the instance APIs when you explicitly choose these containers.
 
+### Null and presence
+
+A missing member and a member whose value is JSON null are different. A structural getter alone cannot always distinguish them; use presence checks.
+
+```java
+JsonObject obj = JsonObject.of("name", null);
+
+obj.getNode("name");        // null
+obj.getNode("missing");     // null
+obj.containsKey("name");    // true
+obj.containsKey("missing"); // false
+
+JsonArray items = JsonArray.of("reader", null);
+items.containsIndex(1);     // true
+items.containsIndex(2);     // false
+```
+
+For arbitrary OBNT representations, use `Nodes.containsInObject(node, key)` and `Nodes.containsInArray(node, index)`. Readable declared POJO/JOJO properties are present even when their value is null. Write-only properties are absent from the read view.
+
+Setting a nullable member or element to Java null stores JSON null; removal changes membership or array length where supported. Navigation, patching and validation rely on this distinction. Binding may omit null object members from serialized output according to its configuration; that does not remove them from the original model.
+
 ### Strict access vs. conversion
 
 Scalar access has two deliberately different behaviors:
@@ -233,11 +286,12 @@ boolean same = Nodes.equals(
 
 JsonObject copy = user.copy();     // Shallow: nested values are shared
 JsonObject deep = user.deepCopy(); // Recursively copies supported nodes
+JsonObject another = Sjf4j.global().deepCopy(user);
 ```
 
 `Nodes.equals(...)` compares JSON structure and values rather than requiring identical Java container classes; numbers are compared by numeric value. The related `Nodes.hash(...)` follows these structural semantics.
 
-`Nodes.copy(...)` and container `copy()` methods are **shallow**: they duplicate the outer structure but share nested references. Deep copying is a separate operation, available on `JsonObject` / `JsonArray` and through SJF4J's deep-node conversion facilities. The exact behavior of external node types depends on their adapters.
+`Nodes.copy(...)` and container `copy()` methods are **shallow**: they duplicate the outer structure but share nested references. Deep copying recursively copies supported mutable nodes and is available through `Sjf4j.deepCopy()` for any supported OBNT model, as well as through `JsonObject` / `JsonArray` instance methods. Immutable values may be reused.
 
 For advanced OBNT operations, explore [`NodeWalker`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeWalker.java) for structural access and recursive traversal, [`NodeMapper`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeMapper.java) for runtime conversion between Java node representations, and [`NodeStream`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeStream.java) for stream-style processing with JSONPath helpers.
 
@@ -261,7 +315,7 @@ public class Account {
 }
 ```
 
-Here `accountId` binds to `id`, while `displayName` follows the snake-case rule (`display_name`). The class-level `propertyStrategy` can select field- or bean-oriented discovery. On JOJOs, `readDynamic` and `writeDynamic` control whether unknown members are retained on reads and emitted on writes.
+Here `accountId` binds to `id`, while `displayName` follows the snake-case rule (`display_name`). The class-level `propertyStrategy` can select field- or bean-oriented discovery. On JOJOs, `readDynamic` and `writeDynamic` control whether unknown members are retained on reads and emitted on writes; both default to true. Aliases are accepted during binding, but structural operations use the primary JSON-facing property name. See [Binding](/docs/binding) for the complete property and construction rules.
 
 These annotations configure the object model; they do not require every Java class to be annotated.
 
@@ -289,7 +343,7 @@ class Zoo {
 }
 ```
 
-For a `pet` object containing `"kind": "dog"`, binding can select `Dog`. SJF4J also supports shape-based selection for distinct raw JSON types and selected parent-level discriminator patterns. These modes have constraints, especially in compiled binding; see [Binding](/docs/binding) for details.
+For a `pet` object containing `"kind": "dog"`, binding can select `Dog`. SJF4J also supports shape-based selection and discriminator-based selection. See [Binding](/docs/binding) and [Object Mapping](/docs/mapping) for the supported modes and examples.
 
 ### Custom value types
 
@@ -322,11 +376,7 @@ For reusable or multi-format conversions, SJF4J also supports `ValueCodec` regis
 
 ### External node integration
 
-`ExternalNode<N, C>` integrates native JSON trees and other node representations into OBNT. The adapted node and direct child types are independent; adapters may support any subset of JSON shapes.
-
-An adapter identifies its node type and JSON shape, then implements the access, iteration, mutation, conversion, and copying operations it supports. This keeps existing native trees available instead of forcing an eager conversion into `Map` / `List`. Not every operation is automatically supported: unimplemented adapter operations can fail explicitly.
-
-SJF4J already provides integrations for supported native node models. Build a custom adapter only when you need another representation or operation set. See [External Nodes](/docs/external-nodes#adding-a-custom-externalnode) for the complete adapter and registration guide. To add a new parser or generator backend instead, see [Backends & Formats](/docs/backends#adding-a-backend).
+`ExternalNode` integrates third-party node models into OBNT. An adapter can represent Object, Array, or Value Nodes, including multiple shapes within a native tree. Existing trees retain their representation and mutation constraints. SJF4J provides adapters for supported native JSON models; see [External Nodes](/docs/external-nodes) for built-in models, custom adapters and registration.
 
 ## Beyond Modeling
 
