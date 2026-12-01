@@ -1,7 +1,7 @@
 ---
 title: "对象补丁"
 description: "直接对 Java 对象应用基于路径的 JSON Patch、JSON Merge Patch 和按索引深度合并。"
-translationSourceSha: "3a3fd7b402c2f43a6ee7925efec82590cb80e870"
+translationSourceSha: "a6573d89ab82290efbb32782185deec1d182d598"
 ---
 
 # 对象补丁 {#patching}
@@ -25,10 +25,13 @@ JSON Patch 文档是按顺序排列的操作数组。使用 `JsonPatch.fromJson(
 ```java
 JsonObject user = JsonObject.of("name", "Bob", "age", 20);
 
-JsonPatch patch = JsonPatch.fromJson(
-        "[{\"op\":\"replace\",\"path\":\"/name\",\"value\":\"Alice\"},"
-      + "{\"op\":\"add\",\"path\":\"/city\",\"value\":\"Paris\"},"
-      + "{\"op\":\"remove\",\"path\":\"/age\"}]");
+JsonPatch patch = JsonPatch.fromJson("""
+        [
+          {"op": "replace", "path": "/name", "value": "Alice"},
+          {"op": "add", "path": "/city", "value": "Paris"},
+          {"op": "remove", "path": "/age"}
+        ]
+        """);
 
 Object result = patch.apply(user);
 // {"name":"Alice","city":"Paris"}
@@ -72,11 +75,14 @@ Object 的 `add` 可以新增或覆盖成员。Array 的 `add` 插入新元素�
 ```java
 JsonArray items = JsonArray.of("a", "b", "c");
 
-JsonPatch.fromJson(
-        "[{\"op\":\"add\",\"path\":\"/1\",\"value\":\"x\"},"
-      + "{\"op\":\"replace\",\"path\":\"/2\",\"value\":\"y\"},"
-      + "{\"op\":\"remove\",\"path\":\"/0\"},"
-      + "{\"op\":\"add\",\"path\":\"/-\",\"value\":\"z\"}]")
+JsonPatch.fromJson("""
+        [
+          {"op": "add", "path": "/1", "value": "x"},
+          {"op": "replace", "path": "/2", "value": "y"},
+          {"op": "remove", "path": "/0"},
+          {"op": "add", "path": "/-", "value": "z"}
+        ]
+        """)
         .apply(items);
 // ["x","y","c","z"]
 ```
@@ -89,9 +95,12 @@ Array 插入允许从零到当前长度的索引，或追加 Token `-`。替换�
 JsonObject source = JsonObject.of(
         "profile", JsonObject.of("name", "Alice"));
 
-JsonPatch.fromJson(
-        "[{\"op\":\"copy\",\"from\":\"/profile\",\"path\":\"/backup\"},"
-      + "{\"op\":\"move\",\"from\":\"/profile\",\"path\":\"/current\"}]")
+JsonPatch.fromJson("""
+        [
+          {"op": "copy", "from": "/profile", "path": "/backup"},
+          {"op": "move", "from": "/profile", "path": "/current"}
+        ]
+        """)
         .apply(source);
 
 source.getJsonObject("current").put("name", "Bob");
@@ -115,15 +124,21 @@ JsonPatch.fromJson(
 ```java
 JsonObject state = JsonObject.of("version", 1, "note", null);
 
-JsonPatch.fromJson(
-        "[{\"op\":\"test\",\"path\":\"/version\",\"value\":1},"
-      + "{\"op\":\"test\",\"path\":\"/note\",\"value\":null},"
-      + "{\"op\":\"replace\",\"path\":\"/version\",\"value\":2}]")
+JsonPatch.fromJson("""
+        [
+          {"op": "test", "path": "/version", "value": 1},
+          {"op": "test", "path": "/note", "value": null},
+          {"op": "replace", "path": "/version", "value": 2}
+        ]
+        """)
         .apply(state);
 
 // Fails: /missing does not exist, even though the expected value is null.
-JsonPatch.fromJson(
-        "[{\"op\":\"test\",\"path\":\"/missing\",\"value\":null}]")
+JsonPatch.fromJson("""
+        [
+          {"op": "test", "path": "/missing", "value": null}
+        ]
+        """)
         .apply(state);
 ```
 
@@ -136,10 +151,12 @@ JsonPatch.fromJson(
 ```java
 JsonObject settings = JsonObject.of("enabled", null);
 
-JsonPatch.fromJson(
-        "[{\"op\":\"exist\",\"path\":\"/enabled\"},"
-      + "{\"op\":\"ensurePut\",\"path\":\"/server/host\","
-      + "\"value\":\"localhost\"}]")
+JsonPatch.fromJson("""
+        [
+          {"op": "exist", "path": "/enabled"},
+          {"op": "ensurePut", "path": "/server/host", "value": "localhost"}
+        ]
+        """)
         .apply(settings);
 // {"enabled":null,"server":{"host":"localhost"}}
 ```
@@ -153,9 +170,12 @@ JsonPatch.fromJson(
 ```java
 Object root = JsonObject.of("old", true);
 
-root = JsonPatch.fromJson(
-        "[{\"op\":\"replace\",\"path\":\"\",\"value\":{\"name\":\"Alice\"}},"
-      + "{\"op\":\"add\",\"path\":\"/age\",\"value\":18}]")
+root = JsonPatch.fromJson("""
+        [
+          {"op": "replace", "path": "", "value": {"name": "Alice"}},
+          {"op": "add", "path": "/age", "value": 18}
+        ]
+        """)
         .apply(root);
 // {"name":"Alice","age":18}
 
@@ -390,9 +410,12 @@ public class User {
 User user = new User();
 user.name = "Bob";
 
-JsonPatch.fromJson(
-        "[{\"op\":\"replace\",\"path\":\"/display_name\",\"value\":\"Alice\"},"
-      + "{\"op\":\"add\",\"path\":\"/tags/-\",\"value\":\"admin\"}]")
+JsonPatch.fromJson("""
+        [
+          {"op": "replace", "path": "/display_name", "value": "Alice"},
+          {"op": "add", "path": "/tags/-", "value": "admin"}
+        ]
+        """)
         .apply(user);
 
 Patches.mergePatch(user, JsonObject.of("age", 30));
@@ -446,9 +469,12 @@ JSON Patch 操作失败会抛出 `NodeException` 并停止执行。JSON Patch Ha
 
 ```java
 JsonObject original = JsonObject.of("name", "Alice", "version", 1);
-JsonPatch patch = JsonPatch.fromJson(
-        "[{\"op\":\"replace\",\"path\":\"/name\",\"value\":\"Bob\"},"
-      + "{\"op\":\"test\",\"path\":\"/version\",\"value\":2}]");
+JsonPatch patch = JsonPatch.fromJson("""
+        [
+          {"op": "replace", "path": "/name", "value": "Bob"},
+          {"op": "test", "path": "/version", "value": 2}
+        ]
+        """);
 
 try {
     patch.apply(original);
@@ -462,7 +488,11 @@ try {
 
 ```java
 JsonObject current = JsonObject.of("name", "Alice");
-String patchJson = "[{\"op\":\"replace\",\"path\":\"/name\",\"value\":\"Bob\"}]";
+String patchJson = """
+        [
+          {"op": "replace", "path": "/name", "value": "Bob"}
+        ]
+        """;
 
 Object working = Sjf4j.global().deepCopy(current);
 Object updated = JsonPatch.fromJson(patchJson).apply(working);
@@ -492,8 +522,11 @@ OperationRegistry.register("appAppendText", (target, operation) -> {
 });
 
 JsonObject state = JsonObject.of("name", "Alice");
-JsonPatch.fromJson(
-        "[{\"op\":\"appAppendText\",\"path\":\"/name\",\"value\":\" Smith\"}]")
+JsonPatch.fromJson("""
+        [
+          {"op": "appAppendText", "path": "/name", "value": " Smith"}
+        ]
+        """)
         .apply(state);
 // {"name":"Alice Smith"}
 ```
