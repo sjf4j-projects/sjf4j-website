@@ -220,40 +220,7 @@ flowchart TD
 
 ### Example: Gson
 
-Gson exposes a small streaming API through `JsonReader` and `JsonWriter`. SJF4J's adapter translates those operations into its own streaming contract. For example, these methods come directly from the Gson adapter (other required methods omitted):
-
-```java
-// GsonParser extends StreamingParser
-@Override
-public void readObjectStart() throws IOException {
-    reader.beginObject();
-}
-
-@Override
-public String readString() throws IOException {
-    return nextIfNull() ? null : reader.nextString();
-}
-
-// GsonGenerator extends StreamingGenerator
-@Override
-public void writeObjectStart() throws IOException {
-    writer.beginObject();
-}
-
-@Override
-public void writeStringValue(String value) throws IOException {
-    writer.value(value);
-}
-```
-
-`GsonBinder` creates these adapters from Gson's native readers and writers. `GsonBinderProvider` exposes the binder through `ServiceLoader`, so applications can use the normal `Sjf4j` API without any Gson-specific binding code.
-
-| Layer | Gson implementation | Responsibility |
-| --- | --- | --- |
-| Native streaming | `JsonReader` / `JsonWriter` | Read and write JSON tokens |
-| SJF4J streaming | `GsonParser` / `GsonGenerator` | Translate streaming operations |
-| Binding | `GsonBinder` | Create the parser and generator adapters |
-| Discovery | `GsonBinderProvider` | Register the backend for selection |
+For a complete backend implementation, see [GsonParser](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonParser.java), [GsonGenerator](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonGenerator.java), [GsonBinder](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonBinder.java) and [GsonBinderProvider](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonBinderProvider.java). These adapt Gson's native streaming API and expose it through ServiceLoader.
 
 ### Adding a Backend
 
@@ -304,6 +271,6 @@ To contribute support for a new compiled backend, start with [`Backend`](https:/
 
 **Contributions are welcome.** Open a [GitHub issue](https://github.com/sjf4j-projects/sjf4j/issues) to discuss an integration or submit a pull request.
 
-For working directly with a library's *existing in-memory node tree*, use [External Nodes](/docs/external-nodes) instead. For a complete reference implementation, see [GsonBinder](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonBinder.java) and [GsonParser](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonParser.java).
+For working directly with a library's *existing in-memory node tree*, use [External Nodes](/docs/external-nodes) instead.
 
 **API Reference (latest release):** [BinderFactory](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/binding/BinderFactory.html) · [BinderProvider](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/binding/BinderProvider.html) · [StreamingParser](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/binding/StreamingParser.html) · [StreamingGenerator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/binding/StreamingGenerator.html)
