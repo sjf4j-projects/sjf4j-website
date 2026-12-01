@@ -1,7 +1,7 @@
 ---
 title: "对象导航"
 description: "使用 JSONPath、JSON Pointer、NodeStream 和 Compiled Navigation 查询、修改 Java 对象。"
-translationSourceSha: "e2c28fcea9968fa817b637f4affbad04c65f8c85"
+translationSourceSha: "fe42af0e066beb1b5d5e4be06cbd0f6e456cb18c"
 ---
 
 # 对象导航 {#navigating}
@@ -184,7 +184,7 @@ SJF4J 支持主要的 JSONPath 与 JSON Pointer 选择语法，以及明确列�
 | `$[2:]` | 截取到末尾 | `$.users[2:]` |
 | `$[::2]` | 正步长切片 | `$.users[::2]` |
 | `$[::-1]` | 负步长切片（反向） | `$.users[::-1]` |
-| `$[?expression]` | 过滤选择器 | `$.users[?@.active]` |
+| `$[?expression]` | 过滤选择器 | `$.users[?@.active == true]` |
 
 方括号联合选择可以混用属性名、下标和切片，例如在兼容容器上使用 `$[1,'name',2:5]`。联合选择保留选择器顺序，也可能产生重复结果。
 
@@ -204,10 +204,10 @@ SJF4J 支持主要的 JSONPath 与 JSON Pointer 选择语法，以及明确列�
 | `@.field` | 布尔上下文中的存在性检查 | `?@.email` |
 | `==`、`!=` | 相等 / 不相等 | `?@.status == 'active'` |
 | `<`、`<=`、`>`、`>=` | 有序比较 | `?@.age >= 18` |
-| `&&` | 逻辑与 | `?@.active && @.age >= 18` |
-| `\|\|` | 逻辑或 | `?@.vip \|\| @.score >= 90` |
-| `!` | 逻辑非 | `?!@.disabled` |
-| `( ... )` | 分组 | `?(@.age >= 18 \|\| @.vip) && @.active` |
+| `&&` | 逻辑与 | `?@.active == true && @.age >= 18` |
+| `\|\|` | 逻辑或 | `?@.vip == true \|\| @.score >= 90` |
+| `!` | 逻辑非 | `?@.disabled == false` |
+| `( ... )` | 分组 | `?(@.age >= 18 \|\| @.vip == true) && @.active == true` |
 | `null`、`true`、`false` | 字面量 | `?@.enabled == true` |
 | `'text'`、`"text"` | 字符串字面量 | `?@.role == 'admin'` |
 | `42`、`-2.5` | 数字字面量 | `?@.price < 42` |
@@ -217,7 +217,7 @@ SJF4J 支持主要的 JSONPath 与 JSON Pointer 选择语法，以及明确列�
 
 ```java
 JsonPath.parse("$.users[?@.age >= 18]");
-JsonPath.parse("$.users[?(@.vip || @.age >= 18) && @.active]");
+JsonPath.parse("$.users[?(@.vip == true || @.age >= 18) && @.active == true]");
 JsonPath.parse("$.users[?@.age >= $.minimumAge]");
 JsonPath.parse("$.users[?match(@.name, 'A.*')]");
 ```
@@ -226,17 +226,34 @@ JsonPath.parse("$.users[?match(@.name, 'A.*')]");
 
 **缺失不等于 null。** 路径不存在和路径存在但值为 null 是不同情况。存在性测试只判断节点是否存在，即使值为 null 也算存在。直接比较要求操作数是单值，除非通过末尾函数把多匹配结果归约为标量。
 
+例如，以下查询区分存在性、null 与 Boolean 值：
+
+```java
+JsonArray users = JsonArray.of(
+        JsonObject.of("active", true),
+        JsonObject.of("active", false),
+        JsonObject.of("active", null),
+        new JsonObject());
+
+JsonPath.parse("$[?@.active]").find(users, Object.class).size();          // 3
+JsonPath.parse("$[?@.active == true]").find(users, Object.class).size();  // 1
+JsonPath.parse("$[?@.active == null]").find(users, Object.class).size();  // 1
+JsonPath.parse("$[?!@.active]").find(users, Object.class).size();         // 1
+```
+
+路径表达式不会自动判断 Boolean 属性的真假。应显式与 true 或 false 比较。声明的可读 POJO 属性即使为 null，也遵循同样的存在性规则。
+
 #### 标准函数（RFC 9535） {#standard-functions-rfc-9535}
 
 | 函数 | 用途 | 示例 |
 | --- | --- | --- |
 | `length(value)` | 字符串、数组或对象的长度 | `length(@.name)` |
-| `count(nodes)` | 匹配节点数量 | `count(@.tags[*])` |
+| `count(input)` | 求值得到的类数组输入的大小 | `count(@.tags)` |
 | `match(text, pattern)` | 整个字符串匹配正则 | `match(@.name, 'A.*')` |
 | `search(text, pattern)` | 字符串子串正则搜索 | `search(@.name, 'Ann')` |
 | `value(nodes)` | 返回 SJF4J 求值得到的输入值 | `value(@.age)` |
 
-上面的标准形式在**过滤表达式内部**使用。当前 SJF4J 的 `value()` 实现直接返回输入值，不强制执行 RFC 对单元素节点列表的限制。`match()` 与 `search()` 使用 Java `Pattern` 语义，**并非严格的 [RFC 9485 I-Regexp](https://www.rfc-editor.org/rfc/rfc9485.html)**。`match()` 要求全字符串匹配，`search()` 只要求匹配子串。
+上面的标准形式在**过滤表达式内部**使用。SJF4J 函数接收求值后的值，而不是 RFC 定义的节点列表对象。`count()` 接受类数组值，`value()` 原样返回输入；这些行为并非严格的 RFC 节点列表语义。`length()` 对字符串使用 Java 长度（UTF-16 Code Unit）。`match()` 与 `search()` 使用 Java `Pattern` 语义，**并非严格的 [RFC 9485 I-Regexp](https://www.rfc-editor.org/rfc/rfc9485.html)**。`match()` 要求全字符串匹配，`search()` 只要求匹配子串。
 
 所有正则操作默认启用 Guard。参阅[正则安全](#regex-safety)。
 
@@ -265,7 +282,7 @@ SJF4J 也支持点号形式的末尾函数，具体运行时语义见下文。
 | 函数 | 输入 / 行为 | 示例 |
 | --- | --- | --- |
 | `length()` | 字符串长度或对象/数组大小 | `$.name.length()` |
-| `count()` | 类数组结果的大小 | `$.users[*].count()` |
+| `count()` | 类数组结果的大小 | `$.users.count()` |
 | `match(pattern)` | 整个字符串的 Java 正则匹配 | `$.name.match('A.*')` |
 | `search(pattern)` | Java 正则子串搜索 | `$.name.search('Ann')` |
 | `value()` | 返回输入值 | `$.name.value()` |
@@ -277,7 +294,7 @@ SJF4J 也支持点号形式的末尾函数，具体运行时语义见下文。
 | `first()` | 数组首元素 | `$.users.first()` |
 | `last()` | 数组末元素 | `$.users.last()` |
 
-这些函数操作匹配输入，输入可能是单个节点，也可能是多匹配查询产生的列表。缺失、空值或类型不适用时的行为依函数而定。使用 `eval()` 求值末尾函数；`find()` 用于路径节点匹配，而不是末尾函数的结果。
+末尾函数使用 `eval()` 或 `evalAs()`。单位置前缀将选中的值传给函数；多匹配前缀在有多个匹配时传入列表，只有一个匹配时传入该值，没有匹配时直接返回 null，不调用函数。若需要准确统计匹配节点数，使用 `find(root, Object.class).size()`；若需要统计数组元素数，使用 `$.users.count()`。数值聚合跳过 null 元素，使用 double 运算，不兼容元素可能导致失败。空数组的 sum 为零；没有数值时，`min()`、`max()`、`avg()` 与 `stddev()` 返回 null。
 
 可以通过 `FunctionRegistry` 注册自定义函数：
 
@@ -293,7 +310,7 @@ Integer result = JsonPath.parse("$.age.twice()")
         .eval(user, Integer.class);
 ```
 
-函数注册在 JVM 内全局生效；同名注册会替换原有函数。
+函数注册在 JVM 内全局生效。函数名称必须唯一，重复注册已有名称会失败。回调接收选中的目标与额外参数；参数数组应视为只读。相同函数也可用于过滤，例如 `$.users[?twice(@.age) >= 36]`。
 
 `$.friends[{index}].name` 这类**编译式占位符**是 `@CompiledNavigator` 的独立功能。它们在注解方法参数中解析，不是通用的 Runtime JSONPath 变量。
 
@@ -346,11 +363,12 @@ RFC 6901 还定义了以 `#` 开头的 URI fragment 表示。但 `JsonPointer.pa
 JsonPath path = JsonPath.parse("/users/0/name");
 JsonPointer pointer = JsonPointer.parse("/users/0/name");
 
-String expr = pointer.toExpr();          // JSONPath expression
-String ptr = path.toPointerExpr();       // JSON Pointer expression
+String expr = path.toExpr();             // $.users[0].name
+String ptr = pointer.toExpr();           // /users/0/name
+String converted = JsonPath.parse("$.users[0].name").toPointerExpr();
 ```
 
-`JsonPath.parse()` 会将斜杠开头的输入识别为 Pointer。只有路径能以属性名/下标 token 唯一定位一个位置时，才可以转换为 Pointer；通配符、过滤器、联合、切片和后代选择都不能转换。
+`JsonPath.parse()` 会将斜杠开头的输入识别为 Pointer。`JsonPath.toExpr()` 生成 JSONPath 语法，`JsonPointer.toExpr()` 生成 Pointer 语法。`toPointerExpr()` 仅适用于可表示的单位置路径；通配符、过滤器、联合、切片及后代选择不能表示为 JSON Pointer。注意数字 Pointer Token 可以表示对象属性名或数组下标，而普通 JSONPath 下标选择器定位数组元素；语法转换并不保证在所有模型上语义相同。
 
 ## NodeStream {#nodestream}
 
@@ -372,7 +390,7 @@ List<String> names = NodeStream.of(user)
 | `filter()`、`map()`、`distinct()`、`sorted()` | 标准流式转换 |
 | `toList()`、`count()`、`collect()` | 终止操作 |
 
-每个 `NodeStream` 都包装了一个只能使用一次的 Java Stream；终止操作会消费它。
+每个 `NodeStream` 都包装了一个只能使用一次的 Java Stream；终止操作会消费它。`NodeStream.of(list)` 遍历 List 元素，`NodeStream.of((Object) list)` 将整个 List 作为一个根对象。单位置操作为每个输入保留一个结果（缺失路径返回 null）；`findByPath()` 展开匹配结果并保留匹配到的 null。`evalByPath()` 展开 List 结果并跳过 null 求值结果。
 
 ## Compiled Navigation {#compiled-navigation}
 
