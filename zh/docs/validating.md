@@ -1,7 +1,7 @@
 ---
 title: "数据校验"
 description: "通过 Runtime 和 Compiled API 使用 JSON Schema 直接校验 Java 对象，管理 SchemaPlan 与本地 Schema 资源。"
-translationSourceSha: "44f442860db891d61456d096552b6f9c241695e1"
+translationSourceSha: "b50c95c389875048671260acc2fd44e7bd35fb3f"
 ---
 
 # 数据校验 {#validating}
@@ -731,65 +731,7 @@ public interface RegexValidator {
 
 无 Guard 的 JDK Engine 仅用于可信正则。可通过 `guardedBy(RegexGuard.DEFAULT)` 附加默认 Guard，或传入自定义 `RegexGuard`，拒绝时必须抛出 `RegexRejectedException`。
 
-**示例：RE2/J。** [RE2/J](https://github.com/google/re2j) 提供线性时间的正则匹配。在应用中添加依赖：
-
-```kotlin
-implementation("com.google.re2j:re2j:1.8")
-```
-
-```java
-import com.google.re2j.Pattern;
-import com.google.re2j.PatternSyntaxException;
-import org.sjf4j.exception.RegexCompileException;
-import org.sjf4j.regex.Regex;
-import org.sjf4j.regex.RegexEngine;
-
-/** Example adapter for RE2/J's regex dialect; not a complete ECMA-262 engine. */
-public final class Re2jRegexEngine implements RegexEngine {
-
-    @Override
-    public Regex create(String expression, int flags) {
-        int translated = translateFlags(flags);
-        final Pattern pattern;
-        try {
-            pattern = Pattern.compile(expression, translated);
-        } catch (PatternSyntaxException e) {
-            throw new RegexCompileException(e.getMessage(), e);
-        }
-        return new Regex() {
-            @Override
-            public boolean matches(String input) {
-                return pattern.matcher(input).matches();
-            }
-
-            @Override
-            public boolean find(String input) {
-                return pattern.matcher(input).find();
-            }
-        };
-    }
-
-    private static int translateFlags(int flags) {
-        int supported = java.util.regex.Pattern.CASE_INSENSITIVE
-                | java.util.regex.Pattern.MULTILINE | java.util.regex.Pattern.DOTALL;
-        if ((flags & ~supported) != 0) {
-            throw new RegexCompileException("Unsupported regex flags: " + (flags & ~supported));
-        }
-        int translated = 0;
-        if ((flags & java.util.regex.Pattern.CASE_INSENSITIVE) != 0)
-            translated |= Pattern.CASE_INSENSITIVE;
-        if ((flags & java.util.regex.Pattern.MULTILINE) != 0)
-            translated |= Pattern.MULTILINE;
-        if ((flags & java.util.regex.Pattern.DOTALL) != 0)
-            translated |= Pattern.DOTALL;
-        return translated;
-    }
-}
-```
-
-上述配置可直接使用 `new Re2jRegexEngine()`。适配器转换 `CASE_INSENSITIVE`、`MULTILINE` 和 `DOTALL`，拒绝其他 flags。RE2/J 不支持反向引用和 lookaround，语义不同于 JDK 和 ECMA-262；不支持的语法不会回退到 JDK。
-
-完整的 [RE2/J 适配器](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) 和[集成测试](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) 位于 Testbench。RE2/J 不是 SJF4J 的生产依赖。
+**示例：RE2/J。** 如需使用另一种支持线性时间匹配的正则方言，可引入 [RE2/J](https://github.com/google/re2j) 并实现 `RegexEngine`。上述两种配置均可使用 [RE2/J Adapter](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java)。它转换受支持的 flags，并拒绝不支持的语法，不回退到 JDK。RE2/J 不支持反向引用或 lookaround，并非完整 ECMA-262 实现。参阅[集成测试](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java)。SJF4J 不依赖 RE2/J。
 
 ## 标准兼容性与性能 {#compliance-and-performance}
 
