@@ -84,7 +84,7 @@ For JSON, AUTO selects the first usable backend on the compilation classpath: Ja
 
 Compiled binding specializes individual values: a known property can use direct generated code even if a different property needs dynamic resolution or Runtime fallback. Invalid statically known declarations can fail annotation processing. See [Compiled APIs](/docs/compiled#compilation-limits-and-fallback).
 
-## Generic Types and Containers
+## Generic Types and Containers {#generic-types-and-streams}
 
 Use `Class<T>` for a non-generic target, and `TypeReference<T>` to retain generic arguments at runtime:
 
@@ -119,7 +119,7 @@ Use supported constructible collections and string map keys. Sets have Java set 
 
 ## Object Binding
 
-### Property discovery
+### Property discovery {#property-rules}
 
 By default, `@NodeObject` uses identity naming and `PropertyStrategy.BEAN_FIELD`: bean accessors take precedence, with field fallback. Reading JSON requires a writable property or a creator parameter; writing JSON uses readable properties. These two directions need not expose the same members.
 
@@ -380,7 +380,8 @@ class Logout extends Event {
     public String reason;
 }
 
-// {"type":"login","user":"Alice"} → Login
+Event event = sjf.fromJson("{\"type\":\"login\",\"user\":\"Alice\"}", Event.class);
+// event is a Login
 ```
 
 The discriminator is an input field; SJF4J does not automatically insert it on writes. In this example, the inherited writable `type` property causes compiled reads to fall back for the OneOf value.
@@ -398,7 +399,9 @@ class Envelope {
     public Event payload;
 }
 
-// {"payload":{"meta":{"kind":"login"},"user":"Alice"}} → Login
+Envelope envelope = sjf.fromJson(
+        "{\"payload\":{\"meta\":{\"kind\":\"login\"},\"user\":\"Alice\"}}", Envelope.class);
+// envelope.payload is a Login
 ```
 
 ### Parent discriminator
@@ -436,8 +439,9 @@ class ValueHolder {
     public Object value;
 }
 
-// {"value":"hello"} → String
-// {"value":42}      → Integer
+ValueHolder text = sjf.fromJson("{\"value\":\"hello\"}", ValueHolder.class);
+ValueHolder number = sjf.fromJson("{\"value\":42}", ValueHolder.class);
+// text.value is a String; number.value is an Integer
 ```
 
 Key and path discriminators are mutually exclusive; path selection requires `CURRENT` scope. `ROOT` scope is not supported. A selected subtype must not declare another class-level OneOf or a direct PARENT OneOf property, but nested CURRENT OneOf properties (including collection elements) are supported. Unmatched values fail by default; `onNoMatch = OneOf.OnNoMatch.RETURN_NULL` returns null instead.
@@ -483,13 +487,14 @@ Define domain-specific values with `@NodeValue` on the value class or a custom `
 Runtime and Compiled Binding handle one structured document per operation. Use streams to avoid an intermediate String or byte array when reading or writing files and network content.
 
 ```java
+User loaded;
 try (InputStream input = Files.newInputStream(Paths.get("user.json"))) {
-    User user = sjf.fromJson(input, User.class);
+    loaded = sjf.fromJson(input, User.class);
 }
 
-try (OutputStream output = Files.newOutputStream(Paths.get("user.json"))) {
-    sjf.toJson(output, user);
-    // For Compiled Binding: binder.writeStream(user, output);
+try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
+    sjf.toJson(output, loaded);
+    // Alternatively: binder.writeStream(loaded, output);
 }
 ```
 
@@ -525,6 +530,17 @@ Sjf4j sjf4j = Sjf4j.builder()
 
 `JsonFactory` controls Jackson's streaming parser and generator settings. The supplied factory is reused and adjusted in place by the binder (including charset detection and auto-close settings), so configure it before building the `Sjf4j` instance. This configuration does not change `Sjf4j.global()`.
 
+### Configure a compiled backend
+
+To customize native parser and generator settings in **Compiled Binding**, pass the matching backend binder when creating the implementation. For example, with `Backend.JACKSON2`:
+
+```java
+UserBinder binder = CompiledInstances.create(
+    UserBinder.class, sjf4j.jsonBinder());
+```
+
+Native parser and generator settings come from the supplied backend. Compiled binding policies are defined by the binding annotations at compile time. Use `includeNulls` and `exactNumbers` on the interface, not on the injected backend or individual methods.
+
 ## Binding Compatibility
 
 **SJF4J has its own binding contract**, even when using a native library's streaming backend. It is **not a drop-in replacement** for Jackson Databind or other object mappers.
@@ -539,15 +555,6 @@ SJF4J recognizes a limited set of third-party annotations:
 **Compiled Binding** recognizes Jackson 2 `@JsonProperty`, `@JsonAlias`, `@JsonCreator`; Jackson 3 `@JsonProperty`; and Fastjson2 `@JSONField(name)`. SJF4J's `@NodeProperty` takes precedence.
 
 Other annotations (such as `@JsonIgnore`, `@JsonInclude`, `@JsonTypeInfo`), `ObjectMapper` modules, and custom Jackson serializers are not applied. Before replacing an existing mapper, check property names, null handling, polymorphism, value formats, and round-trip results.
-
-To customize native parser and generator settings in **Compiled Binding**, pass the matching backend binder when creating the implementation. For example, with `Backend.JACKSON2`:
-
-```java
-UserBinder binder = CompiledInstances.create(
-    UserBinder.class, sjf4j.jsonBinder());
-```
-
-Native parser and generator settings come from the supplied backend. Compiled binding policies are defined by the binding annotations at compile time. Use `includeNulls` and `exactNumbers` on the interface, not on the injected backend or individual methods.
 
 ## Performance
 
