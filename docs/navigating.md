@@ -5,7 +5,7 @@ description: "Query and update Java objects with JSONPath, JSON Pointer, NodeStr
 
 # Navigating
 
-SJF4J brings **JSONPath (RFC 9535)** and **JSON Pointer (RFC 6901)** navigation to ordinary Java objects. Read, query, and update POJOs, JOJOs, Maps, Lists, and supported native JSON nodes through the same APIs — without building an intermediate JSON tree.
+SJF4J brings **JSONPath (RFC 9535)** and **JSON Pointer (RFC 6901)** navigation to ordinary Java objects. Read, query, and update supported OBNT models through the same APIs, without building an intermediate JSON tree.
 
 Choose runtime navigation for dynamic expressions, or `@CompiledNavigator` for paths known at compile time. Both operate on the [OBNT (Object-Based Node Tree)](/docs/modeling).
 
@@ -21,7 +21,7 @@ String city2 = path.get(map, String.class);
 String city3 = path.get(jsonObject, String.class);
 ```
 
-`JsonPath.parse()` accepts JSONPath expressions and slash-prefixed JSON Pointers. To parse Pointer syntax without trimming whitespace, use `JsonPointer.parse()` instead.
+`JsonPath.parse()` accepts JSONPath expressions and slash-prefixed JSON Pointers. Use `JsonPointer.parse()` for exact Pointer syntax without trimming whitespace. Parse stable expressions once and reuse the resulting path across root objects.
 
 ## Querying
 
@@ -34,7 +34,7 @@ String city3 = path.get(jsonObject, String.class);
 | `getAs(root, Type.class)` | Read one value with lenient conversion | Converted value |
 | `find(root, Type.class)` | Collect matching locations with strict conversion | `List<T>` |
 | `findAs(root, Type.class)` | Collect matches with lenient conversion | `List<T>` |
-| `eval(root)` | Evaluate a path, including terminal functions | Value, list, or function result |
+| `eval(root, Type.class)` / `evalAs(root, Type.class)` | Evaluate and convert a value or function result | Typed result |
 | `contains(root)` | Check whether a location exists, even if its value is `null` | `boolean` |
 | `hasNonNull(root)` | Check for an existing non-null value | `boolean` |
 
@@ -47,49 +47,110 @@ List<String> names = JsonPath.parse("$.friends[*].name")
 List<String> adults = JsonPath.parse("$.friends[?@.age >= 18].name")
         .find(user, String.class);
 
-Integer count = JsonPath.parse("$.friends[*].count()")
+Integer count = JsonPath.parse("$.friends.count()")
         .eval(user, Integer.class);
 ```
 
-`get()` and `find()` use strict SJF4J conversion; `getAs()` and `findAs()` use lenient conversion. Dedicated typed getters (such as `getString()` and `getInt()`) and container getters (such as `getList()` and `getMap()`) are also available.
+Single-location getters and presence checks address one location. Use `find()` or `findAs()` for wildcard, union, slice, descendant and filter selections, and `eval()` or `evalAs()` for terminal functions. A single-location path can also be used with `find()`.
 
-**Missing values and multiple matches:**
+### Typed access {#typed-access}
 
-- `getNode()` returns `null` for both a missing location and an explicit JSON null. Use `contains()` to distinguish them.
-- `find()` always returns a list, including an empty list when nothing matches; matching null values are retained.
-- The untyped `eval()` returns a list for a non-function multi-match path, even when the list has zero or one element. A single-location path returns a value or `null`.
-- Typed `eval(root, Type.class)` may unwrap a one-element multi-match result for a non-collection target. Terminal functions return their own result type.
+`get()`, `find()` and `eval()` use strict SJF4J conversion; their `As` variants allow lenient conversion. Dedicated scalar getters support common types. For example, when a document stores a numeric field as a string:
+
+```java
+JsonObject doc = JsonObject.of("age", "18");
+JsonPath age = JsonPath.parse("$.age");
+
+String text = age.getString(doc);    // "18"
+Integer number = age.getAsInt(doc);  // 18
+// age.getInt(doc) rejects the string value
+```
+
+Use `getList(root, Element.class)` or `getMap(root, Value.class)` when one location contains a collection. Lenient conversion is not an error-suppression policy: incompatible conversions may still fail. See [Modeling](/docs/modeling) for shared conversion semantics.
+
+### Missing values and result shape {#missing-values-and-result-shape}
+
+```java
+JsonObject doc = JsonObject.of("name", null);
+JsonPath name = JsonPath.parse("$.name");
+JsonPath age = JsonPath.parse("$.age");
+
+name.getNode(doc);             // null
+name.contains(doc);            // true
+name.hasNonNull(doc);          // false
+age.contains(doc);             // false
+age.getInt(doc, 0);             // 0
+name.find(doc, Object.class);  // [null]
+age.find(doc, Object.class);   // []
+```
+
+Single-location getters return Java null for both missing and explicitly null locations. `contains()` distinguishes them. Default-value getters use the default for either case, not for incompatible types. `find()` preserves present-null matches and omits missing locations, always returning a list.
+
+`eval()` converts the evaluated result to the requested type. Non-function multi-match queries produce a list before conversion; a one-element list can be unwrapped for a non-collection, non-array target. Use `find()` when match cardinality must be preserved even for one match. Terminal functions have their own result semantics (see [SJF4J Extensions](#sjf4j-extensions)).
 
 ## Mutating
 
-Use `JsonPath` to update an object graph in place:
-
-```java
-JsonPath.parse("$.name").put(user, "Alice");
-
-JsonPath.parse("$.settings.theme")
-        .ensurePut(user, "dark");
-
-JsonPath.parse("$.settings.language")
-        .ensurePutIfAbsent(user, "en");
-
-JsonPath.parse("$.tags[+]").put(user, "java");
-```
+All path writes mutate the existing root graph. They do not replace the root reference.
 
 | Method | Behavior |
 | --- | --- |
-| `put()` | Write when the final parent exists; replace a value or append at the end of a list |
-| `putIfParentPresent()` | Skip the write when the final parent is missing |
-| `ensurePut()` | Create missing intermediate containers before writing |
+| `put()` | Write when the final parent exists; otherwise fail |
+| `putIfParentPresent()` | Skip the write when the final parent is missing or null |
+| `ensurePut()` | Create missing intermediate containers and write |
 | `ensurePutIfAbsent()` | Create as needed; write only when the target is missing or null |
-| `compute()` | Update matched locations with a callback |
-| `add()` | JSON Patch-style insertion (array elements shift right) |
+| `compute()` | Compute a value for each matched parent |
+| `add()` | Upsert an object member or insert an array element |
 | `replace()` | Replace an existing target only |
-| `removeIfPresent()` | Remove a target if it exists |
+| `removeIfPresent()` | Remove a removable member or element |
 
-`put()` does not create missing parents, while `ensurePut()` does. For list indexes, `put()` replaces an existing element or appends when the index equals the list size; `add()` inserts instead. `ensurePutIfAbsent()` treats both missing and null values as absent, leaving existing non-null values unchanged.
+### Creating missing containers {#creating-missing-containers}
 
-Creating intermediate nodes depends on the Java types involved. An unknown ordinary POJO property cannot be invented, and a fixed-size Java array cannot be automatically extended.
+```java
+JsonObject doc = new JsonObject();
+
+JsonPath.parse("$.settings.theme").ensurePut(doc, "dark");
+JsonPath.parse("$.settings.language").ensurePutIfAbsent(doc, "en");
+JsonPath.parse("$.settings.language").ensurePutIfAbsent(doc, "zh");
+// language remains "en"
+
+JsonPath.parse("$.tags[+]").ensurePut(doc, "java");
+JsonPath.parse("$.tags[+]").put(doc, "json");
+// tags: ["java", "json"]
+```
+
+`put()` does not create parents; `ensurePut()` does. A missing or null intermediate value may be created based on the declared Java type and the next selector. Ordinary POJO properties must be writable and concrete intermediate types must be constructible. A root object must already exist. A fixed-size Java array cannot be extended.
+
+`ensurePutIfAbsent()` treats missing and null as absent. It returns the existing non-null value when no write occurs. Append selectors always append.
+
+### Replacing, inserting and removing {#replacing-inserting-and-removing}
+
+```java
+JsonArray tags = JsonArray.of("java", "json");
+
+JsonPath.parse("$[0]").put(tags, "jvm");
+// ["jvm", "json"]
+
+JsonPath.parse("$[0]").add(tags, "data");
+// ["data", "jvm", "json"]
+
+JsonPath.parse("$[-1]").removeIfPresent(tags);
+// ["data", "jvm"]
+```
+
+For list-like targets, `put()` replaces an existing element or appends at index equal to size. `add()` inserts and shifts subsequent elements; sparse indexes are not supported. `replace()` requires an existing location, including a location containing null. `removeIfPresent()` skips missing parents and removable missing object members; out-of-range array indexes may still fail.
+
+Declared POJO properties cannot be removed; setting a nullable property to null is a write, not a removal. Java arrays allow in-range replacement, not insertion or removal. Set-like containers do not support positional insertion or removal. See [Modeling](/docs/modeling) for model mutation rules.
+
+Write methods that return a value return the previous value when the target exposes one. Append targets and ordinary Runtime POJO writes return null. A null return is therefore not proof that a write was skipped.
+
+### Updating multiple locations {#updating-multiple-locations}
+
+```java
+int changed = JsonPath.parse("$.friends[*].age")
+        .compute(user, (parent, current) -> Nodes.toInt(current) + 1);
+```
+
+`compute()` accepts a callback with the matched parent and its current value. The result is written back to the final name or index; append targets pass null as the current value. Select multiple parents using wildcard, union, slice, descendant or filter selectors before the final name, index or append selector. The final selector cannot itself be a wildcard or filter. The return value is the number of writes, not a collection of old values. No intermediate containers are created.
 
 For RFC 6902 operations across a patch document, see [Patching](/docs/patching).
 
