@@ -596,7 +596,7 @@ If a method needs fallback, its complete validation uses Runtime rather than onl
 
 ### Custom extensions
 
-Compiled validators discover extension fields on their interface or superinterfaces. For example, validate a domain identifier using its string representation:
+Compiled validators discover ValueCodec, ExternalNode and RegexEngine fields on their interface or superinterfaces. For example, validate a domain identifier using its string representation:
 
 ```java
 public class OrderId {
