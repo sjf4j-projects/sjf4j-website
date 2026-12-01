@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "33a1425c19f23d4fa6e6fca5b44547a61ce799e3"
+translationSourceSha: "bd8dea662573bfd109dc240c243f030d072baf74"
 ---
 
 # 性能基准 {#benchmarks}
@@ -100,7 +100,7 @@ SJF4J 可直接在 Map、List、JsonNode 和 POJO 上执行 JSONPath。对于 **
   ]"
 />
 
-对于普通 POJO，直接编译式属性访问耗时 **2.74 ns/op**，而 SJF4J Runtime 为 **148.10 ns/op**，比值 **54.11×**。100KB POJO 的编译式过滤器比 Runtime 快 **7.17×**。在测量的测试集中，对于可比较的 Map/JsonNode 查询，Runtime 在 **30/30** 个案例中快于 Jayway；对于 Map/JsonNode/POJO 查询，Compiled 在 **45/45** 个案例中快于 Runtime。
+对于普通 POJO，直接Compiled 属性访问耗时 **2.74 ns/op**，而 SJF4J Runtime 为 **148.10 ns/op**，比值 **54.11×**。100KB POJO 的Compiled 过滤器比 Runtime 快 **7.17×**。在测量的测试集中，对于可比较的 Map/JsonNode 查询，Runtime 在 **30/30** 个案例中快于 Jayway；对于 Map/JsonNode/POJO 查询，Compiled 在 **45/45** 个案例中快于 Runtime。
 
 <small>v1.5.3-SNAPSHOT · Temurin 25.0.5.1 · JMH · 2026 年 11 月 28 日。Map/List 和 JsonNode 使用 Intel Xeon 6975P-C，POJO 使用 AMD EPYC 7763。3 个独立 fork，取最快两个的均值；托管 Runner 探索性结果（PR #480，提交 857c5872）。查询执行不包含路径解析。</small>
 
@@ -120,7 +120,7 @@ JSON Schema 可以直接校验 Java 对象，无须先构建中间 JSON 树。�
 
 对于单独的 **Jackson2 JsonNode** 工作负载，SJF4J Runtime 比 NetworkNT 快 **2.41×**。没有对应的 NetworkNT POJO 或 Compiled JsonNode 测量结果，因此这些案例没有合并到图表中。
 
-在往返测试中，**CompiledBinder + CompiledValidator** 完成序列化、反序列化和校验共需 **5.888 µs/op**；普通 Jackson2 仅完成序列化和反序列化（**不含校验**）需 **7.024 µs/op**。两者工作内容不同，此处用于说明编译式组合路径的表现，**不能视为等价校验任务的对照**。
+在往返测试中，**CompiledBinder + CompiledValidator** 完成序列化、反序列化和校验共需 **5.888 µs/op**；普通 Jackson2 仅完成序列化和反序列化（**不含校验**）需 **7.024 µs/op**。两者工作内容不同，此处用于说明Compiled 组合路径的表现，**不能视为等价校验任务的对照**。
 
 <small>v1.5.0 · Temurin 25 · JMH · 2026 年 11 月 9 日 · JSON Schema Draft 2020-12。</small>
 
