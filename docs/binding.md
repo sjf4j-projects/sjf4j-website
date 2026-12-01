@@ -664,7 +664,7 @@ Instant time = timestamps.fromJson("0", Instant.class);
 String raw = timestamps.toJsonString(time); // 0
 ```
 
-Define domain-specific values with `@NodeValue` on the value class or a custom `ValueCodec<V, R>`. Runtime codecs are registered during application startup. Compiled binders can declare codec fields directly on the interface or inherit them from a superinterface. These declarations are local; [Runtime fallback](/docs/compiled#compilation-limits-and-fallback) uses Runtime registrations. See [Value Codecs](/docs/value-codecs) for format selection and custom codec examples, and [External Nodes](/docs/external-nodes) for native JSON tree models.
+Define domain-specific values with `@NodeValue` on the value class or a custom `ValueCodec<V, R>`. Runtime codecs are registered during application startup. Compiled binders can declare codec fields directly on the interface or inherit them from a superinterface. These declarations are local; [Runtime fallback](/docs/compiled#compilation-limits-and-fallback) uses Runtime registrations. See [Value Codecs](/docs/value-codecs) for format selection and custom codec examples.
 
 ## Stream Binding
 
@@ -710,7 +710,7 @@ Binding exceptions can include path context when available. For business constra
 
 SJF4J's binding semantics are independent of the underlying JSON/YAML library. Backends supply streaming parsers and generators; SJF4J handles Java object binding.
 
-See [Backends & Formats](/docs/backends) for supported libraries, selection rules, and the [complete backend integration guide](/docs/backends#adding-a-backend). For third-party in-memory JSON trees, see [External Nodes](/docs/external-nodes).
+See [Backends & Formats](/docs/backends) for supported libraries, selection rules, and the [complete backend integration guide](/docs/backends#adding-a-backend).
 
 
 ### Configure a runtime backend
