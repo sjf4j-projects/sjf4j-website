@@ -127,8 +127,7 @@ interface UserJsonBinder {
 ```
 
 SJF4J's open streaming architecture supports custom data formats and backends.  
-Its rich binding capabilities include `@OneOf` polymorphism, multi-format `ValueCodec` support,
-and fully managed `ExternalNode` integration.
+Its binding capabilities include `@OneOf` polymorphism and multi-format `ValueCodec` support for [OBNT models](/docs/modeling).
 
 Learn more → [Binding](/docs/binding)
 
@@ -292,7 +291,7 @@ OBNT supports extensible object models:
 - Extend `JsonArray` to create a **JAJO (JSON Array Java Object)**, a typed, extensible array node.
 - Use `@NodeValue` to model a Java type as a logical value node.
 - Use `@OneOf` to model polymorphic node types.
-- Register an `ExternalNode` to integrate your own structural types into OBNT.
+- Extend OBNT with custom structural types.
 
 Learn more → [Modeling (OBNT)](/docs/modeling)
 
