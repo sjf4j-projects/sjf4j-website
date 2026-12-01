@@ -1,12 +1,12 @@
 ---
 title: "对象导航"
 description: "使用 JSONPath、JSON Pointer、NodeStream 和 Compiled Navigation 查询、修改 Java 对象。"
-translationSourceSha: "d4eefc1c509519e641b73f3a36a3ddbe43f3fa88"
+translationSourceSha: "d02ce1ff6e6ba84ed8b5085a2802e055f965da67"
 ---
 
 # 对象导航 {#navigating}
 
-SJF4J 将 **JSONPath (RFC 9535)** 和 **JSON Pointer (RFC 6901)** 应用于普通 Java 对象。使用同一套 API 读取、查询、修改 POJO、JOJO、Map、List 以及受支持的原生 JSON 节点，**不必构建中间 JSON 树**。
+SJF4J 将 **JSONPath (RFC 9535)** 和 **JSON Pointer (RFC 6901)** 应用于普通 Java 对象。使用同一套 API 读取、查询、修改受支持的 OBNT 模型，无须构建中间 JSON 树。
 
 对于动态表达式，可以使用 Runtime Navigation；对于编译期已知的路径，可以使用 `@CompiledNavigator`。两者都基于 [OBNT (Object-Based Node Tree)](/docs/modeling)。
 
@@ -22,7 +22,84 @@ String city2 = path.get(map, String.class);
 String city3 = path.get(jsonObject, String.class);
 ```
 
-`JsonPath.parse()` 接受 JSONPath 表达式和以斜杠开头的 JSON Pointer。若要原样保留 Pointer 中的前后空白，请使用 `JsonPointer.parse()`。
+`JsonPath.parse()` 接受 JSONPath 表达式和以斜杠开头的 JSON Pointer。需要保留 Pointer 原始空白时使用 `JsonPointer.parse()`。固定表达式应解析一次，并在不同根对象之间复用解析后的路径。
+
+## Compiled Navigation {#compiled-navigation}
+
+对于构建时已知的路径，`@CompiledNavigator` 生成专用 Java 实现。直接属性访问和受支持的遍历可以避免重复解释表达式。
+
+针对自己的模型定义接口。这里 `User` 包含 `name`、`List<Friend> friends`、`Settings settings` 和 `Map<String, String> labels`；`Friend` 包含 `name` 与 `age`，`Settings` 包含可写的 `theme`。
+
+```java
+@CompiledNavigator
+interface UserNavigator {
+
+    @GetByPath("$.name")
+    String name(User user);
+
+    @GetByPath("$.friends[{index}].name")
+    String friendName(User user, int index);
+
+    @GetByPath("$.labels[{key}]")
+    String label(User user, String key);
+
+    @PutByPath("$.friends[{index}].name")
+    void renameFriend(User user, int index, String value);
+
+    @FindByPath("$.friends[*].name")
+    List<String> friendNames(User user);
+
+    @FindByPath("$.friends[?@.age >= 18].name")
+    List<String> adultNames(User user);
+
+    @EnsurePutByPath("$.settings.theme")
+    void setTheme(User user, String value);
+}
+```
+
+创建并复用生成的实现：
+
+```java
+UserNavigator nav = CompiledInstances.create(UserNavigator.class);
+
+String name = nav.name(user);
+String friend = nav.friendName(user, 0);
+List<String> adults = nav.adultNames(user);
+
+nav.renameFriend(user, 0, "Alice");
+nav.setTheme(user, "dark");
+```
+
+### 支持的操作 {#supported-operations}
+
+| 注解 | 行为 |
+| --- | --- |
+| `@GetByPath` | 读取单个目标 |
+| `@FindByPath` | 多目标查询，返回 `List<T>` |
+| `@PutByPath` | 父节点存在时写入 |
+| `@PutIfParentPresentByPath` | 父节点缺失时跳过写入 |
+| `@EnsurePutByPath` | 创建缺失的中间容器并写入 |
+| `@EnsurePutIfAbsentByPath` | 按需创建父节点，仅在目标缺失或为 null 时写入 |
+
+### 路径参数 {#path-parameters}
+
+根对象是方法的第一个参数。单位置读取与写入方法中的路径占位符按名称引用方法参数，例如上例的 `{index}` 与 `{key}`。数组下标使用 int 参数，对象成员使用 String 参数。写入方法的最后一个参数为新值。每个路径占位符必须匹配方法参数，多余的未使用参数会被拒绝。
+
+路径本身在编译期固定。`@FindByPath` 只接受根对象，不支持路径占位符。占位符不是通用 Runtime JSONPath 变量。
+
+### 读取与写入 {#compiled-reads-and-writes}
+
+`@GetByPath` 和写入注解要求非根节点的单位置路径；`@FindByPath` 支持通配符、切片、联合、后代与过滤选择，以及受支持的嵌套组合。生成的 getter 对缺失路径在返回类型为引用类型时返回 null；基本类型不能表示缺失值。
+
+写入方法可以返回 void。带返回值的写入在可取得旧值时返回旧值；追加写入返回 null。`@PutIfParentPresentByPath` 跳过缺失的父节点，`@EnsurePutIfAbsentByPath` 跳过写入时返回已有非 null 值。可能返回 null 的操作应使用引用类型或 void 作为返回类型。Ensure 操作不能创建根对象或扩容固定长度的 Java 数组。共享路径更新规则参阅[修改](#mutating)。
+
+### 编译与回退 {#compilation-and-fallback}
+
+Compiled Navigation**不会将整条路径委托给运行时求值器**。支持的属性、下标、通配符、切片、联合与递归后代遍历会生成 Java 代码。
+
+默认 `fallback = false`。设置 `@CompiledNavigator(fallback = true)` 后，不支持的 `@FindByPath` 过滤谓词可以使用 Runtime 求值，外围遍历仍使用生成代码。这不是整条路径的 Fallback。不支持的路径操作或无效声明仍会在编译期失败。
+
+在接口中声明自定义 ValueCodec、ExternalNode 和 RegexEngine 字段。扩展作用域与回退规则参阅 [Compiled APIs](/docs/compiled#extension-scope)，注解处理器配置参阅 [Installation](/docs/installation)。
 
 ## 查询 {#querying}
 
@@ -35,7 +112,7 @@ String city3 = path.get(jsonObject, String.class);
 | `getAs(root, Type.class)` | 宽松转换并读取单个值 | 转换后的值 |
 | `find(root, Type.class)` | 严格转换并收集匹配的位置 | `List<T>` |
 | `findAs(root, Type.class)` | 宽松转换并收集匹配值 | `List<T>` |
-| `eval(root)` | 求值，包括末尾函数 | 单值、列表或函数结果 |
+| `eval(root, Type.class)` / `evalAs(root, Type.class)` | 求值并转换路径值或末尾函数结果 | 指定类型的结果 |
 | `contains(root)` | 判断位置是否存在，即使值为 `null` | `boolean` |
 | `hasNonNull(root)` | 判断位置存在且值非 null | `boolean` |
 
@@ -48,49 +125,110 @@ List<String> names = JsonPath.parse("$.friends[*].name")
 List<String> adults = JsonPath.parse("$.friends[?@.age >= 18].name")
         .find(user, String.class);
 
-Integer count = JsonPath.parse("$.friends[*].count()")
+Integer count = JsonPath.parse("$.friends.count()")
         .eval(user, Integer.class);
 ```
 
-`get()` 和 `find()` 使用 SJF4J 严格转换；`getAs()` 和 `findAs()` 使用宽松转换。还提供 `getString()`、`getInt()` 等类型化 getter，以及 `getList()`、`getMap()` 等容器 getter。
+单位置 getter 与存在性检查定位单个位置。通配符、联合、切片、后代及过滤选择使用 `find()` 或 `findAs()`；末尾函数使用 `eval()` 或 `evalAs()`。单位置路径也可使用 `find()`。
 
-**缺失值与多个匹配结果：**
+### 类型化访问 {#typed-access}
 
-- `getNode()` 对缺失位置和显式 JSON null 都返回 `null`；要区分两者，请使用 `contains()`。
-- `find()` 总是返回列表；没有匹配时返回空列表，匹配到的 null 会被保留。
-- 对于非函数的多匹配路径，无类型参数的 `eval()` 返回列表，即使结果只有零个或一个元素；单位置路径返回值或 `null`。
-- `eval(root, Type.class)` 在目标类型不是集合时，可以解包仅包含一个元素的多匹配结果。末尾函数返回自己的结果类型。
+`get()`、`find()` 和 `eval()` 使用 SJF4J 严格转换；对应的 `As` 方法允许宽松转换。常见标量类型也提供专用 getter。例如文档将数字字段存为字符串时：
+
+```java
+JsonObject doc = JsonObject.of("age", "18");
+JsonPath age = JsonPath.parse("$.age");
+
+String text = age.getString(doc);    // "18"
+Integer number = age.getAsInt(doc);  // 18
+// age.getInt(doc) rejects the string value
+```
+
+单位置包含集合时，可使用 `getList(root, Element.class)` 或 `getMap(root, Value.class)`。宽松转换并不意味着忽略错误，不兼容的转换仍可能失败。共享转换语义参阅 [Modeling](/docs/modeling)。
+
+### 缺失值与结果形态 {#missing-values-and-result-shape}
+
+```java
+JsonObject doc = JsonObject.of("name", null);
+JsonPath name = JsonPath.parse("$.name");
+JsonPath age = JsonPath.parse("$.age");
+
+name.getNode(doc);             // null
+name.contains(doc);            // true
+name.hasNonNull(doc);          // false
+age.contains(doc);             // false
+age.getInt(doc, 0);             // 0
+name.find(doc, Object.class);  // [null]
+age.find(doc, Object.class);   // []
+```
+
+缺失位置和显式 null 在单位置读取时均返回 Java null。`contains()` 可区分两者；带默认值的 getter 在这两种情况下使用默认值，而不是在类型不兼容时使用默认值。`find()` 保留匹配到的 null，忽略缺失位置，始终返回列表。
+
+`eval()` 将求值结果转换为请求类型。非函数多匹配路径在转换前产生列表；当目标不是集合或数组时，单元素列表可以被解包。若需要始终保留匹配数量，即使只有一个匹配，也应使用 `find()`。末尾函数具有自己的结果语义，参阅 [SJF4J 扩展](#sjf4j-extensions)。
 
 ## 修改 {#mutating}
 
-使用 `JsonPath` 原地修改对象图：
-
-```java
-JsonPath.parse("$.name").put(user, "Alice");
-
-JsonPath.parse("$.settings.theme")
-        .ensurePut(user, "dark");
-
-JsonPath.parse("$.settings.language")
-        .ensurePutIfAbsent(user, "en");
-
-JsonPath.parse("$.tags[+]").put(user, "java");
-```
+路径写入原地修改现有根对象图，不替换根对象引用。
 
 | 方法 | 行为 |
 | --- | --- |
-| `put()` | 最终父节点存在时写入；替换已有值或在列表末尾追加 |
-| `putIfParentPresent()` | 最终父节点不存在时跳过写入 |
-| `ensurePut()` | 创建缺失的中间容器后写入 |
+| `put()` | 最终父节点存在时写入，否则失败 |
+| `putIfParentPresent()` | 最终父节点缺失或为 null 时跳过写入 |
+| `ensurePut()` | 创建缺失的中间容器并写入 |
 | `ensurePutIfAbsent()` | 按需创建容器，仅在目标缺失或为 null 时写入 |
-| `compute()` | 通过回调更新匹配位置 |
-| `add()` | 按 JSON Patch 语义插入，数组后续元素右移 |
+| `compute()` | 为每个匹配的父节点计算写入值 |
+| `add()` | 新增或覆盖对象成员，或插入数组元素 |
 | `replace()` | 仅替换已经存在的目标 |
-| `removeIfPresent()` | 目标存在时删除 |
+| `removeIfPresent()` | 删除可移除的成员或元素 |
 
-`put()` 不会创建缺失的父节点，`ensurePut()` 则会创建。对于 List 下标，`put()` 会替换已有元素，或在下标等于列表长度时追加；`add()` 则是插入。`ensurePutIfAbsent()` 将缺失与 null 都视为不存在，不会覆盖已有的非 null 值。
+### 创建缺失的容器 {#creating-missing-containers}
 
-能否创建中间节点取决于涉及的 Java 类型。普通 POJO 无法凭空添加未定义属性，固定长度的 Java 数组也不能自动扩容。
+```java
+JsonObject doc = new JsonObject();
+
+JsonPath.parse("$.settings.theme").ensurePut(doc, "dark");
+JsonPath.parse("$.settings.language").ensurePutIfAbsent(doc, "en");
+JsonPath.parse("$.settings.language").ensurePutIfAbsent(doc, "zh");
+// language remains "en"
+
+JsonPath.parse("$.tags[+]").ensurePut(doc, "java");
+JsonPath.parse("$.tags[+]").put(doc, "json");
+// tags: ["java", "json"]
+```
+
+`put()` 不创建父节点，`ensurePut()` 则会创建。中间值缺失或为 null 时，可以根据 Java 声明类型和后续选择器创建容器。普通 POJO 属性必须可写，具体中间类型必须能够构造。根对象必须已存在，固定长度的 Java 数组不能扩容。
+
+`ensurePutIfAbsent()` 将缺失与 null 视为不存在。已有非 null 值时不写入，并返回该值。追加选择器始终执行追加。
+
+### 替换、插入与删除 {#replacing-inserting-and-removing}
+
+```java
+JsonArray tags = JsonArray.of("java", "json");
+
+JsonPath.parse("$[0]").put(tags, "jvm");
+// ["jvm", "json"]
+
+JsonPath.parse("$[0]").add(tags, "data");
+// ["data", "jvm", "json"]
+
+JsonPath.parse("$[-1]").removeIfPresent(tags);
+// ["data", "jvm"]
+```
+
+对 List 类容器，`put()` 替换已有元素，或在下标等于长度时追加。`add()` 插入元素并将后续元素右移，不支持稀疏下标。`replace()` 要求位置已存在，包括值为 null 的位置。`removeIfPresent()` 跳过缺失的父节点及可移除但不存在的对象成员；数组下标越界仍可能失败。
+
+声明的 POJO 属性不能删除；将可空属性设置为 null 是写入，不是删除。Java 数组只允许范围内替换，不支持插入或删除。Set 类容器不支持按位置插入或删除。模型修改规则参阅 [Modeling](/docs/modeling)。
+
+带返回值的写入方法在目标支持时返回旧值。追加位置与普通 Runtime POJO 写入返回 null。因此，返回 null 不代表写入被跳过。
+
+### 更新多个位置 {#updating-multiple-locations}
+
+```java
+int changed = JsonPath.parse("$.friends[*].age")
+        .compute(user, (parent, current) -> Nodes.toInt(current) + 1);
+```
+
+`compute()` 回调接收匹配到的父节点与当前值，并将计算结果写回最终成员或下标；追加位置的当前值为 null。可以在最后的名称、下标或追加选择器之前使用通配符、联合、切片、后代或过滤选择器定位多个父节点。最终选择器本身不能是通配符或过滤器。返回值为写入次数，而非旧值集合。不会创建中间容器。
 
 需要对整个补丁文档执行 RFC 6902 操作时，参阅 [Patching](/docs/patching)。
 
@@ -123,7 +261,7 @@ SJF4J 支持主要的 JSONPath 与 JSON Pointer 选择语法，以及明确列�
 | `$[2:]` | 截取到末尾 | `$.users[2:]` |
 | `$[::2]` | 正步长切片 | `$.users[::2]` |
 | `$[::-1]` | 负步长切片（反向） | `$.users[::-1]` |
-| `$[?expression]` | 过滤选择器 | `$.users[?@.active]` |
+| `$[?expression]` | 过滤选择器 | `$.users[?@.active == true]` |
 
 方括号联合选择可以混用属性名、下标和切片，例如在兼容容器上使用 `$[1,'name',2:5]`。联合选择保留选择器顺序，也可能产生重复结果。
 
@@ -143,10 +281,10 @@ SJF4J 支持主要的 JSONPath 与 JSON Pointer 选择语法，以及明确列�
 | `@.field` | 布尔上下文中的存在性检查 | `?@.email` |
 | `==`、`!=` | 相等 / 不相等 | `?@.status == 'active'` |
 | `<`、`<=`、`>`、`>=` | 有序比较 | `?@.age >= 18` |
-| `&&` | 逻辑与 | `?@.active && @.age >= 18` |
-| `\|\|` | 逻辑或 | `?@.vip \|\| @.score >= 90` |
-| `!` | 逻辑非 | `?!@.disabled` |
-| `( ... )` | 分组 | `?(@.age >= 18 \|\| @.vip) && @.active` |
+| `&&` | 逻辑与 | `?@.active == true && @.age >= 18` |
+| `\|\|` | 逻辑或 | `?@.vip == true \|\| @.score >= 90` |
+| `!` | 逻辑非 | `?!@.email` |
+| `( ... )` | 分组 | `?(@.age >= 18 \|\| @.vip == true) && @.active == true` |
 | `null`、`true`、`false` | 字面量 | `?@.enabled == true` |
 | `'text'`、`"text"` | 字符串字面量 | `?@.role == 'admin'` |
 | `42`、`-2.5` | 数字字面量 | `?@.price < 42` |
@@ -156,7 +294,7 @@ SJF4J 支持主要的 JSONPath 与 JSON Pointer 选择语法，以及明确列�
 
 ```java
 JsonPath.parse("$.users[?@.age >= 18]");
-JsonPath.parse("$.users[?(@.vip || @.age >= 18) && @.active]");
+JsonPath.parse("$.users[?(@.vip == true || @.age >= 18) && @.active == true]");
 JsonPath.parse("$.users[?@.age >= $.minimumAge]");
 JsonPath.parse("$.users[?match(@.name, 'A.*')]");
 ```
@@ -165,17 +303,34 @@ JsonPath.parse("$.users[?match(@.name, 'A.*')]");
 
 **缺失不等于 null。** 路径不存在和路径存在但值为 null 是不同情况。存在性测试只判断节点是否存在，即使值为 null 也算存在。直接比较要求操作数是单值，除非通过末尾函数把多匹配结果归约为标量。
 
+例如，以下查询区分存在性、null 与 Boolean 值：
+
+```java
+JsonArray users = JsonArray.of(
+        JsonObject.of("active", true),
+        JsonObject.of("active", false),
+        JsonObject.of("active", null),
+        new JsonObject());
+
+JsonPath.parse("$[?@.active]").find(users, Object.class).size();          // 3
+JsonPath.parse("$[?@.active == true]").find(users, Object.class).size();  // 1
+JsonPath.parse("$[?@.active == null]").find(users, Object.class).size();  // 1
+JsonPath.parse("$[?!@.active]").find(users, Object.class).size();         // 1
+```
+
+路径表达式不会自动判断 Boolean 属性的真假。应显式与 true 或 false 比较。声明的可读 POJO 属性即使为 null，也遵循同样的存在性规则。
+
 #### 标准函数（RFC 9535） {#standard-functions-rfc-9535}
 
 | 函数 | 用途 | 示例 |
 | --- | --- | --- |
 | `length(value)` | 字符串、数组或对象的长度 | `length(@.name)` |
-| `count(nodes)` | 匹配节点数量 | `count(@.tags[*])` |
+| `count(input)` | 求值得到的类数组输入的大小 | `count(@.tags)` |
 | `match(text, pattern)` | 整个字符串匹配正则 | `match(@.name, 'A.*')` |
 | `search(text, pattern)` | 字符串子串正则搜索 | `search(@.name, 'Ann')` |
 | `value(nodes)` | 返回 SJF4J 求值得到的输入值 | `value(@.age)` |
 
-上面的标准形式在**过滤表达式内部**使用。当前 SJF4J 的 `value()` 实现直接返回输入值，不强制执行 RFC 对单元素节点列表的限制。`match()` 与 `search()` 使用 Java `Pattern` 语义，**并非严格的 [RFC 9485 I-Regexp](https://www.rfc-editor.org/rfc/rfc9485.html)**。`match()` 要求全字符串匹配，`search()` 只要求匹配子串。
+上面的标准形式在**过滤表达式内部**使用。SJF4J 函数接收求值后的值，而不是 RFC 定义的节点列表对象。`count()` 接受类数组值，`value()` 原样返回输入；这些行为并非严格的 RFC 节点列表语义。`length()` 对字符串使用 Java 长度（UTF-16 Code Unit）。`match()` 与 `search()` 使用 Java `Pattern` 语义，**并非严格的 [RFC 9485 I-Regexp](https://www.rfc-editor.org/rfc/rfc9485.html)**。`match()` 要求全字符串匹配，`search()` 只要求匹配子串。
 
 所有正则操作默认启用 Guard。参阅[正则安全](#regex-safety)。
 
@@ -195,7 +350,7 @@ SJF4J 也支持点号形式的末尾函数，具体运行时语义见下文。
 | 省略根节点 | 从根节点解析相对形式的表达式 | `name` |
 | `.function()` | 末尾函数求值 | `$.prices.sum()` |
 
-`=~` 执行 Java 正则子串搜索，并在解析路径时编译正则字面量。相比之下，`match()` 与 `search()` 也可接受动态求值的正则参数，例如 `match(@.name, @.pattern)`、`search(@.name, $.pattern)`；这些函数在求值时编译正则。
+`=~` 执行 Java 正则子串搜索，并在解析路径时编译正则字面量。相比之下，`match()` 与 `search()` 也可接受动态求值的正则参数，例如 `match(@.name, @.pattern)`、`search(@.name, $.pattern)`；动态 Pattern 在求值时编译，常量 Pattern 则只编译一次。
 
 正则字面量支持 `i`（不区分大小写）、`m`（多行）、`s`（dotall）、`u`（Unicode 大小写）标志。`g` 被接受，但不会产生效果。`in` 和 `nin` 接受数组表达式，包括数组字面量。
 
@@ -204,7 +359,7 @@ SJF4J 也支持点号形式的末尾函数，具体运行时语义见下文。
 | 函数 | 输入 / 行为 | 示例 |
 | --- | --- | --- |
 | `length()` | 字符串长度或对象/数组大小 | `$.name.length()` |
-| `count()` | 类数组结果的大小 | `$.users[*].count()` |
+| `count()` | 类数组结果的大小 | `$.users.count()` |
 | `match(pattern)` | 整个字符串的 Java 正则匹配 | `$.name.match('A.*')` |
 | `search(pattern)` | Java 正则子串搜索 | `$.name.search('Ann')` |
 | `value()` | 返回输入值 | `$.name.value()` |
@@ -216,7 +371,7 @@ SJF4J 也支持点号形式的末尾函数，具体运行时语义见下文。
 | `first()` | 数组首元素 | `$.users.first()` |
 | `last()` | 数组末元素 | `$.users.last()` |
 
-这些函数操作匹配输入，输入可能是单个节点，也可能是多匹配查询产生的列表。缺失、空值或类型不适用时的行为依函数而定。使用 `eval()` 求值末尾函数；`find()` 用于路径节点匹配，而不是末尾函数的结果。
+末尾函数使用 `eval()` 或 `evalAs()`。单位置前缀将选中的值传给函数；多匹配前缀在有多个匹配时传入列表，只有一个匹配时传入该值，没有匹配时直接返回 null，不调用函数。若需要准确统计匹配节点数，使用 `find(root, Object.class).size()`；若需要统计数组元素数，使用 `$.users.count()`。数值聚合跳过 null 元素，使用 double 运算，不兼容元素可能导致失败。空数组的 sum 为零；没有数值时，`min()`、`max()`、`avg()` 与 `stddev()` 返回 null。
 
 可以通过 `FunctionRegistry` 注册自定义函数：
 
@@ -232,7 +387,7 @@ Integer result = JsonPath.parse("$.age.twice()")
         .eval(user, Integer.class);
 ```
 
-函数注册在 JVM 内全局生效；同名注册会替换原有函数。
+函数注册在 JVM 内全局生效。函数名称必须唯一，重复注册已有名称会失败。回调接收选中的目标与额外参数；参数数组应视为只读。相同函数也可用于过滤，例如 `$.users[?twice(@.age) >= 36]`。
 
 `$.friends[{index}].name` 这类**编译式占位符**是 `@CompiledNavigator` 的独立功能。它们在注解方法参数中解析，不是通用的 Runtime JSONPath 变量。
 
@@ -285,11 +440,12 @@ RFC 6901 还定义了以 `#` 开头的 URI fragment 表示。但 `JsonPointer.pa
 JsonPath path = JsonPath.parse("/users/0/name");
 JsonPointer pointer = JsonPointer.parse("/users/0/name");
 
-String expr = pointer.toExpr();          // JSONPath expression
-String ptr = path.toPointerExpr();       // JSON Pointer expression
+String expr = path.toExpr();             // $.users[0].name
+String ptr = pointer.toExpr();           // /users/0/name
+String converted = JsonPath.parse("$.users[0].name").toPointerExpr();
 ```
 
-`JsonPath.parse()` 会将斜杠开头的输入识别为 Pointer。只有路径能以属性名/下标 token 唯一定位一个位置时，才可以转换为 Pointer；通配符、过滤器、联合、切片和后代选择都不能转换。
+`JsonPath.parse()` 会将斜杠开头的输入识别为 Pointer。`JsonPath.toExpr()` 生成 JSONPath 语法，`JsonPointer.toExpr()` 生成 Pointer 语法。`toPointerExpr()` 仅适用于可表示的单位置路径；通配符、过滤器、联合、切片及后代选择不能表示为 JSON Pointer。注意数字 Pointer Token 可以表示对象属性名或数组下标，而普通 JSONPath 下标选择器定位数组元素；语法转换并不保证在所有模型上语义相同。
 
 ## NodeStream {#nodestream}
 
@@ -311,69 +467,7 @@ List<String> names = NodeStream.of(user)
 | `filter()`、`map()`、`distinct()`、`sorted()` | 标准流式转换 |
 | `toList()`、`count()`、`collect()` | 终止操作 |
 
-每个 `NodeStream` 都包装了一个只能使用一次的 Java Stream；终止操作会消费它。
-
-## Compiled Navigation {#compiled-navigation}
-
-对于构建时已知的路径，`@CompiledNavigator` 生成专用 Java 实现。直接属性访问和受支持的遍历可以避免重复解释表达式。
-
-定义接口（`User`、`Friend` 和 `Settings` 均为普通 Java 类）：
-
-```java
-@CompiledNavigator
-interface UserNavigator {
-
-    @GetByPath("$.name")
-    String name(User user);
-
-    @GetByPath("$.friends[{index}].name")
-    String friendName(User user, int index);
-
-    @FindByPath("$.friends[*].name")
-    List<String> friendNames(User user);
-
-    @FindByPath("$.friends[?@.age >= 18].name")
-    List<String> adultNames(User user);
-
-    @EnsurePutByPath("$.settings.theme")
-    void setTheme(User user, String value);
-}
-```
-
-创建并复用生成的实现：
-
-```java
-UserNavigator nav = CompiledInstances.create(UserNavigator.class);
-
-String name = nav.name(user);
-String friend = nav.friendName(user, 0);
-List<String> adults = nav.adultNames(user);
-
-nav.setTheme(user, "dark");
-```
-
-### 支持的操作 {#supported-operations}
-
-| 注解 | 行为 |
-| --- | --- |
-| `@GetByPath` | 读取单个目标 |
-| `@FindByPath` | 多目标查询，返回 `List<T>` |
-| `@PutByPath` | 父节点存在时写入 |
-| `@PutIfParentPresentByPath` | 父节点缺失时跳过写入 |
-| `@EnsurePutByPath` | 创建缺失的中间容器并写入 |
-| `@EnsurePutIfAbsentByPath` | 仅在目标缺失或为 null 时写入 |
-
-根对象是方法的第一个参数。写操作的值参数位于最后；中间参数可以为 `{index}`（数组下标）、`{key}`（对象成员名）等占位符提供值。路径在编译期固定，占位符的值则在运行时传入。
-
-`@GetByPath` 和写注解要求单目标路径；`@FindByPath` 支持通配符、切片、联合和后代遍历，包括嵌套组合。生成的读取方法在路径缺失且返回类型是引用类型时返回 `null`；基本类型无法表示缺失值。写操作仍受父节点是否存在的限制，`ensure` 操作也不能创建根对象或扩容固定长度的 Java 数组。
-
-### 编译与回退 {#compilation-and-fallback}
-
-Compiled Navigation**不会将整条路径委托给运行时求值器**。支持的属性、下标、通配符、切片、联合与递归后代遍历会生成 Java 代码。
-
-配置 `@CompiledNavigator(fallback = true)` 后，`@FindByPath` 的过滤谓词可以通过缓存的 Runtime `FilterExpr` 求值，而外围遍历仍使用生成代码。这**不是整条路径的回退**；不支持的操作仍会在编译期失败。
-
-在接口中声明自定义 ValueCodec、ExternalNode 和 RegexEngine 字段。扩展作用域与回退规则参阅 [Compiled APIs](/docs/compiled#extension-scope)，注解处理器配置参阅 [Installation](/docs/installation)。
+每个 `NodeStream` 都包装了一个只能使用一次的 Java Stream；终止操作会消费它。`NodeStream.of(list)` 遍历 List 元素，`NodeStream.of((Object) list)` 将整个 List 作为一个根对象。单位置操作为每个输入保留一个结果（缺失路径返回 null）；`findByPath()` 展开匹配结果并保留匹配到的 null。`evalByPath()` 展开 List 结果并跳过 null 求值结果。
 
 ## 正则安全 {#regex-safety}
 

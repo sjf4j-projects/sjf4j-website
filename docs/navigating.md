@@ -5,7 +5,7 @@ description: "Query and update Java objects with JSONPath, JSON Pointer, NodeStr
 
 # Navigating
 
-SJF4J brings **JSONPath (RFC 9535)** and **JSON Pointer (RFC 6901)** navigation to ordinary Java objects. Read, query, and update POJOs, JOJOs, Maps, Lists, and supported native JSON nodes through the same APIs — without building an intermediate JSON tree.
+SJF4J brings **JSONPath (RFC 9535)** and **JSON Pointer (RFC 6901)** navigation to ordinary Java objects. Read, query, and update supported OBNT models through the same APIs, without building an intermediate JSON tree.
 
 Choose runtime navigation for dynamic expressions, or `@CompiledNavigator` for paths known at compile time. Both operate on the [OBNT (Object-Based Node Tree)](/docs/modeling).
 
@@ -21,7 +21,84 @@ String city2 = path.get(map, String.class);
 String city3 = path.get(jsonObject, String.class);
 ```
 
-`JsonPath.parse()` accepts JSONPath expressions and slash-prefixed JSON Pointers. To parse Pointer syntax without trimming whitespace, use `JsonPointer.parse()` instead.
+`JsonPath.parse()` accepts JSONPath expressions and slash-prefixed JSON Pointers. Use `JsonPointer.parse()` for exact Pointer syntax without trimming whitespace. Parse stable expressions once and reuse the resulting path across root objects.
+
+## Compiled Navigation
+
+For paths known at build time, `@CompiledNavigator` generates specialized Java implementations. Direct property accesses and supported traversals can avoid repeated expression interpretation.
+
+Define an interface over your model. Here, `User` has a `name`, `List<Friend> friends`, `Settings settings`, and `Map<String, String> labels`; `Friend` has a `name` and `age`, and `Settings` has a writable `theme`.
+
+```java
+@CompiledNavigator
+interface UserNavigator {
+
+    @GetByPath("$.name")
+    String name(User user);
+
+    @GetByPath("$.friends[{index}].name")
+    String friendName(User user, int index);
+
+    @GetByPath("$.labels[{key}]")
+    String label(User user, String key);
+
+    @PutByPath("$.friends[{index}].name")
+    void renameFriend(User user, int index, String value);
+
+    @FindByPath("$.friends[*].name")
+    List<String> friendNames(User user);
+
+    @FindByPath("$.friends[?@.age >= 18].name")
+    List<String> adultNames(User user);
+
+    @EnsurePutByPath("$.settings.theme")
+    void setTheme(User user, String value);
+}
+```
+
+Create and reuse the generated implementation:
+
+```java
+UserNavigator nav = CompiledInstances.create(UserNavigator.class);
+
+String name = nav.name(user);
+String friend = nav.friendName(user, 0);
+List<String> adults = nav.adultNames(user);
+
+nav.renameFriend(user, 0, "Alice");
+nav.setTheme(user, "dark");
+```
+
+### Supported Operations
+
+| Annotation | Behavior |
+| --- | --- |
+| `@GetByPath` | Single-target read |
+| `@FindByPath` | Multi-target query returning `List<T>` |
+| `@PutByPath` | Write when parent exists |
+| `@PutIfParentPresentByPath` | Skip writes when parent is missing |
+| `@EnsurePutByPath` | Create missing intermediate containers and write |
+| `@EnsurePutIfAbsentByPath` | Create parents as needed and write only when target is missing or null |
+
+### Path parameters {#path-parameters}
+
+The root object is the first method parameter. In a single-location get or write method, path placeholders refer to method parameters by name, such as `{index}` or `{key}` in the example above. Use an int parameter for an array index and a String parameter for an object key. Write methods take the new value as the final parameter. Every path parameter must match a method parameter, and extra unused parameters are rejected.
+
+The path itself is fixed at compilation. `@FindByPath` takes only the root object and does not support path placeholders. Placeholders are not general-purpose Runtime JSONPath variables.
+
+### Reads and writes {#compiled-reads-and-writes}
+
+`@GetByPath` and write annotations require non-root single-location paths. `@FindByPath` supports wildcard, slice, union, descendant and filter selection, including supported nested combinations. Generated getters return null for missing paths with reference return types; primitive return types cannot represent a missing value.
+
+Write methods may return void. A value-returning write returns the previous value when available; append writes return null. `@PutIfParentPresentByPath` skips missing parents, and `@EnsurePutIfAbsentByPath` returns the existing non-null value when it skips a write. Use reference or void return types for operations that may return null. Ensure operations cannot create the root object or extend a fixed-size Java array. See [Mutating](#mutating) for the shared path update rules.
+
+### Compilation and Fallback
+
+Compiled navigation **does not delegate the entire path to the runtime evaluator**. Supported property, index, wildcard, slice, union, and recursive-descendant traversals are generated as Java code.
+
+The default is `fallback = false`. Setting `@CompiledNavigator(fallback = true)` permits unsupported `@FindByPath` filter predicates to use Runtime evaluation while the surrounding traversal remains generated. This is not a whole-path fallback. Unsupported path operations and invalid declarations still fail at compilation.
+
+Declare custom ValueCodec, ExternalNode and RegexEngine fields on the interface. See [Compiled APIs](/docs/compiled#extension-scope) for extension scope and fallback rules, and [Installation](/docs/installation) for annotation processing setup.
 
 ## Querying
 
@@ -34,7 +111,7 @@ String city3 = path.get(jsonObject, String.class);
 | `getAs(root, Type.class)` | Read one value with lenient conversion | Converted value |
 | `find(root, Type.class)` | Collect matching locations with strict conversion | `List<T>` |
 | `findAs(root, Type.class)` | Collect matches with lenient conversion | `List<T>` |
-| `eval(root)` | Evaluate a path, including terminal functions | Value, list, or function result |
+| `eval(root, Type.class)` / `evalAs(root, Type.class)` | Evaluate and convert a value or function result | Typed result |
 | `contains(root)` | Check whether a location exists, even if its value is `null` | `boolean` |
 | `hasNonNull(root)` | Check for an existing non-null value | `boolean` |
 
@@ -47,49 +124,110 @@ List<String> names = JsonPath.parse("$.friends[*].name")
 List<String> adults = JsonPath.parse("$.friends[?@.age >= 18].name")
         .find(user, String.class);
 
-Integer count = JsonPath.parse("$.friends[*].count()")
+Integer count = JsonPath.parse("$.friends.count()")
         .eval(user, Integer.class);
 ```
 
-`get()` and `find()` use strict SJF4J conversion; `getAs()` and `findAs()` use lenient conversion. Dedicated typed getters (such as `getString()` and `getInt()`) and container getters (such as `getList()` and `getMap()`) are also available.
+Single-location getters and presence checks address one location. Use `find()` or `findAs()` for wildcard, union, slice, descendant and filter selections, and `eval()` or `evalAs()` for terminal functions. A single-location path can also be used with `find()`.
 
-**Missing values and multiple matches:**
+### Typed access {#typed-access}
 
-- `getNode()` returns `null` for both a missing location and an explicit JSON null. Use `contains()` to distinguish them.
-- `find()` always returns a list, including an empty list when nothing matches; matching null values are retained.
-- The untyped `eval()` returns a list for a non-function multi-match path, even when the list has zero or one element. A single-location path returns a value or `null`.
-- Typed `eval(root, Type.class)` may unwrap a one-element multi-match result for a non-collection target. Terminal functions return their own result type.
+`get()`, `find()` and `eval()` use strict SJF4J conversion; their `As` variants allow lenient conversion. Dedicated scalar getters support common types. For example, when a document stores a numeric field as a string:
+
+```java
+JsonObject doc = JsonObject.of("age", "18");
+JsonPath age = JsonPath.parse("$.age");
+
+String text = age.getString(doc);    // "18"
+Integer number = age.getAsInt(doc);  // 18
+// age.getInt(doc) rejects the string value
+```
+
+Use `getList(root, Element.class)` or `getMap(root, Value.class)` when one location contains a collection. Lenient conversion is not an error-suppression policy: incompatible conversions may still fail. See [Modeling](/docs/modeling) for shared conversion semantics.
+
+### Missing values and result shape {#missing-values-and-result-shape}
+
+```java
+JsonObject doc = JsonObject.of("name", null);
+JsonPath name = JsonPath.parse("$.name");
+JsonPath age = JsonPath.parse("$.age");
+
+name.getNode(doc);             // null
+name.contains(doc);            // true
+name.hasNonNull(doc);          // false
+age.contains(doc);             // false
+age.getInt(doc, 0);             // 0
+name.find(doc, Object.class);  // [null]
+age.find(doc, Object.class);   // []
+```
+
+Single-location getters return Java null for both missing and explicitly null locations. `contains()` distinguishes them. Default-value getters use the default for either case, not for incompatible types. `find()` preserves present-null matches and omits missing locations, always returning a list.
+
+`eval()` converts the evaluated result to the requested type. Non-function multi-match queries produce a list before conversion; a one-element list can be unwrapped for a non-collection, non-array target. Use `find()` when match cardinality must be preserved even for one match. Terminal functions have their own result semantics (see [SJF4J Extensions](#sjf4j-extensions)).
 
 ## Mutating
 
-Use `JsonPath` to update an object graph in place:
-
-```java
-JsonPath.parse("$.name").put(user, "Alice");
-
-JsonPath.parse("$.settings.theme")
-        .ensurePut(user, "dark");
-
-JsonPath.parse("$.settings.language")
-        .ensurePutIfAbsent(user, "en");
-
-JsonPath.parse("$.tags[+]").put(user, "java");
-```
+All path writes mutate the existing root graph. They do not replace the root reference.
 
 | Method | Behavior |
 | --- | --- |
-| `put()` | Write when the final parent exists; replace a value or append at the end of a list |
-| `putIfParentPresent()` | Skip the write when the final parent is missing |
-| `ensurePut()` | Create missing intermediate containers before writing |
+| `put()` | Write when the final parent exists; otherwise fail |
+| `putIfParentPresent()` | Skip the write when the final parent is missing or null |
+| `ensurePut()` | Create missing intermediate containers and write |
 | `ensurePutIfAbsent()` | Create as needed; write only when the target is missing or null |
-| `compute()` | Update matched locations with a callback |
-| `add()` | JSON Patch-style insertion (array elements shift right) |
+| `compute()` | Compute a value for each matched parent |
+| `add()` | Upsert an object member or insert an array element |
 | `replace()` | Replace an existing target only |
-| `removeIfPresent()` | Remove a target if it exists |
+| `removeIfPresent()` | Remove a removable member or element |
 
-`put()` does not create missing parents, while `ensurePut()` does. For list indexes, `put()` replaces an existing element or appends when the index equals the list size; `add()` inserts instead. `ensurePutIfAbsent()` treats both missing and null values as absent, leaving existing non-null values unchanged.
+### Creating missing containers {#creating-missing-containers}
 
-Creating intermediate nodes depends on the Java types involved. An unknown ordinary POJO property cannot be invented, and a fixed-size Java array cannot be automatically extended.
+```java
+JsonObject doc = new JsonObject();
+
+JsonPath.parse("$.settings.theme").ensurePut(doc, "dark");
+JsonPath.parse("$.settings.language").ensurePutIfAbsent(doc, "en");
+JsonPath.parse("$.settings.language").ensurePutIfAbsent(doc, "zh");
+// language remains "en"
+
+JsonPath.parse("$.tags[+]").ensurePut(doc, "java");
+JsonPath.parse("$.tags[+]").put(doc, "json");
+// tags: ["java", "json"]
+```
+
+`put()` does not create parents; `ensurePut()` does. A missing or null intermediate value may be created based on the declared Java type and the next selector. Ordinary POJO properties must be writable and concrete intermediate types must be constructible. A root object must already exist. A fixed-size Java array cannot be extended.
+
+`ensurePutIfAbsent()` treats missing and null as absent. It returns the existing non-null value when no write occurs. Append selectors always append.
+
+### Replacing, inserting and removing {#replacing-inserting-and-removing}
+
+```java
+JsonArray tags = JsonArray.of("java", "json");
+
+JsonPath.parse("$[0]").put(tags, "jvm");
+// ["jvm", "json"]
+
+JsonPath.parse("$[0]").add(tags, "data");
+// ["data", "jvm", "json"]
+
+JsonPath.parse("$[-1]").removeIfPresent(tags);
+// ["data", "jvm"]
+```
+
+For list-like targets, `put()` replaces an existing element or appends at index equal to size. `add()` inserts and shifts subsequent elements; sparse indexes are not supported. `replace()` requires an existing location, including a location containing null. `removeIfPresent()` skips missing parents and removable missing object members; out-of-range array indexes may still fail.
+
+Declared POJO properties cannot be removed; setting a nullable property to null is a write, not a removal. Java arrays allow in-range replacement, not insertion or removal. Set-like containers do not support positional insertion or removal. See [Modeling](/docs/modeling) for model mutation rules.
+
+Write methods that return a value return the previous value when the target exposes one. Append targets and ordinary Runtime POJO writes return null. A null return is therefore not proof that a write was skipped.
+
+### Updating multiple locations {#updating-multiple-locations}
+
+```java
+int changed = JsonPath.parse("$.friends[*].age")
+        .compute(user, (parent, current) -> Nodes.toInt(current) + 1);
+```
+
+`compute()` accepts a callback with the matched parent and its current value. The result is written back to the final name or index; append targets pass null as the current value. Select multiple parents using wildcard, union, slice, descendant or filter selectors before the final name, index or append selector. The final selector cannot itself be a wildcard or filter. The return value is the number of writes, not a collection of old values. No intermediate containers are created.
 
 For RFC 6902 operations across a patch document, see [Patching](/docs/patching).
 
@@ -122,7 +260,7 @@ JSONPath is defined by [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535.html). 
 | `$[2:]` | Slice through the end | `$.users[2:]` |
 | `$[::2]` | Slice with positive step | `$.users[::2]` |
 | `$[::-1]` | Slice with negative step (reverse) | `$.users[::-1]` |
-| `$[?expression]` | Filter selector | `$.users[?@.active]` |
+| `$[?expression]` | Filter selector | `$.users[?@.active == true]` |
 
 Bracket unions can mix names, indexes, and slices, for example `$[1,'name',2:5]` when applied to a compatible container. Unions preserve selector order and may produce duplicate matches.
 
@@ -142,10 +280,10 @@ A filter selector `[?expression]` selects array elements or object members for w
 | `@.field` | Existence test in a Boolean context | `?@.email` |
 | `==`, `!=` | Equality / inequality | `?@.status == 'active'` |
 | `<`, `<=`, `>`, `>=` | Ordered comparisons | `?@.age >= 18` |
-| `&&` | Logical AND | `?@.active && @.age >= 18` |
-| `\|\|` | Logical OR | `?@.vip \|\| @.score >= 90` |
-| `!` | Logical NOT | `?!@.disabled` |
-| `( ... )` | Grouping | `?(@.age >= 18 \|\| @.vip) && @.active` |
+| `&&` | Logical AND | `?@.active == true && @.age >= 18` |
+| `\|\|` | Logical OR | `?@.vip == true \|\| @.score >= 90` |
+| `!` | Logical NOT | `?!@.email` |
+| `( ... )` | Grouping | `?(@.age >= 18 \|\| @.vip == true) && @.active == true` |
 | `null`, `true`, `false` | Literal values | `?@.enabled == true` |
 | `'text'`, `"text"` | String literals | `?@.role == 'admin'` |
 | `42`, `-2.5` | Numeric literals | `?@.price < 42` |
@@ -155,7 +293,7 @@ The `?` appears inside the surrounding brackets; for example:
 
 ```java
 JsonPath.parse("$.users[?@.age >= 18]");
-JsonPath.parse("$.users[?(@.vip || @.age >= 18) && @.active]");
+JsonPath.parse("$.users[?(@.vip == true || @.age >= 18) && @.active == true]");
 JsonPath.parse("$.users[?@.age >= $.minimumAge]");
 JsonPath.parse("$.users[?match(@.name, 'A.*')]");
 ```
@@ -164,17 +302,34 @@ Logical precedence is `!`, then `&&`, then `||`. Parentheses make grouping expli
 
 **Missing is not null.** A missing path is distinct from a path that exists and contains `null`. Existence checks test whether a node is present, even if its value is null. Direct comparisons require singular operands, unless a terminal function reduces a multi-match input to a scalar.
 
+For example, the following queries distinguish presence, null and Boolean values:
+
+```java
+JsonArray users = JsonArray.of(
+        JsonObject.of("active", true),
+        JsonObject.of("active", false),
+        JsonObject.of("active", null),
+        new JsonObject());
+
+JsonPath.parse("$[?@.active]").find(users, Object.class).size();          // 3
+JsonPath.parse("$[?@.active == true]").find(users, Object.class).size();  // 1
+JsonPath.parse("$[?@.active == null]").find(users, Object.class).size();  // 1
+JsonPath.parse("$[?!@.active]").find(users, Object.class).size();         // 1
+```
+
+A Boolean property is not automatically tested for truth by a path expression. Compare it explicitly with true or false. The same existence rule applies to a readable declared POJO property whose value is null.
+
 #### Standard Functions (RFC 9535)
 
 | Function | Purpose | Example |
 | --- | --- | --- |
 | `length(value)` | Length of a string, array, or object | `length(@.name)` |
-| `count(nodes)` | Number of matched nodes | `count(@.tags[*])` |
+| `count(input)` | Size of the evaluated array-like input | `count(@.tags)` |
 | `match(text, pattern)` | Whole-string regex match | `match(@.name, 'A.*')` |
 | `search(text, pattern)` | Substring regex search | `search(@.name, 'Ann')` |
 | `value(nodes)` | Return the evaluated input value in SJF4J | `value(@.age)` |
 
-The standard function style above is used **inside filters**. SJF4J's current `value()` implementation returns its input unchanged rather than enforcing the RFC's singular-nodelist restriction. `match()` and `search()` use Java `Pattern` semantics, **not strict [RFC 9485 I-Regexp](https://www.rfc-editor.org/rfc/rfc9485.html)**. `match()` requires a full-string match; `search()` finds a matching substring.
+The standard function style above is used **inside filters**. SJF4J's functions receive evaluated values rather than RFC node-list objects. `count()` accepts an array-like value, and `value()` returns its input unchanged; these are not strictly RFC node-list semantics. `length()` uses Java string length (UTF-16 code units). `match()` and `search()` use Java `Pattern` semantics, **not strict [RFC 9485 I-Regexp](https://www.rfc-editor.org/rfc/rfc9485.html)**. `match()` requires a full-string match; `search()` finds a matching substring.
 
 All regex operations are guarded by default. See [Regex Safety](#regex-safety).
 
@@ -194,7 +349,7 @@ The following are SJF4J conveniences or extensions, not portable RFC 9535 JSONPa
 | Root omitted | Parse a relative-looking expression from root | `name` |
 | `.function()` | Terminal function evaluation | `$.prices.sum()` |
 
-The `=~` operator performs a Java regex substring search and compiles its regex literal when the path is parsed. Unlike `=~`, `match()` and `search()` also accept dynamically evaluated pattern arguments, such as `match(@.name, @.pattern)` or `search(@.name, $.pattern)`; these functions compile the regex when evaluated.
+The `=~` operator performs a Java regex substring search and compiles its regex literal when the path is parsed. Unlike `=~`, `match()` and `search()` also accept dynamically evaluated pattern arguments, such as `match(@.name, @.pattern)` or `search(@.name, $.pattern)`; dynamic pattern expressions are compiled when evaluated, while constant patterns are compiled once.
 
 Regex literals accept `i` (case-insensitive), `m` (multiline), `s` (dotall), and `u` (Unicode case) flags. `g` is accepted but has no effect. `in` and `nin` accept array expressions, including array literals.
 
@@ -203,7 +358,7 @@ Regex literals accept `i` (case-insensitive), `m` (multiline), `s` (dotall), and
 | Function | Input / behavior | Example |
 | --- | --- | --- |
 | `length()` | String length or object/array size | `$.name.length()` |
-| `count()` | Size of an array-like result | `$.users[*].count()` |
+| `count()` | Size of an array-like result | `$.users.count()` |
 | `match(pattern)` | Whole-string Java regex match | `$.name.match('A.*')` |
 | `search(pattern)` | Substring Java regex search | `$.name.search('Ann')` |
 | `value()` | Return the input value | `$.name.value()` |
@@ -215,7 +370,7 @@ Regex literals accept `i` (case-insensitive), `m` (multiline), `s` (dotall), and
 | `first()` | First array element | `$.users.first()` |
 | `last()` | Last array element | `$.users.last()` |
 
-These functions operate on the matched input, which may be a single node or the list produced by a multi-match query. Their handling of missing, empty, and non-applicable inputs depends on the function. Use `eval()` to evaluate terminal functions; `find()` is intended for path matches rather than terminal function results.
+Use `eval()` or `evalAs()` for terminal functions. A single-location prefix passes the selected value to the function. A multi-match prefix passes the list when it has multiple matches, the selected value when it has one match, and returns null without calling the function when it has no matches. To count all matched nodes reliably, use `find(root, Object.class).size()`; to count the elements of an array, use `$.users.count()`. Numeric aggregations skip null elements, use double arithmetic, and may reject incompatible elements. An empty array sums to zero; `min()`, `max()`, `avg()` and `stddev()` return null when no numeric values are available.
 
 You can register a custom function with `FunctionRegistry`:
 
@@ -231,7 +386,7 @@ Integer result = JsonPath.parse("$.age.twice()")
         .eval(user, Integer.class);
 ```
 
-Registrations are global to the JVM; registering the same name replaces its existing function.
+Registrations are global to the JVM. Function names must be unique; registering an existing name fails. The callback receives the selected target and additional arguments; treat the argument array as read-only. The same function can be used in a filter, for example `$.users[?twice(@.age) >= 36]`.
 
 **Compiled placeholders** such as `$.friends[{index}].name` are a separate `@CompiledNavigator` feature. They are resolved from annotated method parameters and are not general-purpose runtime JSONPath variables.
 
@@ -282,11 +437,12 @@ RFC 6901 also defines a URI-fragment representation beginning with `#`. The `Jso
 JsonPath path = JsonPath.parse("/users/0/name");
 JsonPointer pointer = JsonPointer.parse("/users/0/name");
 
-String expr = pointer.toExpr();          // JSONPath expression
-String ptr = path.toPointerExpr();       // JSON Pointer expression
+String expr = path.toExpr();             // $.users[0].name
+String ptr = pointer.toExpr();           // /users/0/name
+String converted = JsonPath.parse("$.users[0].name").toPointerExpr();
 ```
 
-`JsonPath.parse()` recognizes slash-prefixed input as Pointer syntax. Conversion to a Pointer is only available for paths that identify a single location using representable name/index tokens; wildcard, filter, union, slice, and descendant selectors cannot be converted to a JSON Pointer.
+`JsonPath.parse()` recognizes slash-prefixed input as Pointer syntax. `JsonPath.toExpr()` produces JSONPath syntax; `JsonPointer.toExpr()` produces Pointer syntax. `toPointerExpr()` is limited to representable single-location paths. Wildcards, filters, unions, slices and descendants cannot be represented as a JSON Pointer. Remember that a numeric Pointer token can address an object key as well as an array index, whereas an ordinary JSONPath index selector addresses an array; converting syntax does not establish equivalence across every model.
 
 ## NodeStream
 
@@ -308,69 +464,7 @@ List<String> names = NodeStream.of(user)
 | `filter()`, `map()`, `distinct()`, `sorted()` | Standard stream-style transformations |
 | `toList()`, `count()`, `collect()` | Terminal operations |
 
-Each `NodeStream` wraps a single-use Java stream. Its terminal operation consumes the stream.
-
-## Compiled Navigation
-
-For paths known at build time, `@CompiledNavigator` generates specialized Java implementations. Direct property accesses and supported traversals can avoid repeated expression interpretation.
-
-Define an interface (with `User`, `Friend`, and `Settings` as ordinary Java classes):
-
-```java
-@CompiledNavigator
-interface UserNavigator {
-
-    @GetByPath("$.name")
-    String name(User user);
-
-    @GetByPath("$.friends[{index}].name")
-    String friendName(User user, int index);
-
-    @FindByPath("$.friends[*].name")
-    List<String> friendNames(User user);
-
-    @FindByPath("$.friends[?@.age >= 18].name")
-    List<String> adultNames(User user);
-
-    @EnsurePutByPath("$.settings.theme")
-    void setTheme(User user, String value);
-}
-```
-
-Create and reuse the generated implementation:
-
-```java
-UserNavigator nav = CompiledInstances.create(UserNavigator.class);
-
-String name = nav.name(user);
-String friend = nav.friendName(user, 0);
-List<String> adults = nav.adultNames(user);
-
-nav.setTheme(user, "dark");
-```
-
-### Supported Operations
-
-| Annotation | Behavior |
-| --- | --- |
-| `@GetByPath` | Single-target read |
-| `@FindByPath` | Multi-target query returning `List<T>` |
-| `@PutByPath` | Write when parent exists |
-| `@PutIfParentPresentByPath` | Skip writes when parent is missing |
-| `@EnsurePutByPath` | Create missing intermediate containers and write |
-| `@EnsurePutIfAbsentByPath` | Write only when target is missing or null |
-
-The root object is the first method parameter. For write methods the value is last; intervening parameters can supply path placeholders such as `{index}` (array index) or `{key}` (object key). Paths are fixed at compilation, even though placeholder values are supplied at runtime.
-
-`@GetByPath` and the write annotations require single-target paths; `@FindByPath` supports wildcard, slice, union, and descendant traversal, including nested combinations. Generated reads return `null` for missing paths when the return type is a reference type; primitive return types cannot represent a missing value. Missing parents still constrain write operations, and `ensure` operations cannot create the root object or extend fixed-size Java arrays.
-
-### Compilation and Fallback
-
-Compiled navigation **does not delegate the entire path to the runtime evaluator**. Supported property, index, wildcard, slice, union, and recursive-descendant traversals are generated as Java code.
-
-When `@CompiledNavigator(fallback = true)` is set, a `@FindByPath` filter predicate may use a cached runtime `FilterExpr` while the surrounding traversal remains generated. This is **not** a whole-path fallback; unsupported operations fail at compile time.
-
-Declare custom ValueCodec, ExternalNode and RegexEngine fields on the interface. See [Compiled APIs](/docs/compiled#extension-scope) for extension scope and fallback rules, and [Installation](/docs/installation) for annotation processing setup.
+Each `NodeStream` wraps a single-use Java stream. Its terminal operation consumes the stream. `NodeStream.of(list)` streams the elements of a List, while `NodeStream.of((Object) list)` treats the entire List as one root. Single-location operations preserve one result per input (including null for missing paths); `findByPath()` flattens matches and preserves present-null values. `evalByPath()` flattens List results and skips null evaluation results.
 
 ## Regex Safety {#regex-safety}
 
