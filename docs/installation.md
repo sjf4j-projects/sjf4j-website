@@ -92,13 +92,9 @@ The complete set of built-in and optional backends:
 
 The versions shown are those used by the SJF4J project; compatible library versions may also work. Each backend module exposes its third-party library as an API dependency (Gradle `api`, Maven compile scope), so the library is available at both compile time and runtime. No separate Jackson, Gson, Fastjson2, JSON-P API or SnakeYAML dependency is needed. The JSON-P module also includes Parsson as its default runtime provider (`runtimeOnly`).
 
-**Automatic JSON selection (highest priority first):**
+**Choose the backend module you want to use.** Adding a third-party library alone does not install its SJF4J adapter. With no optional JSON backend module, SJF4J uses Simple; with a single optional JSON backend module, it uses that backend by default. Priority-based selection is relevant when multiple JSON backend modules are installed.
 
-**Jackson 3 → Jackson 2 → Gson → Fastjson2 → JSON-P → Simple**
-
-SJF4J chooses the first available built-in backend in this order. Runtime binding discovers providers through `ServiceLoader`; `@CompiledBinder(backend = Backend.AUTO)` selects a backend at compile time. Both require the corresponding adapter and native library (JSON-P also requires an implementation). Simple is the built-in fallback.
-
-YAML uses SnakeYAML when available; Java Properties support is built in. See [Backends & Formats](/docs/backends#backend-selection) for selection rules and explicit overrides.
+For YAML, add `sjf4j-backend-snake`. Java Properties support is built in. See [Backends & Formats](/docs/backends#backend-selection) for selection rules and explicit overrides.
 
 ## Compiled APIs
 
