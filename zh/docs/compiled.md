@@ -1,14 +1,14 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "502582383a4a995ce137207a507fefae69cabcd9"
+translationSourceSha: "0dfbbda2e7180312bcf933212fa9d3ef3f414731"
 ---
 
 # Compiled APIs {#compiled-apis}
 
 **运行时灵活，编译期高效。** SJF4J 可在编译期间将带注解的 Java 接口转换为专用实现。生成的是**普通、可读的 Java 源码**，可以查看、调试，也能由 JVM 优化。
 
-Compiled API 是灵活的 Runtime API 的补充，适合类型信息和表达式在执行之前已确定、操作逻辑相对稳定的场景。
+Compiled API 是灵活的 Runtime API 的补充。两者操作同一 [OBNT 模型](/docs/modeling)，在各自操作契约内共享属性、值类型及多态语义。类型、表达式或 Schema 已知且操作稳定时使用 Compiled API；这些输入需要动态变化时使用 Runtime API。
 
 ## 工作原理 {#how-it-works}
 
@@ -25,7 +25,7 @@ UserNavigator navigator = CompiledInstances.create(UserNavigator.class);
 String city = navigator.getCity(user);
 ```
 
-生成的类名为 `UserNavigator_Impl`。对于模型允许的操作，生成方法可以用直接的 Java 访问代替重复的路径解析和通用分派；某些操作仍需调用 SJF4J 的运行时支持。
+生成的类名为 `UserNavigator_Impl`。对于模型允许的操作，生成方法可以用直接的 Java 访问代替重复的路径解析和通用分派。模型中的部分结构需要动态处理时，同一方法可以结合专用访问与共享 Runtime 操作。编译针对操作进行专用化，而不是改变 Java 模型。
 
 整个过程可以概括为：**声明接口 → 编译生成的 Java 代码 → 调用实现**。不需要额外的字节码解释器，也不需要中间 JSON 树。
 
@@ -45,9 +45,27 @@ String city = navigator.getCity(user);
 
 其中，`@CompiledJdbcMapper` 直接映射数据库列，而不是转换已有的 Java 对象图。它还可以利用 `ResultSetMetaData` 准备可复用、无状态的 `JdbcRowMapper<T>`。具体方法和示例参见对应功能文档。
 
-## 快速使用 {#getting-started}
+## 定义与使用 Compiled 接口 {#getting-started}
 
-依赖项与注解处理器配置请参阅[安装指南](/docs/installation)。
+将 `sjf4j-processor` 添加到注解处理器路径，同时在项目中保留正常的 SJF4J 依赖。Gradle 与 Maven 配置参阅[安装指南](/docs/installation)。Processor 属于构建时依赖；生成代码在执行时使用普通 SJF4J 库。
+
+### 声明操作 {#declare-operations}
+
+使用对应的 `@Compiled...` 注解标记接口，并按照具体操作注解或签名声明抽象方法。普通 Java default 方法可以组合生成的方法，static 方法仍保留在接口上。
+
+```java
+@CompiledNavigator
+public interface UserNavigator {
+    @GetByPath("$.address.city")
+    String getCity(User user);
+
+    default boolean livesIn(User user, String city) {
+        return Objects.equals(getCity(user), city);
+    }
+}
+```
+
+尽量使用具体的声明类型。被注解接口与生成方法签名必须满足各操作的类型规则。公共字段或访问方法通常可直接使用；生成代码不会自动获得私有实现细节的访问权限。成员访问与构造规则参阅相应功能文档。
 
 ### 创建与复用实例 {#create-and-reuse-instances}
 
@@ -65,7 +83,7 @@ interface UserNavigator {
 String city = UserNavigator.INSTANCE.getCity(user);
 ```
 
-Compiled Binder 也可以接收与所选后端匹配的 Binder，以定制原生 Parser 和 Generator 的配置。参阅 [Binding](/docs/binding#configuration)。
+尽可能一次创建、重复使用，不要在热点循环中反复构造实例。生成实现可能初始化可复用的元数据、正则表达式或校验 Plan。向 `CompiledInstances.create(type, backendBinder)` 传入匹配的后端 Binder 时，原生 Parser/Generator 配置会保留，但 `includeNulls`、`exactNumbers` 等 Compiled 配置来自 `@CompiledBinder`。参阅 [Binding](/docs/binding#configuration)。
 
 在 **Spring Framework 6.2+** 中，`sjf4j-spring` 可通过 `@EnableSjf4j` 注册生成接口。**Spring Boot 3.x** 则可以直接使用 Starter，无须额外配置。两者都支持 `@Autowired`，不必手动调用 `CompiledInstances.create()`。参阅 [Spring Integration](/docs/spring-integration)。
 
@@ -80,9 +98,15 @@ Compiled Binder 也可以接收与所选后端匹配的 Binder，以定制原生
 
 打开 `UserNavigator_Impl.java` 即可检查实际生成代码。它是普通 Java 源码，可以直接用 IDE 调试。
 
+### 声明变更后重新编译 {#recompile-when-declarations-change}
+
+模型声明、操作注解或扩展字段变更后，应重新编译受影响的接口。Compiled Validator 也会在编译期间分析 Schema 资源：仅修改 Schema 文件可能不会触发 Java 注解处理。应将 Schema 资源纳入构建输入，或在其变更后执行干净的重新构建。
+
+如果 `CompiledInstances.create()` 提示找不到实现，检查对应 Source Set 是否启用了注解处理器、编译是否成功，以及生成类是否位于应用 Classpath。Factory 不会在执行期间生成替代实现。
+
 ## 自定义扩展 {#custom-extensions}
 
-直接在 Compiled 接口中声明 `ValueCodec<V, R>`、`ExternalNode<N, C>` 或 `RegexEngine` 字段。注解处理器按类型自动发现，无须额外注解或注册。
+直接在 Compiled 接口中声明 `ValueCodec<V, R>`、`ExternalNode<N, C>` 或 `RegexEngine` 字段。注解处理器根据字段声明类型发现扩展，无须全局注册或额外发现注解。Codec 字段上的 `@NodeValue` 是可选的，用于指定命名格式或默认格式。`@NodeProperty`、`@OneOf` 等模型注解仍声明在 Java 模型中，而不是扩展字段。
 
 ```java
 @CompiledBinder
@@ -117,7 +141,15 @@ interface OrderBinder extends AppExtensions {
 }
 ```
 
-只扫描当前 Compiled 接口及其父接口，不扫描无关接口。Codec 格式不得存在歧义，ExternalNode 根类型不得重叠，RegexEngine 只能声明一个。
+自定义字段仅从当前 Compiled 接口及其父接口发现，不扫描无关接口。因此两个 Compiled 接口可以为同一 Java 模型选择不同扩展，而不改变全局行为。
+
+| 扩展 | 声明规则 |
+| --- | --- |
+| ValueCodec | 具体业务值类和 Raw 类；每种值类型的格式名称唯一，至多一个声明的默认格式 |
+| ExternalNode | 使用 `ExternalNode<N, C>` 声明具体节点及子节点类；根类型不得重叠 |
+| RegexEngine | 接口扩展作用域内至多一个 Engine |
+
+不能通过自定义 Codec 或 Adapter 替换原生 OBNT 表示。内置 Codec 自动可用。各扩展的具体契约参阅对应指南。
 
 ## Runtime API 与 Compiled API {#runtime-vs-compiled}
 
@@ -139,29 +171,49 @@ interface OrderBinder extends AppExtensions {
 
 | 扩展 | Compiled 执行 | Runtime 执行 |
 | --- | --- | --- |
-| ValueCodec | 接口字段与内置扩展 | ValueRegistry |
-| ExternalNode | 接口字段与内置扩展 | ExternalRegistry |
-| RegexEngine | 所选 Engine | Runtime 配置的 Engine |
+| ValueCodec | 类型级值注解、接口字段与内置 Codec | 类型级值注解与 ValueRegistry |
+| ExternalNode | 接口局部 Adapter 声明 | ExternalRegistry，包括已安装的后端集成 |
+| RegexEngine | 接口声明的 Engine，或操作默认 Engine | Runtime 配置的 Engine |
 
-生成代码直接引用接口扩展字段，不进行全局注册。Runtime 类型元数据由 `TypeRegistry` 独立解析和缓存。
+生成代码可以直接引用接口局部扩展。这些声明不进行全局注册。同样，Runtime 注册不属于编译期声明：注解处理无法推断应用启动时任意执行的注册代码。
+
+需要时，可在两个作用域复用同一 Codec 字段：
+
+```java
+// Available to OrderBinder through AppExtensions:
+OrderBinder binder = CompiledInstances.create(OrderBinder.class);
+
+// Separately, during Runtime application initialization:
+ValueRegistry.register(AppExtensions.MONEY, "", false);
+Sjf4j sjf = new Sjf4j();
+```
+
+静态类型操作使用当前 Compiled 接口可见的模型和扩展。未知值（例如声明为 Object 的属性）以及委托给通用 Runtime API 的操作使用 Runtime 元数据。因此仅在 Runtime 注册的 Codec 不会自动将静态编译的 POJO 变成逻辑 Value Node。反过来也一样：局部 Codec 或 Adapter 不会自动提供给无关 Runtime 操作。
+
+内置后端 Binding 与动态访问可通过 Runtime 支持处理相应的原生树表示，无须局部 Adapter 声明。静态选择自定义 Adapter 操作则需要局部发现；参阅 [External Nodes](/docs/external-nodes)。
 
 ### 编译限制与回退 {#compilation-limits-and-fallback}
 
-**并非所有 Runtime 功能都能生成直接执行的 Java 代码。** 对于不支持的操作，编译器可能给出诊断错误，而不会悄悄改变行为。
+Compiled 操作在各自操作契约内保持共享 OBNT 概念的语义，但不承诺所有 Runtime 操作都能生成代码。Binding、Mapping、Navigation 与 Validation 在各自公开契约不同时，具有不同的属性、构造与修改规则。
 
-Fallback 是**针对具体能力的选项**，不是全局开关。例如：
+生成方法可以使用直接的类型化访问、动态节点访问，或将完整语义单元委托给 Runtime 操作。动态访问（例如访问声明为 Object 的值的成员）本身并不意味着 Fallback：外围操作仍可以由生成代码完成。
 
-- `@CompiledNavigator(fallback = true)` 允许部分 `@FindByPath` 过滤器使用运行时求值。
-- `@CompiledValidator(fallback = true)` 可以将不支持的 Schema 校验委托给 Runtime `SchemaPlan`；默认值为 `false`，即在编译阶段拒绝不支持的结构。
+Fallback 针对具体能力，而非全局开关：
 
-Fallback 遵循 Runtime 语义，包括生成代码委托给 `TypeRegistry` 的类型解析。接口局部的 ValueCodec 和 ExternalNode 不会传入 Runtime。如需一致行为，请单独进行 Runtime 注册。
+| Compiled API | Runtime 委托 |
+| --- | --- |
+| Binder | 可将部分值或包含该值的对象交给 Runtime Binding |
+| Mapper | 可对部分值使用 Runtime 转换；无整方法 Fallback 选项 |
+| JDBC Mapper | 可对部分列使用 Runtime 转换；无通用 Row Mapper Fallback |
+| Navigator | `fallback = true` 允许不支持的 Find 谓词使用 Runtime 求值；遍历仍由生成代码完成 |
+| Validator | `fallback = true` 允许整个校验方法委托给 SchemaPlan；ValidationResult 方法需要启用该选项 |
 
-RegexEngine 是例外：生成谓词及其 Runtime fallback 使用同一个 Engine。
+Navigator 和 Validator 的 `fallback` 默认为 false。无效声明与超出允许回退边界的不支持操作会被拒绝，而不会被静默忽略。Fallback 不是输入无效时的重试机制。
 
-具体编译限制参阅相应功能文档。
+通用 Runtime 委托使用 Runtime 元数据，详见[扩展作用域](#extension-scope)。RegexEngine 的选择与对应谓词或校验 Fallback 共享。支持的方法签名、操作及限制参阅对应功能指南。
 
 ## 性能 {#performance}
 
-Compiled API 为受支持的操作生成专用 Java 代码，以降低运行时开销。收益随工作负载变化；性能数据与测试方法参阅 [Benchmarks](/docs/benchmarks)。
+Compiled API 生成专用 Java 代码，减少重复解释、类型解析和通用分派。尽可能使用具体属性及元素类型、稳定声明和可复用实例。模型的动态部分仍有价值；Compiled 操作无须全部直接执行即可从专用化中获益。收益随工作负载变化；性能数据与测试方法参阅 [Benchmarks](/docs/benchmarks)。
 
-**API 参考（最新发布版本）：** [CompiledInstances](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/CompiledInstances.html) · [@CompiledNavigator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/path/CompiledNavigator.html) · [@CompiledMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/CompiledMapper.html) · [@CompiledValidator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/schema/CompiledValidator.html)
+**API 参考（最新发布版本）：** [CompiledInstances](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/CompiledInstances.html) · [@CompiledBinder](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/binding/CompiledBinder.html) · [@CompiledJdbcMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/jdbc/CompiledJdbcMapper.html) · [@CompiledNavigator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/path/CompiledNavigator.html) · [@CompiledMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/CompiledMapper.html) · [@CompiledValidator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/schema/CompiledValidator.html)
