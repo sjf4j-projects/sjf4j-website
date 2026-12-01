@@ -1,7 +1,7 @@
 ---
 title: "数据校验"
 description: "通过 Runtime 和 Compiled API 使用 JSON Schema 直接校验 Java 对象，管理 SchemaPlan 与本地 Schema 资源。"
-translationSourceSha: "b50c95c389875048671260acc2fd44e7bd35fb3f"
+translationSourceSha: "42b1801de1836324e9aca8852ba3061535ecc52e"
 ---
 
 # 数据校验 {#validating}
@@ -234,12 +234,19 @@ SchemaRegistry registry = new SchemaRegistry();
 URI commonUri = URI.create("https://example.org/common.json");
 URI userUri = URI.create("https://example.org/user.json");
 
-registry.index(commonUri, JsonSchema.fromJson(
-        "{\"$defs\":{\"name\":{\"type\":\"string\",\"minLength\":1}}}"));
+registry.index(commonUri, JsonSchema.fromJson("""
+        {
+          "$defs": {"name": {"type": "string", "minLength": 1}}
+        }
+        """));
 
-JsonSchema userSchema = JsonSchema.fromJson(
-        "{\"type\":\"object\",\"properties\":{\"name\":"
-        + "{\"$ref\":\"common.json#/$defs/name\"}},\"required\":[\"name\"]}");
+JsonSchema userSchema = JsonSchema.fromJson("""
+        {
+          "type": "object",
+          "properties": {"name": {"$ref": "common.json#/$defs/name"}},
+          "required": ["name"]
+        }
+        """);
 
 SchemaPlan users = registry.register(userUri, userSchema);
 SchemaPlan reused = registry.resolve(userUri); // cached plan
@@ -302,9 +309,13 @@ SchemaPlan plan = registry.resolve(loader.resolve(URI.create("user.json")));
 使用 `GlobalSchemas` 管理应用共享 Schema，例如多个独立 Validator 共用的标识类型。内置 JSON Schema Meta-Schema 已包含在全局目录中。
 
 ```java
-GlobalSchemas.index(JsonSchema.fromJson(
-        "{\"$id\":\"https://example.org/shared/id\","
-        + "\"type\":\"string\",\"minLength\":1}"));
+GlobalSchemas.index(JsonSchema.fromJson("""
+        {
+          "$id": "https://example.org/shared/id",
+          "type": "string",
+          "minLength": 1
+        }
+        """));
 
 SchemaPlan shared = GlobalSchemas.resolve(
         URI.create("https://example.org/shared/id"));
@@ -348,9 +359,12 @@ URI retrieval = URI.create("classpath:/schemas/common.json");
 URI canonical = URI.create("https://example.org/common.json");
 
 SchemaRegistry registry = new SchemaRegistry();
-registry.index(retrieval, JsonSchema.fromJson(
-        "{\"$id\":\"https://example.org/common.json\","
-        + "\"type\":\"string\"}"));
+registry.index(retrieval, JsonSchema.fromJson("""
+        {
+          "$id": "https://example.org/common.json",
+          "type": "string"
+        }
+        """));
 
 SchemaPlan a = registry.resolve(retrieval);
 SchemaPlan b = registry.resolve(canonical); // same resource
@@ -482,9 +496,17 @@ SchemaPlan preloaded = validator.load("user.json");
 
 ```java
 @ValidJsonSchema(
-        value = "{\"type\":\"object\",\"properties\":{\"id\":"
-                + "{\"$ref\":\"https://example.org/common\"}}}",
-        externalSchemas = "{\"https://example.org/common\":{\"type\":\"string\"}}")
+        value = """
+                {
+                  "type": "object",
+                  "properties": {"id": {"$ref": "https://example.org/common"}}
+                }
+                """,
+        externalSchemas = """
+                {
+                  "https://example.org/common": {"type": "string"}
+                }
+                """)
 public class Item {
     public String id;
 }
