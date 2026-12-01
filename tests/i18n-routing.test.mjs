@@ -367,8 +367,8 @@ test('Object Mapping translation preserves code and page routing', () => {
   const original = '/docs/mapping'
   const localized = '/zh/docs/mapping'
   assert.equal(localizedLink(original, 'zh-CN'), localized)
-  assert.equal(switchLanguage(original + '#advanced-features', 'zh-CN'),
-    localized + '#advanced-features')
+  assert.equal(switchLanguage(original + '#path-mapping', 'zh-CN'),
+    localized + '#path-mapping')
   assert.equal(switchLanguage(localized + '#updating-objects', 'en-US'),
     original + '#updating-objects')
   assert.deepEqual(alternatePages(localized),
@@ -381,7 +381,10 @@ test('Object Mapping translation preserves code and page routing', () => {
   assert.deepEqual(blocks(translation), blocks(source))
   for (const anchor of ['runtime-mapping', 'compiled-mapping',
     'automatic-and-explicit-mappings', 'structural-mapping',
-    'updating-objects', 'advanced-features', 'performance']) {
+    'path-mapping', 'source-paths', 'target-paths', 'multiple-sources',
+    'computed-mapping', 'custom-converters', 'target-construction', 'type-conversion',
+    'known-types', 'raw-values', 'custom-value-codecs', 'polymorphic-mapping',
+    'updating-objects', 'null-handling', 'container-updates', 'framework-integration', 'performance']) {
     assert.ok(translation.includes(`{#${anchor}}`),
       `Missing stable Object Mapping anchor: ${anchor}`)
   }
