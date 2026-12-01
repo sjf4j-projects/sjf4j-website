@@ -1,7 +1,7 @@
 ---
 title: "对象导航"
 description: "使用 JSONPath、JSON Pointer、NodeStream 和 Compiled Navigation 查询、修改 Java 对象。"
-translationSourceSha: "b1acc96e0d8cf27fa436cf028dd4ed4b6a45efa9"
+translationSourceSha: "d02ce1ff6e6ba84ed8b5085a2802e055f965da67"
 ---
 
 # 对象导航 {#navigating}
@@ -283,7 +283,7 @@ SJF4J 支持主要的 JSONPath 与 JSON Pointer 选择语法，以及明确列�
 | `<`、`<=`、`>`、`>=` | 有序比较 | `?@.age >= 18` |
 | `&&` | 逻辑与 | `?@.active == true && @.age >= 18` |
 | `\|\|` | 逻辑或 | `?@.vip == true \|\| @.score >= 90` |
-| `!` | 逻辑非 | `?@.disabled == false` |
+| `!` | 逻辑非 | `?!@.email` |
 | `( ... )` | 分组 | `?(@.age >= 18 \|\| @.vip == true) && @.active == true` |
 | `null`、`true`、`false` | 字面量 | `?@.enabled == true` |
 | `'text'`、`"text"` | 字符串字面量 | `?@.role == 'admin'` |
@@ -350,7 +350,7 @@ SJF4J 也支持点号形式的末尾函数，具体运行时语义见下文。
 | 省略根节点 | 从根节点解析相对形式的表达式 | `name` |
 | `.function()` | 末尾函数求值 | `$.prices.sum()` |
 
-`=~` 执行 Java 正则子串搜索，并在解析路径时编译正则字面量。相比之下，`match()` 与 `search()` 也可接受动态求值的正则参数，例如 `match(@.name, @.pattern)`、`search(@.name, $.pattern)`；这些函数在求值时编译正则。
+`=~` 执行 Java 正则子串搜索，并在解析路径时编译正则字面量。相比之下，`match()` 与 `search()` 也可接受动态求值的正则参数，例如 `match(@.name, @.pattern)`、`search(@.name, $.pattern)`；动态 Pattern 在求值时编译，常量 Pattern 则只编译一次。
 
 正则字面量支持 `i`（不区分大小写）、`m`（多行）、`s`（dotall）、`u`（Unicode 大小写）标志。`g` 被接受，但不会产生效果。`in` 和 `nin` 接受数组表达式，包括数组字面量。
 
