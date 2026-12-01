@@ -5,7 +5,7 @@ description: "Install SJF4J with Gradle or Maven, choose modules and backends, a
 
 # Installation
 
-SJF4J supports **Java 8+**. Individual backend libraries may require a newer Java version.
+SJF4J supports **Java 8+**. Individual backend libraries may require a newer Java version. Examples use modern Java syntax where helpful, such as text blocks (Java 15+).
 
 Replace every `{version}` with the current [![Maven Central version](https://img.shields.io/maven-central/v/org.sjf4j/sjf4j-core)](https://central.sonatype.com/artifact/org.sjf4j/sjf4j-core).
 
