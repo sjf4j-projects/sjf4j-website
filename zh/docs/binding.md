@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "ba947517cd8b83b4228559a224900c2e51f217ae"
+translationSourceSha: "ee2519b2eeea953139801771644e360e7635bfbb"
 ---
 
 # 数据绑定 {#binding}
@@ -122,7 +122,7 @@ byte[] bytes = binder.writeBytes(user);
 | `includeNulls` | `true` | 写入值为 null 的 Object 成员 |
 | `exactNumbers` | `false` | 读取时保留动态数值的小数及指数精度 |
 
-对于 JSON，AUTO 按以下顺序选择编译类路径中第一个可用后端：Jackson 3、Jackson 2、Gson、Fastjson2、JSON-P、Simple。YAML 使用 Snake，可通过 `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)` 选择。Java Properties 仅支持 Runtime Binding。
+对于 JSON，引入所需的 `sjf4j-backend-*` 模块。只有一个可选 JSON Adapter 时，`Backend.AUTO` 在编译期选择该后端；没有时使用 Simple。存在多个 Adapter 时，可以显式指定后端，或采用[默认优先级](/docs/backends#backend-selection)。使用 YAML 时，引入 `sjf4j-backend-snake` 并使用 `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)`。Java Properties 仅支持 Runtime Binding。
 
 ### 绑定 YAML {#bind-yaml}
 
