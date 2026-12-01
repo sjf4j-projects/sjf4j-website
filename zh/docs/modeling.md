@@ -1,7 +1,7 @@
 ---
 title: "对象模型（OBNT）"
 description: "了解 SJF4J 的 OBNT 对象模型、Java 类型表示、节点操作及扩展方式。"
-translationSourceSha: "e8ce274a7d28b8203446d6b7a42029b4c53cf898"
+translationSourceSha: "1540ddadd789e6c43759aa45ad0e3af7b0342a4a"
 ---
 
 # OBNT (Object-Based Node Tree)
@@ -37,7 +37,7 @@ graph BT
 
 ### 三种节点 {#three-kinds-of-nodes}
 
-OBNT 将支持的 Java 值按 JSON 逻辑结构分为三类：
+OBNT 将支持的 Java 值按结构分为三类：
 
 | 节点 | 含义 | Java 表示 |
 | --- | --- | --- |
@@ -47,14 +47,15 @@ OBNT 将支持的 Java 值按 JSON 逻辑结构分为三类：
 
 关键在于：**Java 类不必继承 SJF4J 的基类**。普通 POJO 可以是 Object Node，`List` 可以是 Array Node，业务标识符也可以作为单一 Value Node。
 
-通过 [`ExternalNode` 适配器](/docs/external-nodes)，第三方 Java 类型也可表示**Object Node、Array Node 或 Value Node**（包括 JSON null）。同一个适配器能够支持多种形态，例如 Gson 的 `JsonElement` 类型体系。
+第三方节点模型同样可以参与这三种类别，参阅 [ExternalNode 集成](#external-node-integration)。
 
 ### JSON 语义与 Java 表示 {#json-semantics-vs-java-representations}
 
 OBNT 区分**值在 JSON 中表示什么**，以及**它在 Java 中如何存储**：
 
 - `JsonType` 表示逻辑 JSON 类型：`OBJECT`、`ARRAY`、`STRING`、`NUMBER`、`BOOLEAN`、`NULL` 或 `UNKNOWN`；JSON Schema 语义中还使用 `INTEGER`。
-- `NodeKind` 标识实际 Java 表示，供内部操作分派使用，例如 `OBJECT_MAP`、`OBJECT_POJO` 和 `ARRAY_LIST`。
+- `NodeKind` 标识节点类别与 Java 表示，例如 `OBJECT_MAP`、`OBJECT_POJO` 和 `ARRAY_LIST`。
+- `JsonType.rawOf(Class<?>)` 描述可从 Java 类确定的默认 Raw JSON 编码类型。
 
 例如：
 
@@ -66,6 +67,16 @@ NodeKind.of(user); // NodeKind.OBJECT_MAP
 ```
 
 `Map`、POJO、JOJO 都可以是 `JsonType.OBJECT`，但各自具有不同的 `NodeKind`。对大多数业务代码而言，应关注 **JSON 结构**，而非内部表示类别。
+
+对于自定义逻辑值，结构类型与 Raw 编码可能不同：
+
+| 值的表示 | `NodeKind.of(value)` | `JsonType.of(value)` | `JsonType.rawOf(type)` |
+| --- | --- | --- | --- |
+| String 编码的 ValueCodec | `VALUE_CODEC_STRING` | `STRING` | `STRING` |
+| Map 编码的 ValueCodec | `VALUE_CODEC_MAP` | `UNKNOWN` | `OBJECT` |
+| List 编码的 ValueCodec | `VALUE_CODEC_LIST` | `UNKNOWN` | `ARRAY` |
+
+使用 Map 或 List 编码的逻辑值仍然是 Value Node：`NodeKind.of(value).isValue()` 为 true。其 Raw 编码并不是原始 Java 对象中可遍历的子树。`JsonType.of()` 描述逻辑形态，不调用 Codec；`rawOf()` 使用默认编码，而非某个属性单独指定的格式。
 
 ### 无需中间树 {#no-intermediate-tree-required}
 
@@ -100,7 +111,7 @@ String json = "{\"name\":\"Alice\",\"friends\":["
 User user = new Sjf4j().fromJson(json, User.class);
 
 String name = user.name;                // Declared property
-Integer age = user.getInteger("age");   // Dynamic member
+Integer age = user.getInt("age");       // Dynamic member
 ```
 
 `Nodes.inspect(...)` 可查看两类属性的区别，包括嵌套 JOJO（以下输出已简化）：
@@ -116,6 +127,16 @@ System.out.println(Nodes.inspect(user));
 输出中的 `*` 标记已声明的 Java 属性；`age`、`active` 等不带星号的成员是从 JSON 保留下来的动态属性。你还可以通过 `user.put("verified", true)` 在运行时添加成员。
 
 这是一种**开放对象模型**：稳定字段保留 Java 类型，扩展字段不必修改类定义就能访问。如果领域模型不需要动态字段，POJO 仍是更简单的默认选择。
+
+| 操作 | POJO | JOJO |
+| --- | --- | --- |
+| 读取已声明属性 | 属性可读时 | 属性可读时 |
+| 写入已声明属性 | 属性可写时 | 属性可写时 |
+| 添加未声明成员 | 不支持 | 支持 |
+| 删除已声明属性 | 不支持 | 不支持 |
+| 删除动态成员 | 不适用 | 支持 |
+
+两种模型的已声明属性均属于固定结构：为可写且允许 null 的属性赋 Java null，只会改变属性值，不会删除属性。JOJO 的 `clear()` 仅清除动态成员。
 
 ### Array Node {#array-nodes}
 
@@ -145,7 +166,18 @@ labels.add("json");
 String last = labels.getString(-1); // "json"
 ```
 
-`JsonArray` 支持负数下标，`-1` 代表最后一个元素。Java 数组和 `Set` 本身的修改及顺序约束仍然适用；OBNT 不会改变 Java 集合的规则。
+按索引访问时，负索引按 size + index 归一化，`-1` 代表最后一个元素。对于可变、可扩容的 List 或 JsonArray，应区分替换、插入和追加：
+
+```java
+List<String> roles = new ArrayList<>(Arrays.asList("reader", "writer"));
+
+Nodes.setInArray(roles, 0, "viewer"); // ["viewer", "writer"]
+Nodes.addInArray(roles, 1, "editor"); // ["viewer", "editor", "writer"]
+Nodes.putInArray(roles, 3, "admin");  // append at size
+Nodes.removeInArray(roles, -1);      // remove "admin"
+```
+
+`setInArray` 要求索引已存在；`putInArray` 替换已有元素或在索引等于 size 时追加。带索引的 `addInArray` 插入并移动后续元素，不带索引的重载则追加。这些操作不会创建稀疏数组。Java 数组仅支持范围内的替换；Set 支持按迭代顺序访问与添加值，不支持按位置替换、插入或删除。OBNT 不会改变 Java 集合的约束。
 
 ### Value Node {#value-nodes}
 
@@ -203,6 +235,27 @@ String last = roles.getString(-1); // "admin"
 
 编写与对象表示无关的代码时使用 `Nodes`；明确采用这些容器时，可以使用它们的实例 API。
 
+### Null 与存在性 {#null-and-presence}
+
+缺失成员与值为 JSON null 的成员不同。仅凭结构 Getter 的返回值不一定能区分两者，应使用存在性检查。
+
+```java
+JsonObject obj = JsonObject.of("name", null);
+
+obj.getNode("name");        // null
+obj.getNode("missing");     // null
+obj.containsKey("name");    // true
+obj.containsKey("missing"); // false
+
+JsonArray items = JsonArray.of("reader", null);
+items.containsIndex(1);     // true
+items.containsIndex(2);     // false
+```
+
+对于任意 OBNT 表示，使用 `Nodes.containsInObject(node, key)` 和 `Nodes.containsInArray(node, index)`。POJO/JOJO 可读的已声明属性即使值为 null 也存在；仅可写属性不属于读取视图。
+
+将允许 null 的成员或元素设置为 Java null 会存储 JSON null；删除则在受支持时改变成员集合或数组长度。导航、补丁和校验均依赖这一区别。Binding 可以根据配置在序列化时省略 null 成员，但不会将它们从原始模型中删除。
+
 ### 严格访问与类型转换 {#strict-access-vs-conversion}
 
 标量读取有两种刻意区分的行为：
@@ -234,11 +287,12 @@ boolean same = Nodes.equals(
 
 JsonObject copy = user.copy();     // Shallow: nested values are shared
 JsonObject deep = user.deepCopy(); // Recursively copies supported nodes
+JsonObject another = Sjf4j.global().deepCopy(user);
 ```
 
 `Nodes.equals(...)` 按 JSON 结构和值比较，不要求 Java 容器类型相同；数字按数值比较。`Nodes.hash(...)` 遵循相同的结构化语义。
 
-`Nodes.copy(...)` 和容器的 `copy()` 方法是**浅复制**：只复制最外层结构，嵌套引用仍被共享。深复制是另一种操作，可以通过 `JsonObject` / `JsonArray` 的方法及 SJF4J 的深度节点转换能力完成。ExternalNode 的实际行为取决于适配器。
+`Nodes.copy(...)` 和容器的 `copy()` 方法是**浅复制**：只复制最外层结构，嵌套引用仍被共享。深复制递归复制受支持的可变节点。对于任意受支持的 OBNT 模型可使用 `Sjf4j.deepCopy()`，也可使用 `JsonObject` / `JsonArray` 的实例方法。不可变值可以直接复用。
 
 高级操作可参考：[`NodeWalker`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeWalker.java)（结构访问与递归遍历）、[`NodeMapper`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeMapper.java)（Java 节点表示之间的运行时转换），以及 [`NodeStream`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeStream.java)（结合 JSONPath 的流式处理）。
 
@@ -262,7 +316,7 @@ public class Account {
 }
 ```
 
-这里 `accountId` 映射到 `id`，`displayName` 根据 snake_case 规则映射为 `display_name`。类级 `propertyStrategy` 可以选择字段或 JavaBean 属性发现策略。JOJO 还可通过 `readDynamic` 和 `writeDynamic` 控制读取时是否保留未知字段，以及写出时是否包含动态成员。
+这里 `accountId` 映射到 `id`，`displayName` 根据 snake_case 规则映射为 `display_name`。类级 `propertyStrategy` 可以选择字段或 JavaBean 属性发现策略。JOJO 还可通过 `readDynamic` 和 `writeDynamic` 控制读取时是否保留未知字段，以及写出时是否包含动态成员；两者默认为 true。Binding 读取时接受别名，结构操作则使用 JSON 主属性名。完整属性及构造规则参阅 [Binding](/docs/binding)。
 
 这些注解用于配置对象模型，并不要求所有 Java 类都添加注解。
 
@@ -290,7 +344,7 @@ class Zoo {
 }
 ```
 
-对于包含 `"kind": "dog"` 的 `pet` 对象，绑定可以选择 `Dog`。SJF4J 还支持按不同 JSON 原始类型选择，以及部分父级 discriminator 模式。这些方式有使用限制，尤其在 Compiled Binding 中；详见 [Binding](/docs/binding)。
+对于包含 `"kind": "dog"` 的 `pet` 对象，绑定可以选择 `Dog`。SJF4J 也支持按形态和 Discriminator 选择具体类型。支持的模式与示例参阅 [Binding](/docs/binding) 和 [Object Mapping](/docs/mapping)。
 
 ### 自定义值类型 {#custom-value-types}
 
@@ -323,11 +377,7 @@ public final class UserId {
 
 ### ExternalNode 集成 {#external-node-integration}
 
-`ExternalNode<N, C>` 将原生 JSON 树及其他节点表示接入 OBNT。被适配节点类型与直接子节点类型相互独立，适配器可以仅支持部分 JSON 形态。
-
-适配器声明支持的节点类型与 JSON 形态，并实现相应的访问、迭代、修改、转换和复制操作。这样无需强制提前将原生树转换成 Map/List。**并非所有操作都会自动获得支持**；未实现的适配器操作可能明确失败。
-
-SJF4J 已内置部分原生节点模型的集成。只有需要其他表示或不同操作集合时才需要自定义适配器。完整指南参阅 [External Nodes](/docs/external-nodes#adding-a-custom-externalnode)。如果是添加新的解析器或生成器后端，请参阅 [Backends & Formats](/docs/backends#adding-a-backend)。
+`ExternalNode` 将第三方节点模型接入 OBNT。一个 Adapter 可以表示 Object、Array 或 Value Node，也可以支持同一原生树中的多种形态。已有树保留原始表示与修改约束。SJF4J 为受支持的原生 JSON 模型提供 Adapter；内置模型、自定义 Adapter 及注册方式参阅 [External Nodes](/docs/external-nodes)。
 
 ## 与其他功能的关系 {#beyond-modeling}
 

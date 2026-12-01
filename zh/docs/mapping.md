@@ -1,7 +1,7 @@
 ---
 title: "对象映射"
 description: "通过 Runtime API 或生成的 CompiledMapper 实现转换 Java 对象图。"
-translationSourceSha: "c9773feba7ac9c2f0041a3779630aa2dfef3b668"
+translationSourceSha: "a76c6eb5871260651f1d74c0dc30cc186b701c47"
 ---
 
 # 对象映射 {#object-mapping}
@@ -32,7 +32,7 @@ List<UserDto> users = sjf.convert(
 User copy = sjf.deepConvert(user, User.class);
 ```
 
-Runtime 转换遵循 JSON 风格类型模型，包括已注册的 Value Codec 和 External Node。
+Runtime 转换遵循 [OBNT 模型](/docs/modeling)。
 
 ## Compiled Mapping {#compiled-mapping}
 
@@ -113,7 +113,7 @@ interface StructuralMapper {
 
 默认直接复用兼容值的引用，包括嵌套对象和容器。没有显式属性规则的兼容单源 POJO 映射也可能返回原对象。Compiled Mapping 不是深复制 API。
 
-参数化目标类型可以指定成员类型转换。原始集合或 Map 类型的成员类型为 Object。受支持的 [External Nodes](/docs/external-nodes) 也可以参与映射。
+参数化目标类型可以指定成员类型转换。原始集合或 Map 类型的成员类型为 Object。
 
 ## 路径映射 {#path-mapping}
 
@@ -321,7 +321,7 @@ interface IdMapper {
 }
 ```
 
-在 Mapper 接口中声明自定义 Value Codec 或 ExternalNode 字段。对于支持 Direct 路径的 Codec，生成代码直接调用，无须 Runtime 注册；null 值不经过 Codec。参阅 [Value Codecs](/docs/value-codecs) 和 [Compiled 扩展作用域](/docs/compiled#extension-scope)。
+在 Mapper 接口中声明自定义 ValueCodec 和 ExternalNode 字段。对于支持 Direct 路径的 Codec，生成代码直接调用，无须 Runtime 注册；null 值不经过 Codec。参阅 [Value Codecs](/docs/value-codecs) 和 [Compiled 扩展作用域](/docs/compiled#extension-scope)。
 
 ## 多态映射 {#polymorphic-mapping}
 

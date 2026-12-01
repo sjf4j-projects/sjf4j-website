@@ -31,7 +31,7 @@ Use `TypeReference<T>` to retain generic type information. Compatible values may
 User copy = sjf.deepConvert(user, User.class);
 ```
 
-Runtime conversion follows the JSON-oriented type model, including registered Value Codecs and External Nodes.
+Runtime conversion follows the [OBNT model](/docs/modeling).
 
 ## Compiled Mapping
 
@@ -112,7 +112,7 @@ interface StructuralMapper {
 
 Compatible values are reused by reference by default, including nested objects and containers. A compatible single-source POJO mapping without explicit property rules can also return the original object. Compiled Mapping is not a deep-copy API.
 
-Parameterized targets request typed member conversion. Raw collection or Map targets have Object members. Supported [External Nodes](/docs/external-nodes) can participate in mappings.
+Parameterized targets request typed member conversion. Raw collection or Map targets have Object members.
 
 ## Path Mapping
 
@@ -320,7 +320,7 @@ interface IdMapper {
 }
 ```
 
-Declare custom codec and ExternalNode fields on the mapper interface. Supported direct codecs are called without Runtime registration; null values bypass the codec. See [Value Codecs](/docs/value-codecs) and [Compiled extension scope](/docs/compiled#extension-scope).
+Declare custom ValueCodec and ExternalNode fields on the mapper interface. Supported direct codecs are called without Runtime registration; null values bypass the codec. See [Value Codecs](/docs/value-codecs) and [Compiled extension scope](/docs/compiled#extension-scope).
 
 ## Polymorphic Mapping
 

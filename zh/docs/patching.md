@@ -1,7 +1,7 @@
 ---
 title: "对象补丁"
 description: "直接对 Java 对象应用基于路径的 JSON Patch、JSON Merge Patch 和按索引深度合并。"
-translationSourceSha: "a14a14190c6e9673d3f2ee0a47d36f6631b1acd7"
+translationSourceSha: "3a3fd7b402c2f43a6ee7925efec82590cb80e870"
 ---
 
 # 对象补丁 {#patching}
@@ -14,7 +14,7 @@ SJF4J 直接对 Java 对象图应用补丁，无须序列化。根据更新需�
 | [JSON Merge Patch (RFC 7396)](https://www.rfc-editor.org/rfc/rfc7396) | 对象局部更新与成员删除 | `Patches.mergePatch()` |
 | Indexed Merge | 对象和数组的递归更新及默认值填充 | `Patches.indexedMerge()` |
 
-三种机制均适用于受支持的 [OBNT 模型](/docs/modeling)，包括 POJO、Map、List、SJF4J 节点及 [External Nodes](/docs/external-nodes)，具体修改能力取决于目标对象。
+三种机制均适用于受支持的 [OBNT 模型](/docs/modeling)，具体修改能力取决于目标对象。
 
 ## JSON Patch (RFC 6902) {#json-patch-rfc-6902}
 
@@ -407,7 +407,6 @@ Patches.mergePatch(user, JsonObject.of("age", 30));
 | Java 数组 | 仅替换已有元素 |
 | Set | 不应依赖基于位置的插入、替换或删除 |
 | Record / 不可变容器 | 不能假设成员可写；可变后代仍可能允许更新 |
-| External Node | 取决于 Adapter 与底层容器的操作能力 |
 
 补丁写入是结构节点操作，而非通用映射或绑定 API。应提供与目标 Java 属性类型兼容的值。需要转换或构造其他 Java 模型时，使用 [Mapping](/docs/mapping)。
 
