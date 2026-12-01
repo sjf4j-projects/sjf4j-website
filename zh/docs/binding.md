@@ -1,135 +1,368 @@
 ---
 title: "数据绑定"
-description: "通过运行时或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "5ba513fd67fa98f8d75700b05763b5692b385f04"
+description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
+translationSourceSha: "5d05083d0e090f5c72936b66c81c8348fc723664"
 ---
 
 # 数据绑定 {#binding}
 
-SJF4J 使用统一 API 读写 **JSON、YAML 和 Java Properties**。可以直接将数据绑定到普通 Java 对象、Map、List 等受支持的模型，**无需中间 JSON 树**。
+SJF4J 使用同一套 Java 对象模型读写 **JSON、YAML 和 Java Properties**。可以直接绑定 POJO、Record、集合及 JSON 风格节点，无须构建中间 JSON 树。
 
-你可以使用灵活的 **Runtime Binding**，也可以通过 **Compiled Binding** 生成专用的读写代码。
+目标类型或配置在运行时确定时，使用 **Runtime Binding**；对于稳定的声明类型，使用 **Compiled Binding** 生成专用读写代码。
 
 ## Runtime Binding {#runtime-binding}
 
 ### 基本用法 {#basic-usage}
 
-使用 `Sjf4j`，以同一套 Java 模型处理不同格式：
+使用 `Sjf4j`，以同一套 Java 模型读写不同格式：
 
 ```java
-class User {
+public class User {
     public String name;
+    public int age;
 }
 
-Sjf4j sjf4j = new Sjf4j();
+Sjf4j sjf = new Sjf4j();
 
-// JSON → POJO
-User user = sjf4j.fromJson("{\"name\":\"Alice\"}", User.class);
+User user = sjf.fromJson("{\"name\":\"Alice\",\"age\":30}", User.class);
+String json = sjf.toJsonString(user);
+String yaml = sjf.toYamlString(user);
+Properties props = sjf.toProperties(user);
 
-// POJO → JSON / YAML / Properties
-String json = sjf4j.toJsonString(user);
-String yaml = sjf4j.toYamlString(user);
-Properties props = sjf4j.toProperties(user);
-
-// Properties → POJO
-User restored = sjf4j.fromProperties(props, User.class);
+User restored = sjf.fromProperties(props, User.class);
 ```
 
-普通 POJO 不需要继承基类，也不必添加绑定注解。YAML 绑定需要 SnakeYAML 后端；JSON 和 Properties 可以使用内置实现。
-
-### 泛型与流 {#generic-types-and-streams}
-
-`TypeReference` 保留泛型目标类型信息。JSON 也支持直接读写流：
-
-```java
-List<User> users = sjf4j.fromJson(
-    json,
-    new TypeReference<List<User>>() {}
-);
-
-User user = sjf4j.fromJson(inputStream, User.class);
-sjf4j.toJson(outputStream, user);
-```
-
-JSON 输入可使用 `String`、`byte[]`、`Reader` 或 `InputStream`，输出可使用 `String`、`byte[]`、`Writer` 或 `OutputStream`。YAML 支持文本和字符流绑定；Java Properties 则使用 `Properties` 对象。
+普通 POJO 不需要继承基类或添加注解。JSON 和 Properties 有内置实现，YAML 需要 SnakeYAML 后端。`Sjf4j.global()` 返回共享默认实例，`Sjf4j.builder()` 用于独立配置。
 
 ## Compiled Binding {#compiled-binding}
 
-`@CompiledBinder` 在注解处理阶段生成针对目标类型的读取和写入方法。它与 Runtime Binding 使用同一套 Java 对象模型，生成代码针对声明的类型和所选后端进行专门优化。
+`@CompiledBinder` 在注解处理阶段生成 Java 实现。配置方式参阅 [Installation](/docs/installation)。
 
 ### 定义 Binder {#define-a-binder}
 
 ```java
-@CompiledBinder
-interface UserBinder {
+@CompiledBinder(backend = Backend.JACKSON2)
+public interface UserBinder {
     @Read User read(String json);
-    @Read User readBytes(byte[] json);
+    @Read List<User> readList(String json);
+    @Read User readStream(InputStream input);
 
     @Write String write(User user);
     @Write byte[] writeBytes(User user);
+    @Write void writeStream(User user, OutputStream output);
 }
 ```
+
+每个抽象绑定方法必须声明且仅声明 `@Read` 或 `@Write` 之一。
+
+| 操作 | 方法签名 |
+| --- | --- |
+| 读取 | 一个输入参数，返回类型不能为 void |
+| 写入文本或字节 | 一个值参数，返回 `String` 或 `byte[]` |
+| 写入流 | 第一个参数为值，第二个参数为 `Writer` 或 `OutputStream`，返回 `void` |
+
+读取输入支持 `String`、`byte[]`、`Reader` 和 `InputStream`。方法签名可以包含泛型容器，但 Binder 接口本身不能是泛型接口；继承的抽象方法必须解析为具体类型。
 
 ### 使用生成的实现 {#use-the-generated-implementation}
 
 ```java
 UserBinder binder = CompiledInstances.create(UserBinder.class);
 
-User user = binder.read(json);
-byte[] output = binder.writeBytes(user);
+User user = binder.read("{\"name\":\"Alice\",\"age\":30}");
+byte[] bytes = binder.writeBytes(user);
 ```
 
-生成类名为 `UserBinder_Impl`。读取方法也支持 `Reader` 和 `InputStream`；写入方法可将内容输出到 `Writer` 或 `OutputStream`。
+生成类名为 `UserBinder_Impl`。创建后即可复用。格式、后端及绑定策略在接口级别固定：
 
-每个 Compiled Binder 接口的格式和后端是固定的：
+| 注解属性 | 默认值 | 用途 |
+| --- | --- | --- |
+| `format` | `Format.JSON` | JSON 或 YAML |
+| `backend` | `Backend.AUTO` | 编译期选择后端 |
+| `includeNulls` | `true` | 写入值为 null 的 Object 成员 |
+| `exactNumbers` | `false` | 读取时保留动态数值的小数及指数精度 |
 
-- `@CompiledBinder(backend = Backend.JACKSON2)` 明确使用 Jackson 2 处理 JSON。
-- `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)` 使用 SnakeYAML 处理 YAML。
+对于 JSON，AUTO 按以下顺序选择编译类路径中第一个可用后端：Jackson 3、Jackson 2、Gson、Fastjson2、JSON-P、Simple。YAML 使用 Snake，可通过 `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)` 选择。Java Properties 仅支持 Runtime Binding。
 
-默认的 `Backend.AUTO` 在**编译期**选择可用后端，可能与运行时提供者的选择不同。Compiled Binding 支持 **JSON 和 YAML**；Java Properties 仅支持 Runtime Binding。
+Compiled Binding 针对单个值进行优化：即使某个属性需要动态解析或 Runtime fallback，其他已知属性仍可以使用直接生成的代码。静态已知的无效声明可能在注解处理阶段报错。参阅 [Compiled APIs](/docs/compiled#compilation-limits-and-fallback)。
 
-使用 `@CompiledBinder(includeNulls = false)` 设置默认忽略值为 null 的 Object 成员。单个方法可通过显式指定 `@Write(includeNulls = true)` 或 `@Write(includeNulls = false)` 覆盖这一策略。根节点的 null 值和 Array 中的 null 元素始终写出。
+## 泛型与容器 {#generic-types-and-streams}
 
-注解处理器配置与生成源码位置参阅 [Installation](/docs/installation) 和 [Compiled APIs](/docs/compiled)。
+非泛型目标使用 `Class<T>`，Runtime 泛型目标使用 `TypeReference<T>` 保留类型参数：
+
+```java
+List<User> users = sjf.fromJson(
+        "[{\"name\":\"Alice\",\"age\":30}]",
+        new TypeReference<List<User>>() {});
+
+Map<String, User> byId = sjf.fromJson(
+        "{\"u1\":{\"name\":\"Alice\",\"age\":30}}",
+        new TypeReference<Map<String, User>>() {});
+
+User[] array = sjf.fromJson(
+        "[{\"name\":\"Alice\"}]", User[].class);
+
+Object raw = sjf.fromJson("{\"names\":[\"Alice\",\"Bob\"]}");
+```
+
+非类型化读取使用默认结构模型（Map、List、标量和 null）。类型化读取递归绑定声明的元素或值类型；仅使用 `List.class` 不会构造 User 元素。Compiled 方法签名本身就包含声明的泛型信息。
+
+| Java 模型 | 绑定行为 |
+| --- | --- |
+| `Map<String,T>` | JSON Object，值绑定为 T |
+| `List<T>`、`Set<T>`、Java 数组 | JSON Array，元素绑定为 T 或数组元素类型 |
+| `JsonObject`、`JsonArray` | 显式 JSON 风格容器 |
+| POJO、Record | 声明的 Java 属性 |
+| JOJO（`JsonObject` 子类型） | 声明属性和可选的动态成员 |
+| JAJO（`JsonArray` 子类型） | Runtime Binding，可限制元素类型 |
+| Enum、逻辑值 | 标量或 Codec 定义的表示 |
+
+使用受支持且可构造的集合类型以及字符串 Map 键。Set 遵循 Java 集合语义，而非有序 List 语义。JAJO 目前不支持直接声明为 Compiled Binder 的读写类型，普通 `JsonArray` 则支持。通用对象模型参阅 [Modeling (OBNT)](/docs/modeling)。
 
 ## Java 对象绑定 {#object-binding}
 
-SJF4J 同时支持常规 Java 类型与可扩展的对象模型：
+### 属性发现 {#property-rules}
 
-| 模型 | 支持的表示 |
+`@NodeObject` 默认使用原始名称和 `PropertyStrategy.BEAN_FIELD`，优先选择 JavaBean 访问器，缺失时使用字段。读取 JSON 需要可写属性或 Creator 参数，写入 JSON 则使用可读属性。两个方向可以暴露不同的成员。
+
+| `PropertyStrategy` | 属性发现策略 |
 | --- | --- |
-| Java 对象 | POJO、Java record、通过构造器或工厂方法创建的对象 |
-| 集合 | `Map`、`List`、数组及受支持的集合 |
-| JSON 容器 | `JsonObject`、`JsonArray`、JOJO 和 JAJO |
-| 逻辑值 | 枚举、内置标量类型及自定义 `@NodeValue` 类型 |
-
-### 属性规则 {#property-rules}
-
-使用 `@NodeObject` 配置类型级规则，使用 `@NodeProperty` 配置单个属性：
+| `BEAN_ONLY` | 仅 JavaBean 属性 |
+| `FIELD_ONLY` | 仅字段属性 |
+| `BEAN_FIELD`（默认） | JavaBean 优先，字段补充 |
+| `FIELD_BEAN` | 字段优先，JavaBean 补充 |
 
 ```java
-@NodeObject(naming = NamingStrategy.SNAKE_CASE)
-class Account {
-    @NodeProperty(aliases = {"username"})
-    public String userName;
-
-    public String displayName;
+@NodeObject(propertyStrategy = PropertyStrategy.FIELD_ONLY)
+public class Account {
+    public String name;
 }
 ```
 
-这里 `userName` 和 `displayName` 分别绑定到 `user_name` 和 `display_name`；读取时也接受别名 `username`。
+普通 POJO 会跳过未声明的输入成员。Compiled Binding 要求选中的访问器和 Creator 可由生成的 Java 代码直接访问，不能假定 Runtime 的反射访问能力在 Compiled 中同样可用。
 
-如果需要更多控制，可以使用 `@NodeCreator` 指定构造器或工厂方法，并通过 `@NodeObject.propertyStrategy` 控制字段或 JavaBean 属性发现。JOJO 允许在类型化属性之外保留未声明的动态字段，并通过 `readDynamic` 和 `writeDynamic` 控制相关行为。
+### 命名与别名 {#naming-and-aliases}
 
-详见 [Modeling (OBNT)](/docs/modeling)。
+`@NodeObject(naming = ...)` 修改类型的默认 JSON 命名规则。`@NodeProperty` 可以覆盖主名称并指定额外的输入名称。
+
+```java
+@NodeObject(naming = NamingStrategy.SNAKE_CASE)
+public class Account {
+    @NodeProperty(value = "id", aliases = {"account_id"})
+    public String accountId;
+
+    public String displayName;
+}
+
+Account account = sjf.fromJson(
+        "{\"account_id\":\"a1\",\"display_name\":\"Alice\"}", Account.class);
+// account.accountId = "a1"
+// sjf.toJsonString(account) uses "id" and "display_name"
+```
+
+显式属性名称优先于命名策略。别名仅用于读取，不会额外写出。
+
+### 忽略属性 {#ignoring-properties}
+
+`@NodeIgnore` 将指定属性来源排除在属性发现之外。
+
+```java
+public class Credentials {
+    public String user;
+
+    @NodeIgnore
+    public String internalToken;
+}
+```
+
+| 注解位置 | 效果 |
+| --- | --- |
+| 字段 | 排除该字段来源 |
+| Getter | 不通过该 Getter 读取 Java 属性 |
+| Setter | 不通过该 Setter 写入 Java 属性 |
+| 类型 | 排除引用该类型的属性 |
+
+忽略 Getter 或 Setter 不一定会移除整个属性：其他符合条件的访问器或字段仍可能被选中。具体可选来源由 PropertyStrategy 决定。
+
+### 构造器与工厂方法 {#constructors-and-factories}
+
+使用 `@NodeCreator` 指定构造器或静态工厂方法，替代默认的无参构造过程，尤其适合不可变模型。
+
+```java
+public class Product {
+    public final String id;
+    public final int quantity;
+
+    @NodeCreator
+    public Product(@NodeProperty("id") String id,
+                   @NodeProperty("quantity") int quantity) {
+        this.id = id;
+        this.quantity = quantity;
+    }
+}
+
+Product product = sjf.fromJson(
+        "{\"id\":\"p1\",\"quantity\":2}", Product.class);
+```
+
+静态工厂方法还可以执行校验或规范化：
+
+```java
+public class ProductCode {
+    public final String code;
+
+    private ProductCode(String code) {
+        this.code = code;
+    }
+
+    @NodeCreator
+    public static ProductCode of(@NodeProperty("code") String code) {
+        if (code == null || code.isEmpty()) {
+            throw new IllegalArgumentException("code is required");
+        }
+        return new ProductCode(code);
+    }
+}
+
+ProductCode code = sjf.fromJson("{\"code\":\"P1\"}", ProductCode.class);
+```
+
+每个类型最多只能显式指定一个 Creator。参数按输入名称或别名匹配；建议使用 `@NodeProperty`，避免依赖编译保留的参数名称（Runtime 若依赖参数名发现，应使用 `-parameters` 编译）。Creator 参数优先于普通属性赋值，其他可写属性可以单独填充。
+
+Java Record 根据其组件值构造实例：
+
+```java
+public record Point(int x, int y) {}
+
+Point point = sjf.fromJson("{\"x\":3,\"y\":4}", Point.class);
+```
+
+Record 需要支持该特性的 Java 版本。即使类型没有可用于反序列化的 Creator，也可能通过可读属性完成序列化。
+
+### 动态属性 {#dynamic-properties}
+
+JOJO 可以同时保留声明属性和未声明的输入成员：
+
+```java
+public class Profile extends JsonObject {
+    public String name;
+}
+
+Profile profile = sjf.fromJson(
+        "{\"name\":\"Alice\",\"active\":true}", Profile.class);
+
+String name = profile.name;
+Boolean active = profile.getBoolean("active");
+profile.put("verified", true);
+
+String json = sjf.toJsonString(profile);
+```
+
+声明成员仍然是类型化属性。`active` 和 `verified` 等额外成员为动态成员；声明的只读属性不会因为无法赋值而变成动态成员。
+
+```java
+@NodeObject(readDynamic = false, writeDynamic = false)
+public class FixedProfile extends JsonObject {
+    public String name;
+}
+```
+
+两个配置默认均为 `true`。`readDynamic = false` 跳过未声明的输入成员，`writeDynamic = false` 在序列化时省略动态成员，但不会删除对象中的成员。两项配置彼此独立。
+
+对于专用数组类型，Runtime Binding 支持 JAJO：
+
+```java
+public class Labels extends JsonArray {
+    @Override
+    public Class<?> elementClass() {
+        return String.class;
+    }
+}
+
+Labels labels = sjf.fromJson("[\"java\",\"json\"]", Labels.class);
+```
+
+## Null 处理 {#null-handling}
+
+缺失的 Object 成员与显式 JSON null 是不同的输入。
+
+```java
+public class Settings {
+    public String theme = "light";
+    public int retries = 3;
+    public Integer timeout = 30;
+}
+
+Settings missing = sjf.fromJson("{}", Settings.class);
+// theme = "light", retries = 3, timeout = 30
+
+Settings explicit = sjf.fromJson(
+        "{\"theme\":null,\"timeout\":null}", Settings.class);
+// theme = null, retries = 3, timeout = null
+```
+
+| 读取情况 | 行为 |
+| --- | --- |
+| 缺失普通可写属性 | 保留初始化值 |
+| 引用类型属性显式为 null | 赋值为 Java null |
+| 基本类型属性显式为 null | 直接基本类型读取器不接受 |
+| 缺失 Creator 参数 | 基本类型使用 Java 默认值，引用类型为 null |
+| 引用类型目标的根 null | 返回 Java null |
+
+不要依赖其他 Creator 或 fallback 路径对基本类型 null 的转换行为；可为 null 的值应使用包装类型。Binding 不会自动强制必填属性，需要时可使用 Creator 校验或 [Validation](/docs/validating) 表达必填、非 null 等约束。
+
+### 写入 null {#writing-nulls}
+
+默认写出值为 null 的 Object 成员。Runtime Binding 在 `Sjf4j` 实例级别配置：
+
+```java
+Sjf4j compact = Sjf4j.builder().includeNulls(false).build();
+String json = compact.toJsonString(explicit);
+// Null theme and timeout members are omitted; retries remains 3.
+```
+
+Compiled Binding 在接口上配置：
+
+```java
+@CompiledBinder(includeNulls = false)
+public interface CompactBinder {
+    @Write String write(Settings settings);
+}
+```
+
+该策略作用于 Object 成员，包括 Map 条目与动态成员，而不影响根 null 或 Array 中的 null 元素。`@Write` 是标记注解；不同 Binder 接口可以声明不同策略。
+
+## 数值精度 {#numeric-precision}
+
+默认情况下，动态的小数及指数形式数值通常读取为浮点数。启用 `exactNumbers` 后，当目标为 `Object`、`Number` 或非类型化容器成员时，将这些数值保留为 `BigDecimal`。
+
+```java
+Sjf4j exact = Sjf4j.builder().exactNumbers(true).build();
+
+Number value = exact.fromJson("0.123456789123456789", Number.class);
+// BigDecimal("0.123456789123456789")
+
+BigDecimal typed = sjf.fromJson("0.123456789123456789", BigDecimal.class);
+```
+
+整数仍使用后端的整数类型。`double`、`long`、`BigDecimal` 等显式数值目标类型不受该配置影响。已知的十进制字段可直接使用 `BigDecimal`；当未知或嵌套数值也必须保留十进制精度时，启用 exactNumbers。
+
+```java
+@CompiledBinder(exactNumbers = true)
+public interface ExactBinder {
+    @Read Object read(String json);
+    @Read Map<String, Number> readMap(String json);
+}
+```
+
+Compiled 注解控制所有读取路径（包括 Runtime fallback），不受注入后端的 NodeConfig 影响。两种 API 的默认值均为 `false`。精确十进制解析可能增加内存分配及解析成本。
 
 ## 多态绑定 {#polymorphic-binding}
 
-`@OneOf` 在读取多态值时决定使用哪个具体子类型。Runtime 和 Compiled Binding 都支持以下三类选择方式。
+`@OneOf` 在读取多态值时选择具体子类型，支持按判别信息或 JSON 类型选择。Runtime 和 Compiled Binding 共享声明契约，但能否直接生成代码取决于后端及子类型。
 
 ### 按判别字段选择 {#discriminator-key}
 
-通过当前 JSON 对象中的字段选择子类型：
+通过当前 JSON Object 中的属性选择子类型：
 
 ```java
 @OneOf(discriminatorKey = "type", cases = {
@@ -148,12 +381,15 @@ class Logout extends Event {
     public String reason;
 }
 
-// {"type":"login","user":"Alice"} → Login
+Event event = sjf.fromJson("{\"type\":\"login\",\"user\":\"Alice\"}", Event.class);
+// event is a Login
 ```
+
+判别字段是输入中的字段；SJF4J 不会在写入时自动插入它。在本例中，继承的可写 `type` 属性会使 Compiled 读取在 OneOf 值处 fallback。
 
 ### 按判别路径选择 {#discriminator-path}
 
-判别信息嵌套在对象内部时，使用 `discriminatorPath`。JSONPath 相对于**待选择的值**求值：
+判别信息嵌套在对象内部时，使用 `discriminatorPath`。JSONPath 相对于待选择的值求值：
 
 ```java
 class Envelope {
@@ -164,8 +400,32 @@ class Envelope {
     public Event payload;
 }
 
-// {"payload":{"meta":{"kind":"login"},"user":"Alice"}} → Login
+Envelope envelope = sjf.fromJson(
+        "{\"payload\":{\"meta\":{\"kind\":\"login\"},\"user\":\"Alice\"}}", Envelope.class);
+// envelope.payload is a Login
 ```
+
+### 按父对象判别字段选择 {#parent-discriminator}
+
+在属性级别声明 OneOf 时，使用 `Scope.PARENT`，从同级属性而非当前值内部选择子类型：
+
+```java
+public class Message {
+    public String kind;
+
+    @OneOf(scope = OneOf.Scope.PARENT, discriminatorKey = "kind", cases = {
+        @OneOfCase(type = Login.class, when = "login"),
+        @OneOfCase(type = Logout.class, when = "logout")
+    })
+    public Event payload;
+}
+
+Message message = sjf.fromJson(
+        "{\"kind\":\"login\",\"payload\":{\"user\":\"Alice\"}}", Message.class);
+// message.payload is a Login
+```
+
+将同级判别字段声明为可读属性。当前 Runtime 流式实现每个类型最多支持一个 PARENT OneOf 字段及一个判别字段；Creator 参数及 Creator 绑定字段不支持 PARENT。
 
 ### 按 JSON 类型选择 {#json-type}
 
@@ -180,17 +440,36 @@ class ValueHolder {
     public Object value;
 }
 
-// {"value":"hello"} → String
-// {"value":42}      → Integer
+ValueHolder text = sjf.fromJson("{\"value\":\"hello\"}", ValueHolder.class);
+ValueHolder number = sjf.fromJson("{\"value\":42}", ValueHolder.class);
+// text.value is a String; number.value is an Integer
 ```
 
-对于字段，`scope = OneOf.Scope.PARENT` 可从包含该字段的父对象中读取 `discriminatorKey`，但不支持 `discriminatorPath`。`discriminatorKey` 与 `discriminatorPath` 不能同时使用；路径判别要求 `CURRENT` 作用域。
+字段判别与路径判别互斥；路径判别要求 `CURRENT` 作用域。不支持 `ROOT`。被选中的子类型不能再次声明类型级 OneOf，也不能包含直接的 PARENT OneOf 属性；但支持嵌套 CURRENT OneOf 属性（包括集合元素）。无法匹配时默认报错；`onNoMatch = OneOf.OnNoMatch.RETURN_NULL` 可返回 null。
 
-默认情况下，无法匹配的值会导致失败；可以指定 `onNoMatch = OneOf.OnNoMatch.RETURN_NULL` 返回 null。嵌套多态与创建器参数有额外限制，详见 [`@OneOf`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/annotation/node/OneOf.java)。
+### Compiled OneOf 支持范围 {#compiled-oneof-support}
+
+以下模式描述有效读取声明如何执行，而不是不同的公开 API。Direct 使用生成的代码，Dynamic 在生成代码控制下动态解析或缓冲数据，Fallback 将相关值或包含对象交给 Runtime。
+
+| 选择方式 | Jackson 2 | 其他后端 |
+| --- | --- | --- |
+| CURRENT + 已知且不同的 JSON 类型 | Direct 分派 | Direct 分派 |
+| CURRENT + 未知 JSON 形态 | Fallback：OneOf 值 | Fallback：OneOf 值 |
+| CURRENT + key，子类型符合条件，判别字段在首位 | Direct 分派 | Fallback：OneOf 值 |
+| CURRENT + key，子类型符合条件，判别字段不在首位 | Direct 分派 + Dynamic 缓冲前缀；复杂前缀值可能 fallback | Fallback：OneOf 值 |
+| CURRENT + key，子类型不符合直接生成条件 | Fallback：OneOf 值 | Fallback：OneOf 值 |
+| CURRENT + path | Fallback：OneOf 值 | Fallback：OneOf 值 |
+| PARENT 属性 | Fallback：包含对象 | Fallback：包含对象 |
+
+Jackson 2 优化的 key 路径要求普通 POJO 或 Record 可访问、Creator 可解析，且没有与判别字段冲突的可写属性或别名。String 类型的判别字段 Creator 参数可以获得支持。JOJO 候选及非 String 的判别字段 Creator 参数目前会 fallback。为了获得更好的直接读取性能，建议将判别字段放在输入对象首位；后续属性遵循各自的普通类型化读取策略。
+
+无效声明（如重复的已知 JSON 形态或判别值、不兼容的子类型、不受支持的作用域）在编译器分析到时会报错，而不是静默 fallback。前缀转换及其他 fallback 边界使用 Runtime 元数据，不继承接口局部扩展。
+
+写入时，符合条件的已映射实际类型可以使用直接生成的分支，其他情况使用 Runtime 序列化。读取的候选类型不是写入类型的白名单。如果后续读取需要判别字段，应确保输出包含该字段。
 
 ## ValueCodec {#value-codecs}
 
-SJF4J 内置了 `UUID`、`URI`、`Instant`、`LocalDate` 等常用值类型的编解码器。可以通过 `@NodeProperty` 自定义值的表示：
+SJF4J 内置 `UUID`、`URI`、`Instant`、`LocalDate` 等常用类型的 ValueCodec。使用 `@NodeProperty` 自定义值的表示：
 
 ```java
 class EventRecord {
@@ -202,17 +481,41 @@ class EventRecord {
 }
 ```
 
-使用 `@NodeValue` 或自定义 `ValueCodec<V, R>` 定义业务值类型。命名格式与 Runtime 注册参阅 [Value Codecs](/docs/value-codecs)。Compiled Binder 自动发现接口中的 Codec 和 ExternalNode 字段；[Runtime fallback](/docs/compiled#compilation-limits-and-fallback) 使用 Runtime 注册的扩展。
+使用 `@NodeValue` 或自定义 `ValueCodec<V, R>` 定义业务值类型。命名格式及 Runtime 注册参阅 [Value Codecs](/docs/value-codecs)。Compiled Binder 自动发现接口及其父接口中的 Codec 和 ExternalNode 字段。读取时，静态已知的局部 ExternalNode Adapter 可以构造受支持的可变节点；ExternalNode 写入交给 Runtime 序列化。局部声明不进行全局注册，[Runtime fallback](/docs/compiled#compilation-limits-and-fallback) 使用 Runtime 注册的扩展。
+
+## 流式绑定 {#stream-binding}
+
+Runtime 和 Compiled Binding 每次操作处理一个结构化文档。处理文件或网络内容时，可以直接读写流，无须生成中间 String 或字节数组。
+
+```java
+User loaded;
+try (InputStream input = Files.newInputStream(Paths.get("user.json"))) {
+    loaded = sjf.fromJson(input, User.class);
+}
+
+try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
+    sjf.toJson(output, loaded);
+    // Alternatively: binder.writeStream(loaded, output);
+}
+```
+
+| 格式 | Runtime 输入 | Runtime 输出 |
+| --- | --- | --- |
+| JSON | String、byte[]、Reader、InputStream | String、byte[]、Writer、OutputStream |
+| YAML | String、Reader | String、byte[]、Writer |
+| Properties | Properties | Properties |
+
+调用方提供的流及 Reader/Writer 由调用方负责关闭。Binding 会完成文档写入，并按后端要求 flush；可通过 try-with-resources 管理资源。字节流默认使用 UTF-8，除非后端覆盖相应工厂方法。JSON/YAML 的 Runtime 和 Compiled 绑定失败及 I/O 错误以非受检 `BindingException` 报告。应用代码自行打开或关闭文件仍可能抛出 `IOException`。
 
 ## 后端与流式处理 {#backends-and-streaming}
 
-SJF4J 的绑定语义独立于底层 JSON/YAML 库。后端提供流式 Parser 和 Generator，Java 对象的绑定行为由 SJF4J 负责。
+SJF4J 的绑定语义独立于底层 JSON/YAML 库。后端提供流式 Parser 和 Generator，Java 对象绑定行为由 SJF4J 负责。
 
-支持的第三方库、后端选择规则及[完整的后端扩展指南](/docs/backends#adding-a-backend)，参阅 [Backends & Formats](/docs/backends)。第三方内存 JSON 树的集成请参阅 [External Nodes](/docs/external-nodes)。
+支持的第三方库、后端选择规则及[完整的后端扩展指南](/docs/backends#adding-a-backend)，参阅 [Backends & Formats](/docs/backends)。第三方内存 JSON 树的集成参阅 [External Nodes](/docs/external-nodes)。
 
 ## 配置 {#configuration}
 
-使用 `Sjf4j.builder()` 配置实例，并注入原生后端。例如，启用 Jackson 2 流式解析器的注释支持：
+使用 `Sjf4j.builder()` 配置实例，并注入原生后端。例如启用 Jackson 2 流式 Parser 的注释支持：
 
 ```java
 JsonFactory factory = new JsonFactory()
@@ -225,11 +528,22 @@ Sjf4j sjf4j = Sjf4j.builder()
     .build();
 ```
 
-`JsonFactory` 控制 Jackson 流式 Parser 和 Generator 的配置。Binder 会复用并**原地调整**传入的工厂（包括字符集检测和自动关闭设置），因此应在构建 `Sjf4j` 实例之前完成配置。该设置不会修改 `Sjf4j.global()`。
+`JsonFactory` 控制 Jackson 流式 Parser 和 Generator 的配置。Binder 会复用并原地调整传入的工厂（包括字符集检测和自动关闭设置），因此应在构建 `Sjf4j` 实例前完成配置。该设置不会修改 `Sjf4j.global()`。
 
-### 绑定兼容性 {#binding-compatibility}
+### 配置 Compiled 后端 {#configure-a-compiled-backend}
 
-**SJF4J 有自己的绑定契约。** 即使底层使用第三方库的流式后端，它也**不是 Jackson Databind 或其他对象映射器的直接替代品**。
+要定制 **Compiled Binding** 的原生 Parser 和 Generator 配置，可在创建实现时传入与所选后端匹配的 Binder。例如使用 `Backend.JACKSON2`：
+
+```java
+UserBinder binder = CompiledInstances.create(
+    UserBinder.class, sjf4j.jsonBinder());
+```
+
+原生 Parser 和 Generator 的配置来自注入的后端。Compiled Binding 的绑定策略在编译期由注解确定。`includeNulls` 和 `exactNumbers` 应在接口上配置，而不是在注入的后端或单个方法上配置。
+
+## 绑定兼容性 {#binding-compatibility}
+
+**SJF4J 有自己的绑定契约。** 即使使用第三方库的流式后端，也不是 Jackson Databind 或其他对象映射器的直接替代品。
 
 SJF4J 只识别有限范围的第三方注解：
 
@@ -240,21 +554,12 @@ SJF4J 只识别有限范围的第三方注解：
 
 **Compiled Binding** 识别 Jackson 2 的 `@JsonProperty`、`@JsonAlias`、`@JsonCreator`；Jackson 3 的 `@JsonProperty`；以及 Fastjson2 的 `@JSONField(name)`。SJF4J 的 `@NodeProperty` 优先级更高。
 
-其他注解（例如 `@JsonIgnore`、`@JsonInclude`、`@JsonTypeInfo`）、`ObjectMapper` 模块及自定义 Jackson 序列化器不会被应用。替换已有 Mapper 之前，需要检查属性命名、null 处理、多态、值格式以及序列化往返结果。
-
-要定制 **Compiled Binding** 的原生 Parser 和 Generator 配置，可在创建实现时传入与所选后端匹配的 Binder。例如，使用 `Backend.JACKSON2` 时：
-
-```java
-UserBinder binder = CompiledInstances.create(
-    UserBinder.class, sjf4j.jsonBinder());
-```
-
-原生 Parser 和 Generator 的配置来自传入的后端。Compiled Binding 的绑定策略由注解在编译期确定。
+其他注解（如 `@JsonIgnore`、`@JsonInclude`、`@JsonTypeInfo`）、`ObjectMapper` 模块及自定义 Jackson 序列化器不会被应用。替换已有 Mapper 之前，需要检查属性命名、null 处理、多态、值格式及序列化往返结果。
 
 ## 性能 {#performance}
 
-Compiled Binding 为具体类型生成专用 Java 代码，减少运行时元数据查找和通用分派开销。实际性能取决于后端、对象模型与工作负载。
+Compiled Binding 针对具体类型生成专用 Java 代码，以减少 Runtime 元数据查找和通用分派开销。实际性能取决于后端、对象模型与工作负载。
 
-测试结果和方法参阅 [Binding on the JVM](/docs/benchmarks#data-binding-on-the-jvm) 和 [Binding on GraalVM Native Image](/docs/benchmarks#binding-on-graalvm-native-image)。
+测试结果及方法参阅 [Binding on the JVM](/docs/benchmarks#data-binding-on-the-jvm) 和 [Binding on GraalVM Native Image](/docs/benchmarks#binding-on-graalvm-native-image)。
 
 **API 参考（最新发布版本）：** [Sjf4j](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/Sjf4j.html) · [@CompiledBinder](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/binding/CompiledBinder.html) · [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html)
