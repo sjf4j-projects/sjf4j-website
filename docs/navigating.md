@@ -183,7 +183,7 @@ JSONPath is defined by [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535.html). 
 | `$[2:]` | Slice through the end | `$.users[2:]` |
 | `$[::2]` | Slice with positive step | `$.users[::2]` |
 | `$[::-1]` | Slice with negative step (reverse) | `$.users[::-1]` |
-| `$[?expression]` | Filter selector | `$.users[?@.active]` |
+| `$[?expression]` | Filter selector | `$.users[?@.active == true]` |
 
 Bracket unions can mix names, indexes, and slices, for example `$[1,'name',2:5]` when applied to a compatible container. Unions preserve selector order and may produce duplicate matches.
 
@@ -203,10 +203,10 @@ A filter selector `[?expression]` selects array elements or object members for w
 | `@.field` | Existence test in a Boolean context | `?@.email` |
 | `==`, `!=` | Equality / inequality | `?@.status == 'active'` |
 | `<`, `<=`, `>`, `>=` | Ordered comparisons | `?@.age >= 18` |
-| `&&` | Logical AND | `?@.active && @.age >= 18` |
-| `\|\|` | Logical OR | `?@.vip \|\| @.score >= 90` |
-| `!` | Logical NOT | `?!@.disabled` |
-| `( ... )` | Grouping | `?(@.age >= 18 \|\| @.vip) && @.active` |
+| `&&` | Logical AND | `?@.active == true && @.age >= 18` |
+| `\|\|` | Logical OR | `?@.vip == true \|\| @.score >= 90` |
+| `!` | Logical NOT | `?@.disabled == false` |
+| `( ... )` | Grouping | `?(@.age >= 18 \|\| @.vip == true) && @.active == true` |
 | `null`, `true`, `false` | Literal values | `?@.enabled == true` |
 | `'text'`, `"text"` | String literals | `?@.role == 'admin'` |
 | `42`, `-2.5` | Numeric literals | `?@.price < 42` |
@@ -216,7 +216,7 @@ The `?` appears inside the surrounding brackets; for example:
 
 ```java
 JsonPath.parse("$.users[?@.age >= 18]");
-JsonPath.parse("$.users[?(@.vip || @.age >= 18) && @.active]");
+JsonPath.parse("$.users[?(@.vip == true || @.age >= 18) && @.active == true]");
 JsonPath.parse("$.users[?@.age >= $.minimumAge]");
 JsonPath.parse("$.users[?match(@.name, 'A.*')]");
 ```
@@ -225,17 +225,34 @@ Logical precedence is `!`, then `&&`, then `||`. Parentheses make grouping expli
 
 **Missing is not null.** A missing path is distinct from a path that exists and contains `null`. Existence checks test whether a node is present, even if its value is null. Direct comparisons require singular operands, unless a terminal function reduces a multi-match input to a scalar.
 
+For example, the following queries distinguish presence, null and Boolean values:
+
+```java
+JsonArray users = JsonArray.of(
+        JsonObject.of("active", true),
+        JsonObject.of("active", false),
+        JsonObject.of("active", null),
+        new JsonObject());
+
+JsonPath.parse("$[?@.active]").find(users, Object.class).size();          // 3
+JsonPath.parse("$[?@.active == true]").find(users, Object.class).size();  // 1
+JsonPath.parse("$[?@.active == null]").find(users, Object.class).size();  // 1
+JsonPath.parse("$[?!@.active]").find(users, Object.class).size();         // 1
+```
+
+A Boolean property is not automatically tested for truth by a path expression. Compare it explicitly with true or false. The same existence rule applies to a readable declared POJO property whose value is null.
+
 #### Standard Functions (RFC 9535)
 
 | Function | Purpose | Example |
 | --- | --- | --- |
 | `length(value)` | Length of a string, array, or object | `length(@.name)` |
-| `count(nodes)` | Number of matched nodes | `count(@.tags[*])` |
+| `count(input)` | Size of the evaluated array-like input | `count(@.tags)` |
 | `match(text, pattern)` | Whole-string regex match | `match(@.name, 'A.*')` |
 | `search(text, pattern)` | Substring regex search | `search(@.name, 'Ann')` |
 | `value(nodes)` | Return the evaluated input value in SJF4J | `value(@.age)` |
 
-The standard function style above is used **inside filters**. SJF4J's current `value()` implementation returns its input unchanged rather than enforcing the RFC's singular-nodelist restriction. `match()` and `search()` use Java `Pattern` semantics, **not strict [RFC 9485 I-Regexp](https://www.rfc-editor.org/rfc/rfc9485.html)**. `match()` requires a full-string match; `search()` finds a matching substring.
+The standard function style above is used **inside filters**. SJF4J's functions receive evaluated values rather than RFC node-list objects. `count()` accepts an array-like value, and `value()` returns its input unchanged; these are not strictly RFC node-list semantics. `length()` uses Java string length (UTF-16 code units). `match()` and `search()` use Java `Pattern` semantics, **not strict [RFC 9485 I-Regexp](https://www.rfc-editor.org/rfc/rfc9485.html)**. `match()` requires a full-string match; `search()` finds a matching substring.
 
 All regex operations are guarded by default. See [Regex Safety](#regex-safety).
 
@@ -264,7 +281,7 @@ Regex literals accept `i` (case-insensitive), `m` (multiline), `s` (dotall), and
 | Function | Input / behavior | Example |
 | --- | --- | --- |
 | `length()` | String length or object/array size | `$.name.length()` |
-| `count()` | Size of an array-like result | `$.users[*].count()` |
+| `count()` | Size of an array-like result | `$.users.count()` |
 | `match(pattern)` | Whole-string Java regex match | `$.name.match('A.*')` |
 | `search(pattern)` | Substring Java regex search | `$.name.search('Ann')` |
 | `value()` | Return the input value | `$.name.value()` |
@@ -276,7 +293,7 @@ Regex literals accept `i` (case-insensitive), `m` (multiline), `s` (dotall), and
 | `first()` | First array element | `$.users.first()` |
 | `last()` | Last array element | `$.users.last()` |
 
-These functions operate on the matched input, which may be a single node or the list produced by a multi-match query. Their handling of missing, empty, and non-applicable inputs depends on the function. Use `eval()` to evaluate terminal functions; `find()` is intended for path matches rather than terminal function results.
+Use `eval()` or `evalAs()` for terminal functions. A single-location prefix passes the selected value to the function. A multi-match prefix passes the list when it has multiple matches, the selected value when it has one match, and returns null without calling the function when it has no matches. To count all matched nodes reliably, use `find(root, Object.class).size()`; to count the elements of an array, use `$.users.count()`. Numeric aggregations skip null elements, use double arithmetic, and may reject incompatible elements. An empty array sums to zero; `min()`, `max()`, `avg()` and `stddev()` return null when no numeric values are available.
 
 You can register a custom function with `FunctionRegistry`:
 
@@ -292,7 +309,7 @@ Integer result = JsonPath.parse("$.age.twice()")
         .eval(user, Integer.class);
 ```
 
-Registrations are global to the JVM; registering the same name replaces its existing function.
+Registrations are global to the JVM. Function names must be unique; registering an existing name fails. The callback receives the selected target and additional arguments; treat the argument array as read-only. The same function can be used in a filter, for example `$.users[?twice(@.age) >= 36]`.
 
 **Compiled placeholders** such as `$.friends[{index}].name` are a separate `@CompiledNavigator` feature. They are resolved from annotated method parameters and are not general-purpose runtime JSONPath variables.
 
@@ -343,11 +360,12 @@ RFC 6901 also defines a URI-fragment representation beginning with `#`. The `Jso
 JsonPath path = JsonPath.parse("/users/0/name");
 JsonPointer pointer = JsonPointer.parse("/users/0/name");
 
-String expr = pointer.toExpr();          // JSONPath expression
-String ptr = path.toPointerExpr();       // JSON Pointer expression
+String expr = path.toExpr();             // $.users[0].name
+String ptr = pointer.toExpr();           // /users/0/name
+String converted = JsonPath.parse("$.users[0].name").toPointerExpr();
 ```
 
-`JsonPath.parse()` recognizes slash-prefixed input as Pointer syntax. Conversion to a Pointer is only available for paths that identify a single location using representable name/index tokens; wildcard, filter, union, slice, and descendant selectors cannot be converted to a JSON Pointer.
+`JsonPath.parse()` recognizes slash-prefixed input as Pointer syntax. `JsonPath.toExpr()` produces JSONPath syntax; `JsonPointer.toExpr()` produces Pointer syntax. `toPointerExpr()` is limited to representable single-location paths. Wildcards, filters, unions, slices and descendants cannot be represented as a JSON Pointer. Remember that a numeric Pointer token can address an object key as well as an array index, whereas an ordinary JSONPath index selector addresses an array; converting syntax does not establish equivalence across every model.
 
 ## NodeStream
 
@@ -369,7 +387,7 @@ List<String> names = NodeStream.of(user)
 | `filter()`, `map()`, `distinct()`, `sorted()` | Standard stream-style transformations |
 | `toList()`, `count()`, `collect()` | Terminal operations |
 
-Each `NodeStream` wraps a single-use Java stream. Its terminal operation consumes the stream.
+Each `NodeStream` wraps a single-use Java stream. Its terminal operation consumes the stream. `NodeStream.of(list)` streams the elements of a List, while `NodeStream.of((Object) list)` treats the entire List as one root. Single-location operations preserve one result per input (including null for missing paths); `findByPath()` flattens matches and preserves present-null values. `evalByPath()` flattens List results and skips null evaluation results.
 
 ## Compiled Navigation
 
