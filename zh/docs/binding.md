@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "ee2519b2eeea953139801771644e360e7635bfbb"
+translationSourceSha: "13d562a24b707c646ee4a0b580330e30326a3716"
 ---
 
 # 数据绑定 {#binding}
@@ -715,53 +715,13 @@ SJF4J 的绑定语义独立于底层 JSON/YAML 库。后端提供流式 Parser �
 
 ### 配置 Runtime 后端 {#configure-a-runtime-backend}
 
-使用 `Sjf4j.builder()` 配置实例，并注入原生后端。例如启用 Jackson 2 流式 Parser 的注释支持：
+使用 `Sjf4j.builder().jsonProvider(...)` 或 `yamlProvider(...)` 独立配置原生 Parser 和 Generator 与 SJF4J Binding 选项。`Sjf4j.builder(existing)` 保留已有实例的 Provider 及配置，并允许按需调整。这不会修改 `Sjf4j.global()`。
 
-```java
-JsonFactory factory = new JsonFactory()
-    .enable(JsonParser.Feature.ALLOW_COMMENTS);
-
-Sjf4j sjf4j = Sjf4j.builder()
-    .jsonProvider(Jackson2BinderProvider.of(factory))
-    .includeNulls(false)
-    .valueFormat(Instant.class, "epochMillis")
-    .build();
-```
-
-`JsonFactory` 控制 Jackson 流式 Parser 和 Generator 的配置。Binder 会复用并原地调整传入的工厂（包括字符集检测和自动关闭设置），因此应在构建 `Sjf4j` 实例前完成配置。该设置不会修改 `Sjf4j.global()`。
-
-YAML 可通过 YAML Provider 独立配置：
-
-```java
-LoaderOptions loaderOptions = new LoaderOptions();
-DumperOptions dumperOptions = new DumperOptions();
-dumperOptions.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
-
-Sjf4j configured = Sjf4j.builder()
-        .yamlProvider(SnakeBinderProvider.of(loaderOptions, dumperOptions))
-        .build();
-
-String yaml = configured.toYamlString(user);
-```
-
-也可以通过 `Sjf4j.builder(existing)` 基于已有实例构建新实例，保留 Provider 及绑定配置，仅调整所需选项。
+Provider Factory 与配置示例参阅 [Backend Configuration](/docs/backends#backend-configuration)。
 
 ### 配置 Compiled 后端 {#configure-a-compiled-backend}
 
-要定制 **Compiled Binding** 的原生 Parser 和 Generator 配置，可在创建实现时传入与接口所选后端匹配的 Binder。注入后端专属配置时，应显式选择接口的后端，例如：
-
-```java
-@CompiledBinder(backend = Backend.JACKSON2)
-public interface CustomUserBinder {
-    @Read User read(String json);
-    @Write String write(User user);
-}
-
-CustomUserBinder binder = CompiledInstances.create(
-        CustomUserBinder.class, sjf4j.jsonBinder());
-```
-
-原生 Parser 和 Generator 的配置来自注入的后端。Compiled Binding 的绑定策略在编译期由注解确定。`includeNulls` 和 `exactNumbers` 应在接口上配置，而不是在注入的后端或单个方法上配置。
+向 `CompiledInstances.create(type, backendBinder)` 传入匹配的具体后端 Binder，即可定制原生 Parser 和 Generator 配置。`includeNulls`、`exactNumbers` 等 Compiled 选项仍由接口注解确定。参阅 [Compiled 后端配置示例](/docs/backends#configure-a-compiled-backend)。
 
 ## 绑定兼容性 {#binding-compatibility}
 
