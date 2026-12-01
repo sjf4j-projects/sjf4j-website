@@ -1,7 +1,7 @@
 ---
 title: "后端与数据格式"
 description: "选择并配置 JSON 与 YAML 后端，了解数据格式边界并接入自定义格式。"
-translationSourceSha: "66e41f608fc7ae0f04811a5579be2c03dfe1aa7a"
+translationSourceSha: "225224524de2e393f62e7fc752fe080e6373d0d2"
 ---
 
 # 后端与数据格式 {#backends-formats}
@@ -34,15 +34,21 @@ Maven 配置、后端库版本及其他模块详见 [Installation](/docs/install
 
 ## 后端选择 {#backend-selection}
 
-内置 JSON 后端的**默认优先级（从高到低）**为：
+**通过声明所需的 SJF4J 后端模块依赖来选择后端。** 例如，使用 Jackson 2 时引入 `sjf4j-backend-jackson2`。该模块会引入对应的原生库；仅在 Classpath 中存在 Jackson 本身，并不代表已安装 SJF4J Adapter。
 
-**Jackson 3 → Jackson 2 → Gson → Fastjson2 → JSON-P → Simple**
+- 未引入可选 JSON 后端模块：使用内置 Simple 后端。
+- 只引入一个可选 JSON 后端模块：默认使用该后端。
+- 引入多个可选 JSON 后端模块：显式指定后端，或采用默认优先级。
 
-**Runtime：** `new Sjf4j()` 通过 `ServiceLoader` 发现 `BinderProvider` 实现，并选择优先级最高的可用提供者。内置优先级分别为 Jackson 3（600）、Jackson 2（500）、Gson（400）、Fastjson2（300）和 JSON-P（200）；Simple 作为回退。适配器和原生库必须可用，JSON-P 还需要实现库。自定义提供者可以设定自己的优先级。也可以使用 `Sjf4j.builder().jsonProvider(...)` 显式选择。
+只有同时存在多个可用的内置可选 JSON 后端时，才需要考虑它们之间的优先级：
+
+Jackson 3 → Jackson 2 → Gson → Fastjson2 → JSON-P
+
+Runtime 通过 `ServiceLoader` 发现已安装的 Provider，并针对每种格式选择优先级最高的可用 Provider。自定义 Provider 可定义自己的优先级。没有可用的可选 Provider 时，JSON 使用 Simple 作为回退。`Backend.AUTO` 在编译期按照内置顺序从已安装的 Adapter 中选择。
 
 ### 选择 Runtime 后端 {#select-a-runtime-backend}
 
-自动选择是默认行为，并非强制要求。不同 Sjf4j 实例可以同时使用不同 Provider：
+只引入一个可选 JSON 后端模块时，无须额外配置。引入多个后端模块时，不同 Sjf4j 实例可以显式使用不同 Provider：
 
 ```java
 Sjf4j jackson = Sjf4j.builder()
@@ -70,7 +76,7 @@ Sjf4j simple = Sjf4j.builder()
 
 ### 选择 Compiled 后端 {#select-a-compiled-backend}
 
-`@CompiledBinder(backend = Backend.AUTO)` 使用相同的内置顺序，但在**编译类路径**上选择第一个可用后端，不考虑自定义 Runtime Provider。需要固定后端选择或定制原生配置时，应显式指定后端：
+将所需的后端模块加入编译类路径。默认的 `Backend.AUTO` 在该格式只有一个可用的可选后端时直接选择它；存在多个候选后端时才按内置优先级选择，不考虑自定义 Runtime Provider。使用多个 Adapter 或注入原生配置时，可显式指定后端：
 
 ```java
 @CompiledBinder(backend = Backend.JACKSON2)
