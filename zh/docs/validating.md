@@ -1,7 +1,7 @@
 ---
 title: "数据校验"
 description: "通过 Runtime 和 Compiled API 使用 JSON Schema 直接校验 Java 对象，管理 SchemaPlan 与本地 Schema 资源。"
-translationSourceSha: "49431beacd8b3ac35b37eecab18cbd39cb3fc1cb"
+translationSourceSha: "44f442860db891d61456d096552b6f9c241695e1"
 ---
 
 # 数据校验 {#validating}
@@ -597,7 +597,7 @@ ValidationResult result = diagnostics.validate(user);
 
 ### 自定义扩展 {#custom-extensions}
 
-Compiled Validator 自动发现接口及父接口中的扩展字段。例如，使用字符串表示校验业务标识类型：
+Compiled Validator 自动发现接口及父接口中的 ValueCodec、ExternalNode 与 RegexEngine 字段。例如，使用字符串表示校验业务标识类型：
 
 ```java
 public class OrderId {
