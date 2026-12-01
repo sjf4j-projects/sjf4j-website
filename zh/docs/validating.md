@@ -1,7 +1,7 @@
 ---
 title: "数据校验"
 description: "通过 Runtime 和 Compiled API 使用 JSON Schema 直接校验 Java 对象，管理 SchemaPlan 与本地 Schema 资源。"
-translationSourceSha: "7c113468fe4503784c0d8568fc4e5da7eeb2adbe"
+translationSourceSha: "d0047f2c0ac10c188c79d274c11e50015195173d"
 ---
 
 # 数据校验 {#validating}
@@ -10,7 +10,7 @@ SJF4J 使用 **JSON Schema** 直接校验 Java 对象，无须序列化或构建
 
 ## Runtime Validation {#runtime-validation}
 
-<a id="getting-started"></a>
+### 校验 Java 对象 {#getting-started}
 
 解析 Schema，构建可复用的 `SchemaPlan`，然后校验普通 Java 对象。例如，将以下 Schema 保存为 `src/main/resources/schemas/user.json`，供后续注解和 Compiled 示例使用：
 
