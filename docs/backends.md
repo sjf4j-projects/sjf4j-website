@@ -33,15 +33,21 @@ See [Installation](/docs/installation) for Maven, backend library versions, and 
 
 ## Backend Selection
 
-For the built-in JSON backends, the **default order (highest priority first)** is:
+**Choose a backend by declaring its SJF4J backend module as a dependency.** For example, add `sjf4j-backend-jackson2` to use Jackson 2. The module brings in its native library; having Jackson itself on the classpath does not install the SJF4J adapter.
 
-**Jackson 3 → Jackson 2 → Gson → Fastjson2 → JSON-P → Simple**
+- No optional JSON backend module: use the built-in Simple backend.
+- One optional JSON backend module: use that backend by default.
+- Multiple optional JSON backend modules: choose one explicitly or rely on the default priority order.
 
-**Runtime:** `new Sjf4j()` discovers `BinderProvider` implementations via `ServiceLoader` and selects the highest-priority available provider. The built-in priorities are Jackson 3 (600), Jackson 2 (500), Gson (400), Fastjson2 (300), and JSON-P (200); Simple is the fallback. Availability requires the adapter and native library, plus an implementation for JSON-P. Custom providers can define their own priority. Use `Sjf4j.builder().jsonProvider(...)` to select one explicitly.
+Only when multiple built-in optional JSON backends are available does their relative priority matter:
+
+Jackson 3 → Jackson 2 → Gson → Fastjson2 → JSON-P
+
+Runtime discovers installed providers through `ServiceLoader` and selects the highest-priority available provider for each format. Custom providers may define their own priority. Simple is the JSON fallback when no optional provider is available. `Backend.AUTO` applies the built-in order at compile time, among installed adapters.
 
 ### Select a Runtime backend {#select-a-runtime-backend}
 
-Automatic selection is a default, not a requirement. Different Sjf4j instances can use different providers at the same time:
+With a single optional JSON backend module, no additional configuration is needed. When multiple backend modules are installed, different Sjf4j instances can explicitly use different providers:
 
 ```java
 Sjf4j jackson = Sjf4j.builder()
@@ -69,7 +75,7 @@ Sjf4j simple = Sjf4j.builder()
 
 ### Select a Compiled backend {#select-a-compiled-backend}
 
-`@CompiledBinder(backend = Backend.AUTO)` uses the same built-in order, but selects the first usable backend on the **compilation classpath**. Custom Runtime providers are not considered. Specify a backend when reproducible selection or native configuration is required:
+Add the desired backend module to the compilation classpath. The default `Backend.AUTO` selects it when it is the only usable optional backend for the format; with multiple candidates it applies the built-in priority order. Custom Runtime providers are not considered. Specify a backend when using multiple adapters or injecting native configuration:
 
 ```java
 @CompiledBinder(backend = Backend.JACKSON2)
