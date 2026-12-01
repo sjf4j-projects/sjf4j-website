@@ -20,6 +20,7 @@ data.put("age", 30);
 
 UserDto dto = sjf.convert(data, UserDto.class);
 
+List<Map<String, Object>> rows = Collections.singletonList(data);
 List<UserDto> users = sjf.convert(
         rows, new TypeReference<List<UserDto>>() {});
 ```
@@ -54,6 +55,8 @@ class UserDto {
     public int age;
     public String displayName;
     public String city;
+
+    public UserDto() {}
 }
 
 @CompiledMapper
@@ -135,10 +138,14 @@ A plain name identifies a single property or key; `address.city` without a path 
 ```java
 class Profile {
     public String city;
+
+    public Profile() {}
 }
 
 class ProfileView {
     public Profile profile;
+
+    public ProfileView() {}
 }
 
 @CompiledMapper
@@ -176,7 +183,7 @@ interface SummaryMapper {
 }
 ```
 
-Unqualified source names resolve against the first source parameter. Use `parameter:property` or a qualified path such as `user:$.address.city` to select another source explicitly.
+Unqualified source names resolve against the first source parameter. Use `parameter:property` or a qualified path such as `user:$.address.city` to select a source explicitly.
 
 ## Computed Mapping
 
@@ -217,7 +224,10 @@ interface AddressMapper {
 @CompiledMapper(importing = AddressMapper.class)
 interface ProfileMapper {
     UserProfile toProfile(User user);
+}
 
+@CompiledMapper(importing = AddressMapper.class)
+interface NormalizedProfileMapper {
     @MappingOptions(converters = "this::normalized")
     UserProfile normalizedProfile(User user);
 
@@ -241,6 +251,8 @@ interface View {}
 
 class ViewImpl implements View {
     public String name;
+
+    public ViewImpl() {}
 }
 
 @CompiledMapper
@@ -401,7 +413,10 @@ Compiled mappers can be injected directly with SJF4J's Spring integration. A map
 
 ```java
 @CompiledMapper
-interface UserConverter extends Converter<User, UserDto> {}
+interface UserConverter extends Converter<User, UserDto> {
+    @Override
+    UserDto convert(User user);
+}
 ```
 
 See [Spring Integration](/docs/spring-integration#spring-converter).
