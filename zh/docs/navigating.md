@@ -1,12 +1,12 @@
 ---
 title: "对象导航"
 description: "使用 JSONPath、JSON Pointer、NodeStream 和 Compiled Navigation 查询、修改 Java 对象。"
-translationSourceSha: "d4eefc1c509519e641b73f3a36a3ddbe43f3fa88"
+translationSourceSha: "e2c28fcea9968fa817b637f4affbad04c65f8c85"
 ---
 
 # 对象导航 {#navigating}
 
-SJF4J 将 **JSONPath (RFC 9535)** 和 **JSON Pointer (RFC 6901)** 应用于普通 Java 对象。使用同一套 API 读取、查询、修改 POJO、JOJO、Map、List 以及受支持的原生 JSON 节点，**不必构建中间 JSON 树**。
+SJF4J 将 **JSONPath (RFC 9535)** 和 **JSON Pointer (RFC 6901)** 应用于普通 Java 对象。使用同一套 API 读取、查询、修改受支持的 OBNT 模型，无须构建中间 JSON 树。
 
 对于动态表达式，可以使用 Runtime Navigation；对于编译期已知的路径，可以使用 `@CompiledNavigator`。两者都基于 [OBNT (Object-Based Node Tree)](/docs/modeling)。
 
@@ -22,7 +22,7 @@ String city2 = path.get(map, String.class);
 String city3 = path.get(jsonObject, String.class);
 ```
 
-`JsonPath.parse()` 接受 JSONPath 表达式和以斜杠开头的 JSON Pointer。若要原样保留 Pointer 中的前后空白，请使用 `JsonPointer.parse()`。
+`JsonPath.parse()` 接受 JSONPath 表达式和以斜杠开头的 JSON Pointer。需要保留 Pointer 原始空白时使用 `JsonPointer.parse()`。固定表达式应解析一次，并在不同根对象之间复用解析后的路径。
 
 ## 查询 {#querying}
 
@@ -35,7 +35,7 @@ String city3 = path.get(jsonObject, String.class);
 | `getAs(root, Type.class)` | 宽松转换并读取单个值 | 转换后的值 |
 | `find(root, Type.class)` | 严格转换并收集匹配的位置 | `List<T>` |
 | `findAs(root, Type.class)` | 宽松转换并收集匹配值 | `List<T>` |
-| `eval(root)` | 求值，包括末尾函数 | 单值、列表或函数结果 |
+| `eval(root, Type.class)` / `evalAs(root, Type.class)` | 求值并转换路径值或末尾函数结果 | 指定类型的结果 |
 | `contains(root)` | 判断位置是否存在，即使值为 `null` | `boolean` |
 | `hasNonNull(root)` | 判断位置存在且值非 null | `boolean` |
 
@@ -48,49 +48,110 @@ List<String> names = JsonPath.parse("$.friends[*].name")
 List<String> adults = JsonPath.parse("$.friends[?@.age >= 18].name")
         .find(user, String.class);
 
-Integer count = JsonPath.parse("$.friends[*].count()")
+Integer count = JsonPath.parse("$.friends.count()")
         .eval(user, Integer.class);
 ```
 
-`get()` 和 `find()` 使用 SJF4J 严格转换；`getAs()` 和 `findAs()` 使用宽松转换。还提供 `getString()`、`getInt()` 等类型化 getter，以及 `getList()`、`getMap()` 等容器 getter。
+单位置 getter 与存在性检查定位单个位置。通配符、联合、切片、后代及过滤选择使用 `find()` 或 `findAs()`；末尾函数使用 `eval()` 或 `evalAs()`。单位置路径也可使用 `find()`。
 
-**缺失值与多个匹配结果：**
+### 类型化访问 {#typed-access}
 
-- `getNode()` 对缺失位置和显式 JSON null 都返回 `null`；要区分两者，请使用 `contains()`。
-- `find()` 总是返回列表；没有匹配时返回空列表，匹配到的 null 会被保留。
-- 对于非函数的多匹配路径，无类型参数的 `eval()` 返回列表，即使结果只有零个或一个元素；单位置路径返回值或 `null`。
-- `eval(root, Type.class)` 在目标类型不是集合时，可以解包仅包含一个元素的多匹配结果。末尾函数返回自己的结果类型。
+`get()`、`find()` 和 `eval()` 使用 SJF4J 严格转换；对应的 `As` 方法允许宽松转换。常见标量类型也提供专用 getter。例如文档将数字字段存为字符串时：
+
+```java
+JsonObject doc = JsonObject.of("age", "18");
+JsonPath age = JsonPath.parse("$.age");
+
+String text = age.getString(doc);    // "18"
+Integer number = age.getAsInt(doc);  // 18
+// age.getInt(doc) rejects the string value
+```
+
+单位置包含集合时，可使用 `getList(root, Element.class)` 或 `getMap(root, Value.class)`。宽松转换并不意味着忽略错误，不兼容的转换仍可能失败。共享转换语义参阅 [Modeling](/docs/modeling)。
+
+### 缺失值与结果形态 {#missing-values-and-result-shape}
+
+```java
+JsonObject doc = JsonObject.of("name", null);
+JsonPath name = JsonPath.parse("$.name");
+JsonPath age = JsonPath.parse("$.age");
+
+name.getNode(doc);             // null
+name.contains(doc);            // true
+name.hasNonNull(doc);          // false
+age.contains(doc);             // false
+age.getInt(doc, 0);             // 0
+name.find(doc, Object.class);  // [null]
+age.find(doc, Object.class);   // []
+```
+
+缺失位置和显式 null 在单位置读取时均返回 Java null。`contains()` 可区分两者；带默认值的 getter 在这两种情况下使用默认值，而不是在类型不兼容时使用默认值。`find()` 保留匹配到的 null，忽略缺失位置，始终返回列表。
+
+`eval()` 将求值结果转换为请求类型。非函数多匹配路径在转换前产生列表；当目标不是集合或数组时，单元素列表可以被解包。若需要始终保留匹配数量，即使只有一个匹配，也应使用 `find()`。末尾函数具有自己的结果语义，参阅 [SJF4J 扩展](#sjf4j-extensions)。
 
 ## 修改 {#mutating}
 
-使用 `JsonPath` 原地修改对象图：
-
-```java
-JsonPath.parse("$.name").put(user, "Alice");
-
-JsonPath.parse("$.settings.theme")
-        .ensurePut(user, "dark");
-
-JsonPath.parse("$.settings.language")
-        .ensurePutIfAbsent(user, "en");
-
-JsonPath.parse("$.tags[+]").put(user, "java");
-```
+路径写入原地修改现有根对象图，不替换根对象引用。
 
 | 方法 | 行为 |
 | --- | --- |
-| `put()` | 最终父节点存在时写入；替换已有值或在列表末尾追加 |
-| `putIfParentPresent()` | 最终父节点不存在时跳过写入 |
-| `ensurePut()` | 创建缺失的中间容器后写入 |
+| `put()` | 最终父节点存在时写入，否则失败 |
+| `putIfParentPresent()` | 最终父节点缺失或为 null 时跳过写入 |
+| `ensurePut()` | 创建缺失的中间容器并写入 |
 | `ensurePutIfAbsent()` | 按需创建容器，仅在目标缺失或为 null 时写入 |
-| `compute()` | 通过回调更新匹配位置 |
-| `add()` | 按 JSON Patch 语义插入，数组后续元素右移 |
+| `compute()` | 为每个匹配的父节点计算写入值 |
+| `add()` | 新增或覆盖对象成员，或插入数组元素 |
 | `replace()` | 仅替换已经存在的目标 |
-| `removeIfPresent()` | 目标存在时删除 |
+| `removeIfPresent()` | 删除可移除的成员或元素 |
 
-`put()` 不会创建缺失的父节点，`ensurePut()` 则会创建。对于 List 下标，`put()` 会替换已有元素，或在下标等于列表长度时追加；`add()` 则是插入。`ensurePutIfAbsent()` 将缺失与 null 都视为不存在，不会覆盖已有的非 null 值。
+### 创建缺失的容器 {#creating-missing-containers}
 
-能否创建中间节点取决于涉及的 Java 类型。普通 POJO 无法凭空添加未定义属性，固定长度的 Java 数组也不能自动扩容。
+```java
+JsonObject doc = new JsonObject();
+
+JsonPath.parse("$.settings.theme").ensurePut(doc, "dark");
+JsonPath.parse("$.settings.language").ensurePutIfAbsent(doc, "en");
+JsonPath.parse("$.settings.language").ensurePutIfAbsent(doc, "zh");
+// language remains "en"
+
+JsonPath.parse("$.tags[+]").ensurePut(doc, "java");
+JsonPath.parse("$.tags[+]").put(doc, "json");
+// tags: ["java", "json"]
+```
+
+`put()` 不创建父节点，`ensurePut()` 则会创建。中间值缺失或为 null 时，可以根据 Java 声明类型和后续选择器创建容器。普通 POJO 属性必须可写，具体中间类型必须能够构造。根对象必须已存在，固定长度的 Java 数组不能扩容。
+
+`ensurePutIfAbsent()` 将缺失与 null 视为不存在。已有非 null 值时不写入，并返回该值。追加选择器始终执行追加。
+
+### 替换、插入与删除 {#replacing-inserting-and-removing}
+
+```java
+JsonArray tags = JsonArray.of("java", "json");
+
+JsonPath.parse("$[0]").put(tags, "jvm");
+// ["jvm", "json"]
+
+JsonPath.parse("$[0]").add(tags, "data");
+// ["data", "jvm", "json"]
+
+JsonPath.parse("$[-1]").removeIfPresent(tags);
+// ["data", "jvm"]
+```
+
+对 List 类容器，`put()` 替换已有元素，或在下标等于长度时追加。`add()` 插入元素并将后续元素右移，不支持稀疏下标。`replace()` 要求位置已存在，包括值为 null 的位置。`removeIfPresent()` 跳过缺失的父节点及可移除但不存在的对象成员；数组下标越界仍可能失败。
+
+声明的 POJO 属性不能删除；将可空属性设置为 null 是写入，不是删除。Java 数组只允许范围内替换，不支持插入或删除。Set 类容器不支持按位置插入或删除。模型修改规则参阅 [Modeling](/docs/modeling)。
+
+带返回值的写入方法在目标支持时返回旧值。追加位置与普通 Runtime POJO 写入返回 null。因此，返回 null 不代表写入被跳过。
+
+### 更新多个位置 {#updating-multiple-locations}
+
+```java
+int changed = JsonPath.parse("$.friends[*].age")
+        .compute(user, (parent, current) -> Nodes.toInt(current) + 1);
+```
+
+`compute()` 回调接收匹配到的父节点与当前值，并将计算结果写回最终成员或下标；追加位置的当前值为 null。可以在最后的名称、下标或追加选择器之前使用通配符、联合、切片、后代或过滤选择器定位多个父节点。最终选择器本身不能是通配符或过滤器。返回值为写入次数，而非旧值集合。不会创建中间容器。
 
 需要对整个补丁文档执行 RFC 6902 操作时，参阅 [Patching](/docs/patching)。
 
