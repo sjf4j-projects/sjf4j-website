@@ -239,6 +239,10 @@ public final class Document {
 }
 ```
 
+The following complete implementation is available when needed; the factory, traversal and mutation contracts are described above.
+
+::: details Complete DocumentNode implementation
+
 ```java
 // DocumentNode.java
 package com.example.sjf4j;
@@ -372,6 +376,8 @@ public final class DocumentNode implements ExternalNode<Document, Object> {
     }
 }
 ```
+
+:::
 
 Here the native model stores Java null directly, so presence is determined by `containsKey()`, not by the retrieved value. Its children are ordinary OBNT values; all scalar and array operations on Document itself remain unsupported. Nested Maps, Lists and other registered node types can still be traversed through their own representations. The recursive copy uses Runtime registrations for children.
 

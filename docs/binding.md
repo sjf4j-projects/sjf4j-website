@@ -42,7 +42,10 @@ The typed read methods accept a class or a `TypeReference`. Omit the target type
 Object data = sjf.fromJson("{\"name\":\"Alice\",\"age\":30}");
 JsonObject object = sjf.fromJson("{\"name\":\"Alice\"}", JsonObject.class);
 
-User fromYaml = sjf.fromYaml("name: Alice\nage: 30\n", User.class);
+User fromYaml = sjf.fromYaml("""
+        name: Alice
+        age: 30
+        """, User.class);
 String yaml = sjf.toYamlString(fromYaml);
 ```
 
@@ -135,7 +138,10 @@ public interface UserYaml {
 }
 
 UserYaml yamlBinder = CompiledInstances.create(UserYaml.class);
-User user = yamlBinder.read("name: Alice\nage: 30\n");
+User user = yamlBinder.read("""
+        name: Alice
+        age: 30
+        """);
 String yaml = yamlBinder.write(user);
 ```
 
@@ -545,8 +551,11 @@ public class Envelope {
     public Event payload;
 }
 
-Envelope envelope = sjf.fromJson(
-        "{\"payload\":{\"meta\":{\"kind\":\"login\"},\"user\":\"Alice\"}}", Envelope.class);
+Envelope envelope = sjf.fromJson("""
+        {
+          "payload": {"meta": {"kind": "login"}, "user": "Alice"}
+        }
+        """, Envelope.class);
 // envelope.payload is a Login
 ```
 
@@ -715,53 +724,13 @@ See [Backends & Formats](/docs/backends) for supported libraries, selection rule
 
 ### Configure a runtime backend
 
-Use `Sjf4j.builder()` to configure an instance and inject a native backend. For example, enable comments in Jackson 2's streaming parser:
+Use `Sjf4j.builder().jsonProvider(...)` or `yamlProvider(...)` to configure the native parser and generator independently of SJF4J binding settings. `Sjf4j.builder(existing)` retains an existing instance's providers and settings while allowing selected changes. This does not modify `Sjf4j.global()`.
 
-```java
-JsonFactory factory = new JsonFactory()
-    .enable(JsonParser.Feature.ALLOW_COMMENTS);
-
-Sjf4j sjf4j = Sjf4j.builder()
-    .jsonProvider(Jackson2BinderProvider.of(factory))
-    .includeNulls(false)
-    .valueFormat(Instant.class, "epochMillis")
-    .build();
-```
-
-`JsonFactory` controls Jackson's streaming parser and generator settings. The supplied factory is reused and adjusted in place by the binder (including charset detection and auto-close settings), so configure it before building the `Sjf4j` instance. This configuration does not change `Sjf4j.global()`.
-
-Configure YAML independently with a YAML provider:
-
-```java
-LoaderOptions loaderOptions = new LoaderOptions();
-DumperOptions dumperOptions = new DumperOptions();
-dumperOptions.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
-
-Sjf4j configured = Sjf4j.builder()
-        .yamlProvider(SnakeBinderProvider.of(loaderOptions, dumperOptions))
-        .build();
-
-String yaml = configured.toYamlString(user);
-```
-
-A builder can also be initialized from an existing instance using `Sjf4j.builder(existing)` to retain its providers and binding settings while changing only selected options.
+See [Backend Configuration](/docs/backends#backend-configuration) for provider factories and configuration examples.
 
 ### Configure a compiled backend
 
-To customize native parser and generator settings in **Compiled Binding**, pass a binder matching the interface's selected backend when creating the implementation. Explicitly choose a backend for the interface when injecting backend-specific settings, for example:
-
-```java
-@CompiledBinder(backend = Backend.JACKSON2)
-public interface CustomUserBinder {
-    @Read User read(String json);
-    @Write String write(User user);
-}
-
-CustomUserBinder binder = CompiledInstances.create(
-        CustomUserBinder.class, sjf4j.jsonBinder());
-```
-
-Native parser and generator settings come from the supplied backend. Compiled binding policies are defined by the binding annotations at compile time. Use `includeNulls` and `exactNumbers` on the interface, not on the injected backend or individual methods.
+Pass a concrete, matching backend Binder to `CompiledInstances.create(type, backendBinder)` to customize native parser and generator settings. Compiled options such as `includeNulls` and `exactNumbers` remain fixed by the interface annotation. See the [Compiled backend configuration example](/docs/backends#configure-a-compiled-backend).
 
 ## Binding Compatibility
 

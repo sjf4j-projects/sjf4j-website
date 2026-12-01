@@ -1,7 +1,7 @@
 ---
 title: "对象模型（OBNT）"
 description: "了解 SJF4J 的 OBNT 对象模型、Java 类型表示、节点操作及扩展方式。"
-translationSourceSha: "3e1a5944c835e04bda47409dc1a004ec58d0f8a6"
+translationSourceSha: "22f9af03f5458a97bdab11e23173aa9467edbc51"
 ---
 
 # OBNT (Object-Based Node Tree)
@@ -105,9 +105,13 @@ public class User extends JsonObject {
     public List<User> friends;
 }
 
-String json = "{\"name\":\"Alice\",\"friends\":["
-        + "{\"name\":\"Bill\",\"active\":true},"
-        + "{\"name\":\"Cindy\"}],\"age\":18}";
+String json = """
+        {
+          "name": "Alice",
+          "friends": [{"name": "Bill", "active": true}, {"name": "Cindy"}],
+          "age": 18
+        }
+        """;
 User user = new Sjf4j().fromJson(json, User.class);
 
 String name = user.name;                // Declared property

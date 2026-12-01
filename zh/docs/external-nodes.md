@@ -1,7 +1,7 @@
 ---
 title: "External Nodes"
 description: "直接操作原生 JSON 树，并通过自定义 ExternalNode 适配器扩展 SJF4J。"
-translationSourceSha: "77ffa8ebded3e41da9570a331fbcb438ffac94d0"
+translationSourceSha: "cb6b68ae17de45b1a51dd27fed6de3ce423735b8"
 ---
 
 # External Nodes {#external-nodes}
@@ -240,6 +240,10 @@ public final class Document {
 }
 ```
 
+需要实现 Adapter 时可展开以下完整示例；Factory、遍历与修改契约见上一节。
+
+::: details 完整 DocumentNode 实现
+
 ```java
 // DocumentNode.java
 package com.example.sjf4j;
@@ -373,6 +377,8 @@ public final class DocumentNode implements ExternalNode<Document, Object> {
     }
 }
 ```
+
+:::
 
 此处原生模型直接存储 Java null，因此存在性由 `containsKey()` 判定，而非由读取值决定。子节点是普通 OBNT 值；Document 自身的标量及 Array 操作仍不受支持。嵌套 Map、List 及其他已注册节点类型仍可通过自身表示遍历。递归复制使用子节点的 Runtime 注册配置。
 

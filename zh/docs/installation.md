@@ -1,12 +1,12 @@
 ---
 title: "安装指南"
 description: "使用 Gradle 或 Maven 安装 SJF4J，选择所需模块和后端，并启用 Compiled API。"
-translationSourceSha: "933eda7256eb3164d3eb1b10994c95dea502806b"
+translationSourceSha: "6c0b8f82b5722e10763e33952b8a4dcdb37ed903"
 ---
 
 # 安装指南 {#installation}
 
-SJF4J 支持 **Java 8+**。部分后端所依赖的第三方库可能要求更高的 Java 版本。
+SJF4J 支持 **Java 8+**。部分后端所依赖的第三方库可能要求更高的 Java 版本。文档示例按需使用较新的 Java 语法，例如 Text Block（Java 15+）。
 
 将示例中的 `{version}` 替换为 [![Maven Central 最新版本](https://img.shields.io/maven-central/v/org.sjf4j/sjf4j-core)](https://central.sonatype.com/artifact/org.sjf4j/sjf4j-core)。
 
