@@ -730,65 +730,7 @@ public interface RegexValidator {
 
 Use unguarded JDK engines only for trusted patterns. Attach `guardedBy(RegexGuard.DEFAULT)` or a custom `RegexGuard`, which must throw `RegexRejectedException` on rejection.
 
-**Example: RE2/J.** [RE2/J](https://github.com/google/re2j) provides linear-time regex matching. Add it to your application:
-
-```kotlin
-implementation("com.google.re2j:re2j:1.8")
-```
-
-```java
-import com.google.re2j.Pattern;
-import com.google.re2j.PatternSyntaxException;
-import org.sjf4j.exception.RegexCompileException;
-import org.sjf4j.regex.Regex;
-import org.sjf4j.regex.RegexEngine;
-
-/** Example adapter for RE2/J's regex dialect; not a complete ECMA-262 engine. */
-public final class Re2jRegexEngine implements RegexEngine {
-
-    @Override
-    public Regex create(String expression, int flags) {
-        int translated = translateFlags(flags);
-        final Pattern pattern;
-        try {
-            pattern = Pattern.compile(expression, translated);
-        } catch (PatternSyntaxException e) {
-            throw new RegexCompileException(e.getMessage(), e);
-        }
-        return new Regex() {
-            @Override
-            public boolean matches(String input) {
-                return pattern.matcher(input).matches();
-            }
-
-            @Override
-            public boolean find(String input) {
-                return pattern.matcher(input).find();
-            }
-        };
-    }
-
-    private static int translateFlags(int flags) {
-        int supported = java.util.regex.Pattern.CASE_INSENSITIVE
-                | java.util.regex.Pattern.MULTILINE | java.util.regex.Pattern.DOTALL;
-        if ((flags & ~supported) != 0) {
-            throw new RegexCompileException("Unsupported regex flags: " + (flags & ~supported));
-        }
-        int translated = 0;
-        if ((flags & java.util.regex.Pattern.CASE_INSENSITIVE) != 0)
-            translated |= Pattern.CASE_INSENSITIVE;
-        if ((flags & java.util.regex.Pattern.MULTILINE) != 0)
-            translated |= Pattern.MULTILINE;
-        if ((flags & java.util.regex.Pattern.DOTALL) != 0)
-            translated |= Pattern.DOTALL;
-        return translated;
-    }
-}
-```
-
-Use `new Re2jRegexEngine()` in either configuration above. The adapter translates `CASE_INSENSITIVE`, `MULTILINE` and `DOTALL`, rejecting other flags. RE2/J lacks backreferences and lookaround and differs from JDK and ECMA-262; unsupported syntax never falls back to JDK.
-
-See the complete [RE2/J adapter](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) and [integration tests](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java) in Testbench. RE2/J is not a production dependency of SJF4J.
+**Example: RE2/J.** For linear-time matching with a different regex dialect, add [RE2/J](https://github.com/google/re2j) and implement `RegexEngine`. Use the [RE2/J adapter](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngine.java) in either configuration above. It translates supported flags and rejects unsupported syntax without falling back to JDK. RE2/J does not support backreferences or lookaround and is not a complete ECMA-262 engine. See the [integration tests](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-testbench/src/test/java/org/sjf4j/testbench/regex/Re2jRegexEngineTest.java). RE2/J is not a SJF4J dependency.
 
 ## Compliance and Performance
 
