@@ -179,12 +179,13 @@ Generated code can reference interface-local extensions directly. These declarat
 For example, use the same codec field in both scopes when necessary:
 
 ```java
-// Available to OrderBinder through AppExtensions:
-OrderBinder binder = CompiledInstances.create(OrderBinder.class);
-
-// Separately, during Runtime application initialization:
+// Only if Runtime operations also need this codec:
 ValueRegistry.register(AppExtensions.MONEY, "", false);
+
 Sjf4j sjf = new Sjf4j();
+
+// The compiled declaration is inherited independently:
+OrderBinder binder = CompiledInstances.create(OrderBinder.class);
 ```
 
 A statically typed operation uses the model and extensions visible to its Compiled interface. Unknown values (for example, a property declared as Object) and operations delegated to general Runtime APIs use Runtime metadata. Thus a codec registered only at runtime does not automatically turn a statically compiled POJO into a logical Value Node. The inverse is also true: a local codec or adapter does not become available to unrelated Runtime operations.
@@ -201,7 +202,7 @@ Fallback is capability-specific, not a universal switch:
 
 | Compiled API | Runtime delegation |
 | --- | --- |
-| Binder | May delegate selected values or containing objects to Runtime binding |
+| Binder | May delegate values or containing objects (including the root) to Runtime binding |
 | Mapper | May use Runtime conversion for selected values; no whole-method fallback option |
 | JDBC Mapper | May use Runtime conversion for selected columns; no general row-mapper fallback |
 | Navigator | `fallback = true` permits unsupported find predicates to use Runtime evaluation; traversal remains generated |
