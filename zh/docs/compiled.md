@@ -1,7 +1,7 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "0dfbbda2e7180312bcf933212fa9d3ef3f414731"
+translationSourceSha: "04496295585d4f4a81259b4e5803367d8b1e592e"
 ---
 
 # Compiled APIs {#compiled-apis}
@@ -180,12 +180,13 @@ interface OrderBinder extends AppExtensions {
 需要时，可在两个作用域复用同一 Codec 字段：
 
 ```java
-// Available to OrderBinder through AppExtensions:
-OrderBinder binder = CompiledInstances.create(OrderBinder.class);
-
-// Separately, during Runtime application initialization:
+// Only if Runtime operations also need this codec:
 ValueRegistry.register(AppExtensions.MONEY, "", false);
+
 Sjf4j sjf = new Sjf4j();
+
+// The compiled declaration is inherited independently:
+OrderBinder binder = CompiledInstances.create(OrderBinder.class);
 ```
 
 静态类型操作使用当前 Compiled 接口可见的模型和扩展。未知值（例如声明为 Object 的属性）以及委托给通用 Runtime API 的操作使用 Runtime 元数据。因此仅在 Runtime 注册的 Codec 不会自动将静态编译的 POJO 变成逻辑 Value Node。反过来也一样：局部 Codec 或 Adapter 不会自动提供给无关 Runtime 操作。
@@ -202,7 +203,7 @@ Fallback 针对具体能力，而非全局开关：
 
 | Compiled API | Runtime 委托 |
 | --- | --- |
-| Binder | 可将部分值或包含该值的对象交给 Runtime Binding |
+| Binder | 可将部分值或包含该值的对象（包括根对象）交给 Runtime Binding |
 | Mapper | 可对部分值使用 Runtime 转换；无整方法 Fallback 选项 |
 | JDBC Mapper | 可对部分列使用 Runtime 转换；无通用 Row Mapper Fallback |
 | Navigator | `fallback = true` 允许不支持的 Find 谓词使用 Runtime 求值；遍历仍由生成代码完成 |
