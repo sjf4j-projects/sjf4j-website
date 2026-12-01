@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "e9b13d1a8cc3a241b2e316e5c7080bfb62de58f0"
+translationSourceSha: "ba947517cd8b83b4228559a224900c2e51f217ae"
 ---
 
 # 数据绑定 {#binding}
@@ -665,7 +665,7 @@ Instant time = timestamps.fromJson("0", Instant.class);
 String raw = timestamps.toJsonString(time); // 0
 ```
 
-使用 `@NodeValue` 或自定义 `ValueCodec<V, R>` 定义业务值类型。Runtime Codec 在应用启动时注册。Compiled Binder 可以直接在接口上声明 Codec 字段，也可以从父接口继承。局部声明不进行全局注册，[Runtime fallback](/docs/compiled#compilation-limits-and-fallback) 使用 Runtime 注册的扩展。格式选择和自定义 Codec 示例参阅 [Value Codecs](/docs/value-codecs)，原生 JSON 树模型参阅 [External Nodes](/docs/external-nodes)。
+使用 `@NodeValue` 或自定义 `ValueCodec<V, R>` 定义业务值类型。Runtime Codec 在应用启动时注册。Compiled Binder 可以直接在接口上声明 Codec 字段，也可以从父接口继承。局部声明不进行全局注册，[Runtime fallback](/docs/compiled#compilation-limits-and-fallback) 使用 Runtime 注册的扩展。格式选择和自定义 Codec 示例参阅 [Value Codecs](/docs/value-codecs)。
 
 ## 流式绑定 {#stream-binding}
 
@@ -711,7 +711,7 @@ try {
 
 SJF4J 的绑定语义独立于底层 JSON/YAML 库。后端提供流式 Parser 和 Generator，Java 对象绑定行为由 SJF4J 负责。
 
-支持的第三方库、后端选择规则及[完整的后端扩展指南](/docs/backends#adding-a-backend)，参阅 [Backends & Formats](/docs/backends)。第三方内存 JSON 树的集成参阅 [External Nodes](/docs/external-nodes)。
+支持的第三方库、后端选择规则及[完整的后端扩展指南](/docs/backends#adding-a-backend)，参阅 [Backends & Formats](/docs/backends)。
 
 ### 配置 Runtime 后端 {#configure-a-runtime-backend}
 
