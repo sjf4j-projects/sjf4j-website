@@ -121,7 +121,7 @@ The generated implementation is named `UserBinder_Impl`. Create it once and reus
 | `includeNulls` | `true` | Include null-valued object members on writes |
 | `exactNumbers` | `false` | Preserve generic decimal/exponent numbers on reads |
 
-For JSON, AUTO selects the first usable backend on the compilation classpath: Jackson 3, Jackson 2, Gson, Fastjson2, JSON-P, Simple. YAML uses Snake; select it with `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)`. Java Properties is runtime-only.
+For JSON, add the desired `sjf4j-backend-*` module as a dependency. With a single optional JSON adapter, `Backend.AUTO` selects it at compile time; with none, it uses Simple. With multiple adapters, specify the backend or rely on the [default priority order](/docs/backends#backend-selection). For YAML, add `sjf4j-backend-snake` and use `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)`. Java Properties is Runtime-only.
 
 ### Bind YAML
 
