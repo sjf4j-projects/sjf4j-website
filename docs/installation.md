@@ -163,7 +163,7 @@ public class AppConfig {
 
 ### Spring Boot
 
-For **Spring Boot 3.x**, use the Starter. It enables the same integration automatically; no `@EnableSjf4j` annotation is required.
+For **Spring Boot 3.x with Spring Framework 6.2+**, use the Starter. It enables the same integration automatically; no `@EnableSjf4j` annotation is required.
 
 ::: code-group
 
