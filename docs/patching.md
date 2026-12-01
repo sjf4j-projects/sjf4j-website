@@ -13,7 +13,7 @@ SJF4J applies patches directly to Java object graphs without serializing them. C
 | [JSON Merge Patch (RFC 7396)](https://www.rfc-editor.org/rfc/rfc7396) | Partial object updates and member deletion | `Patches.mergePatch()` |
 | Indexed Merge | Recursive updates and defaults for objects and arrays | `Patches.indexedMerge()` |
 
-All three work with supported [OBNT models](/docs/modeling), including POJOs, Maps, Lists, SJF4J nodes, and [External Nodes](/docs/external-nodes), subject to the target's mutation capabilities.
+All three work with supported [OBNT models](/docs/modeling), subject to the target's mutation capabilities.
 
 ## JSON Patch (RFC 6902) {#json-patch-rfc-6902}
 
@@ -406,7 +406,6 @@ Patches.mergePatch(user, JsonObject.of("age", 30));
 | Java array | Replace existing elements only |
 | Set | Do not rely on positional insertion, replacement or removal |
 | Record / immutable container | Cannot assume writable members; mutable descendants may still be updated |
-| External Node | Operations depend on the adapter and underlying container |
 
 Patch writes are structural node operations, not a general-purpose mapping or binding API. Use values compatible with the target Java property types. Use [Mapping](/docs/mapping) when conversion or construction of a different Java model is required.
 
