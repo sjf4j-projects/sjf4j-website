@@ -1,7 +1,7 @@
 ---
 title: "Value Codecs"
 description: "定义业务值类型、使用内置 Codec、选择格式并扩展 SJF4J 值转换。"
-translationSourceSha: "5777b79c4c13d2036156793546c13da841e3d389"
+translationSourceSha: "3304a6d48256a90d88aeb170150f21ebea6dd926"
 ---
 
 # Value Codecs {#value-codecs}
@@ -125,6 +125,15 @@ String json = sjf.toJsonString(id); // "A-42"
 ```
 
 自定义 Codec 应在应用初始化时注册一次，在 SJF4J 分析值类型及包含该值的模型之前完成。Runtime Registry 全局共享；后续注册不会刷新已缓存的类型元数据。空字符串或 null 表示未命名格式。第三个参数 `forceDefault` 指定是否将新注册的格式设为默认。每种格式均应显式注册；接口字段上的注解不会自动完成 Runtime 注册。
+
+已注册的 Codec 同时决定值如何参与其他 Runtime 操作：
+
+```java
+String raw = Nodes.toString(id); // "A-42"
+OrderId restored = sjf.convert("A-42", OrderId.class);
+```
+
+Codec 查找优先精确类型注册，其次是注解值绑定，再其次是距离最近的已注册父类或接口。距离相同的匹配注册存在歧义。继承自父类型的 Codec 可以编码兼容子类型；解码到该子类型需要相应的值绑定。
 
 ### Compiled 使用方式 {#compiled-usage}
 
@@ -362,6 +371,6 @@ original.count = 2;
 // copied.count == 1
 ```
 
-显式 Codec 可重写 `valueCopy(V)`，或为 SimpleValueCodec 提供第五个复制函数。不提供复制 Hook 时，深复制对象图可能保留可变 Codec 值的引用，包括使用 Identity Copy 的内置可变类型。不要根据 Codec 的 Raw 表示推断复制行为。
+显式 Codec 可重写 `valueCopy(V)`，或为 SimpleValueCodec 提供第五个复制函数。不提供复制 Hook 时，深复制对象图可能保留可变 Codec 值的引用，包括采用 Identity Copy 的 `Date`、`Calendar` 等内置可变类型。不要根据 Codec 的 Raw 表示推断复制行为。
 
 **API 参考（最新发布版本）：** [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html) · [ValueRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueRegistry.html) · [PatternedValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/PatternedValueCodec.html)
