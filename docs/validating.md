@@ -9,7 +9,7 @@ SJF4J validates Java objects directly against **JSON Schema**, without serializi
 
 ## Runtime Validation
 
-<a id="getting-started"></a>
+### Validate a Java object {#getting-started}
 
 Parse a schema, formulate a reusable `SchemaPlan`, and validate an ordinary Java object. For example, save this schema as `src/main/resources/schemas/user.json` for the annotation and Compiled examples later in this guide:
 
