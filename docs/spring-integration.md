@@ -7,7 +7,7 @@ description: "Integrate compiled SJF4J APIs with Spring Framework or Spring Boot
 
 SJF4J registers its generated interfaces as ordinary Spring Beans. With **Spring Framework**, enable registration once using `@EnableSjf4j`. With **Spring Boot**, the starter enables the same integration automatically. No annotations on the generated implementations or manual `CompiledInstances.create()` calls are needed.
 
-The automatic integrations require **Spring Framework 6.2+ (Java 17+)** or **Spring Boot 3.x (Java 17+)**. The framework-independent SJF4J core still supports Java 8+.
+The automatic integrations require **Spring Framework 6.2+ (Java 17+)** or **Spring Boot 3.x with Spring Framework 6.2+ (Java 17+)**. The framework-independent SJF4J core still supports Java 8+. These integrations manage Compiled API instances; Runtime APIs can be used in any Spring application without an integration module.
 
 ## Installation
 
@@ -64,7 +64,7 @@ annotationProcessor("org.sjf4j:sjf4j-processor:{version}")
 
 :::
 
-Both integration artifacts include `sjf4j-core` transitively. With Maven, [configure annotation processing](/docs/installation#compiled-apis) separately. See [Installation](/docs/installation) for version selection, optional backends, and schema dependencies.
+Both integration artifacts include `sjf4j-core` transitively. Add the desired `sjf4j-backend-*` module explicitly for a non-Simple JSON backend or YAML, and `sjf4j-schema` when using JSON Schema validation. Installing the starter does not select Jackson or install the SJF4J Jackson adapter. Configure annotation processing in every source module that declares Compiled interfaces; for Maven, see [Installation](/docs/installation#compiled-apis).
 
 ## Automatic Bean Registration
 
@@ -82,9 +82,11 @@ Inject it in a Spring service:
 ```java
 @Service
 public class UserService {
+    private final UserMapper mapper;
 
-    @Autowired
-    private UserMapper mapper;
+    public UserService(UserMapper mapper) {
+        this.mapper = mapper;
+    }
 
     public UserDto convert(User user) {
         return mapper.toDto(user);
@@ -102,9 +104,71 @@ This works for all five compiled API families:
 | `@CompiledJdbcMapper` | JDBC result mapping |
 | `@CompiledValidator` | JSON Schema validation |
 
-At compilation, the annotation processor generates `_Impl` classes and `META-INF/sjf4j/compiled.interfaces`. At startup, the shared Spring integration reads these indexes from the classpath (including dependency JARs), then registers **lazy singleton** Bean definitions. An explicitly declared Bean of the same interface takes precedence, including prototype Beans.
+### Discovery and Bean lifecycle {#discovery-and-bean-lifecycle}
 
-No package scanning or Spring annotations on generated classes are required.
+At compilation, the annotation processor generates `_Impl` classes and `META-INF/sjf4j/compiled.interfaces`. At startup, the integration reads all matching indexes on the application classpath, including dependency JARs. No package scanning or Spring annotations on generated classes are required.
+
+| Aspect | Default behavior |
+| --- | --- |
+| Discovery | All indexed Compiled interfaces on the classpath |
+| Bean name | Fully qualified binary name of the interface |
+| Scope | Lazy singleton per application context |
+| Creation | `CompiledInstances.create(interfaceType)` |
+| Existing Bean | Skip automatic registration when a Bean of the interface type already exists |
+
+Inject by interface type, as in the example above. Ordinary constructor injection, `@Autowired`, `ObjectProvider` and collection injection work. Lazy initialization does not defer creation beyond the point where a consumer actually needs the Bean.
+
+If an index references an unavailable class or generated implementation, context initialization fails. Keep generated classes and indexes together when packaging or merging dependency JARs.
+
+## Runtime Configuration {#runtime-configuration}
+
+The integration registers Compiled interfaces only. It does not automatically create a `Sjf4j` or `NodeConfig` Bean, import Spring Boot's Jackson ObjectMapper settings, or change the global Sjf4j instance.
+
+To share a configured Runtime instance, declare it as an ordinary Bean. For example, after adding `sjf4j-backend-jackson2`:
+
+```java
+@Configuration
+public class JsonConfig {
+    @Bean
+    public Sjf4j sjf4j() {
+        JsonFactory factory = new JsonFactory()
+                .enable(JsonParser.Feature.ALLOW_COMMENTS);
+
+        return Sjf4j.builder()
+                .jsonProvider(Jackson2BinderProvider.of(factory))
+                .includeNulls(false)
+                .build();
+    }
+}
+```
+
+Inject `Sjf4j` wherever Runtime binding or mapping is needed. Runtime options apply to this instance, not to independently generated Compiled APIs. See [Backend Configuration](/docs/backends#backend-configuration).
+
+## Customizing Compiled Beans {#customizing-compiled-beans}
+
+An explicitly declared Bean of a Compiled interface takes precedence over automatic registration, including prototype Beans. Declare the interface as the Bean's return type so Spring can identify it before initialization.
+
+For example, use the configured Jackson 2 backend from the previous section in a Compiled Binder:
+
+```java
+@CompiledBinder(backend = Backend.JACKSON2, includeNulls = false)
+public interface UserBinder {
+    @Read User read(String json);
+    @Write String write(User user);
+}
+```
+
+```java
+@Configuration
+public class UserBinderConfig {
+    @Bean
+    public UserBinder userBinder(Sjf4j sjf4j) {
+        return CompiledInstances.create(UserBinder.class, sjf4j.jsonBinder());
+    }
+}
+```
+
+The explicit Bean supplies native parser and generator settings to the generated binder. Compiled binding policies, including includeNulls and exactNumbers, still come from the interface annotation, not the injected Runtime configuration. Automatic registration of other Compiled interfaces remains enabled. See [Binding](/docs/binding#configuration).
 
 ## Custom Integration
 
@@ -123,7 +187,7 @@ public class MySjf4jConfig {
 }
 ```
 
-For custom automatic registration, read `META-INF/sjf4j/compiled.interfaces` from the classpath and register the indexed interfaces as Beans. Use [CompiledBeanDefinitionRegistrar.java](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-spring/src/main/java/org/sjf4j/spring/CompiledBeanDefinitionRegistrar.java) as a reference and adapt it to your Spring version.
+For manual registration of every compiled interface, omit the integration module or disable its automatic configuration. In Spring Boot, automatic registration can be excluded using `@SpringBootApplication(exclude = Sjf4jAutoConfiguration.class)`. For custom automatic registration, read `META-INF/sjf4j/compiled.interfaces` from the classpath and register the indexed interfaces as Beans. Use [CompiledBeanDefinitionRegistrar.java](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-spring/src/main/java/org/sjf4j/spring/CompiledBeanDefinitionRegistrar.java) as a reference and adapt it to your Spring version.
 
 ## Spring Converter
 
@@ -186,15 +250,47 @@ public class UserRepository {
 
 This uses the generated mapper directly as a `ResultSetExtractor`. Spring manages connections and SQL execution; SJF4J consumes and maps the `ResultSet`. Applications using this example also need Spring JDBC (for example, `spring-boot-starter-jdbc`).
 
-For prepared row mapping with reusable column indexes, see [JDBC Result Mapping](/docs/jdbc-mapping#prepared-row-mapping).
+When a repository needs to control the cursor loop, prepare a row mapper once from the ResultSet metadata. The example below assumes `userRows` is injected as a Spring Bean.
+
+```java
+@CompiledJdbcMapper
+public interface UserRows {
+    JdbcRowMapper<User> prepare(ResultSetMetaData metadata);
+}
+
+// In a repository method:
+List<User> users = jdbcTemplate.query("SELECT id, name FROM users", rs -> {
+    JdbcRowMapper<User> rowMapper = userRows.prepare(rs.getMetaData());
+    List<User> result = new ArrayList<>();
+    while (rs.next()) {
+        result.add(rowMapper.map(rs));
+    }
+    return result;
+});
+```
+
+The prepared mapper maps the current row without advancing the cursor or closing JDBC resources. Its column layout is reusable for ResultSets with the same layout. For ordinary list queries, prefer the simpler direct ResultSet method shown above. See [JDBC Result Mapping](/docs/jdbc-mapping#prepared-row-mapping).
 
 ## HTTP JSON and YAML (Spring MVC)
 
 Use SJF4J for Spring MVC JSON/YAML request and response bodies with a custom `HttpMessageConverter`. Spring Boot registers it as a Bean; plain Spring MVC uses `WebMvcConfigurer.extendMessageConverters()`.
 
-See [Sjf4jHttpMessageConverter](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-spring/src/test/java/org/sjf4j/spring/example/Sjf4jHttpMessageConverter.java) and its [tests](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-spring/src/test/java/org/sjf4j/spring/example/Sjf4jHttpMessageConverterTest.java). YAML requires the [SnakeYAML backend](/docs/installation#backends).
+[Sjf4jHttpMessageConverter](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-spring/src/test/java/org/sjf4j/spring/example/Sjf4jHttpMessageConverter.java) is an application-owned example in the test sources, not a class shipped by the integration artifact. Adapt it to your application; see its [tests](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-spring/src/test/java/org/sjf4j/spring/example/Sjf4jHttpMessageConverterTest.java). It uses Runtime Binding and supports generic target types. Add the desired JSON backend module and, for YAML, `sjf4j-backend-snake`.
+
+When an application has multiple converters for JSON, their order and supported media types determine which is used. Configure the converter order deliberately rather than assuming a newly registered Bean replaces Jackson.
 
 **Note:** SJF4J has its own binding semantics and may not be fully compatible with Jackson. See [Binding](/docs/binding).
+
+## Troubleshooting {#troubleshooting}
+
+| Symptom | Check |
+| --- | --- |
+| No Bean of a Compiled interface | Integration enabled; annotation processing ran in the declaring module; generated index is packaged |
+| Cannot load an indexed class | Generated implementation and dependencies are present; stale indexes were removed by a clean build |
+| Native binder constructor not found | Injected Binder matches the backend fixed by `@CompiledBinder` |
+| Runtime Bean settings do not affect a Compiled Binder | Configure compiled policies on the annotation and explicitly supply native settings if needed |
+
+For generated-source inspection, see [Compiled APIs](/docs/compiled#inspect-generated-source).
 
 ## Configuration & Limitations
 
