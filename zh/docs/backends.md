@@ -1,7 +1,7 @@
 ---
 title: "后端与数据格式"
 description: "选择并配置 JSON 与 YAML 后端，了解数据格式边界并接入自定义格式。"
-translationSourceSha: "225224524de2e393f62e7fc752fe080e6373d0d2"
+translationSourceSha: "147d7cb2397fc06d6e3973b922cf5b4f61d64409"
 ---
 
 # 后端与数据格式 {#backends-formats}
@@ -221,40 +221,7 @@ flowchart TD
 
 ### Gson 示例 {#example-gson}
 
-Gson 通过 `JsonReader` 和 `JsonWriter` 提供流式 API。SJF4J 的适配器将这些操作转换为自己的流式契约。下列方法直接来自 Gson 适配器（省略其他必要方法）：
-
-```java
-// GsonParser extends StreamingParser
-@Override
-public void readObjectStart() throws IOException {
-    reader.beginObject();
-}
-
-@Override
-public String readString() throws IOException {
-    return nextIfNull() ? null : reader.nextString();
-}
-
-// GsonGenerator extends StreamingGenerator
-@Override
-public void writeObjectStart() throws IOException {
-    writer.beginObject();
-}
-
-@Override
-public void writeStringValue(String value) throws IOException {
-    writer.value(value);
-}
-```
-
-`GsonBinder` 使用 Gson 原生 Reader 和 Writer 创建这些适配器。`GsonBinderProvider` 通过 `ServiceLoader` 暴露 Binder，因此应用可以继续使用通用 `Sjf4j` API，无须编写 Gson 专用的数据绑定代码。
-
-| 层次 | Gson 实现 | 职责 |
-| --- | --- | --- |
-| 原生流式接口 | `JsonReader` / `JsonWriter` | 读写 JSON token |
-| SJF4J 流式接口 | `GsonParser` / `GsonGenerator` | 转换流式操作 |
-| 绑定层 | `GsonBinder` | 创建 Parser 和 Generator 适配器 |
-| 发现机制 | `GsonBinderProvider` | 注册后端，供选择时使用 |
+完整后端实现参阅 [GsonParser](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonParser.java)、[GsonGenerator](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonGenerator.java)、[GsonBinder](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonBinder.java) 与 [GsonBinderProvider](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonBinderProvider.java)。这些类适配 Gson 原生 Streaming API，并通过 ServiceLoader 暴露后端。
 
 ### 添加后端 {#adding-a-backend}
 
@@ -307,6 +274,6 @@ Provider 必须实现相应格式；仅定义 Format 标识不会增加解析或
 
 **欢迎贡献。** 可以提交 [GitHub Issue](https://github.com/sjf4j-projects/sjf4j/issues) 讨论集成方案，或直接提交 Pull Request。
 
-如果需要直接操作第三方库**已有的内存节点树**，应使用 [External Nodes](/docs/external-nodes)，而不是扩展流式后端。完整实现可以参考 [GsonBinder](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonBinder.java) 和 [GsonParser](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-backend-gson/src/main/java/org/sjf4j/backend/gson/binding/GsonParser.java)。
+如果需要直接操作第三方库**已有的内存节点树**，应使用 [External Nodes](/docs/external-nodes)，而不是扩展流式后端。
 
 **API 参考（最新发布版本）：** [BinderFactory](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/binding/BinderFactory.html) · [BinderProvider](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/binding/BinderProvider.html) · [StreamingParser](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/binding/StreamingParser.html) · [StreamingGenerator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/binding/StreamingGenerator.html)
