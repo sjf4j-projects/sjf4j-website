@@ -26,12 +26,50 @@ Sjf4j sjf = new Sjf4j();
 User user = sjf.fromJson("{\"name\":\"Alice\",\"age\":30}", User.class);
 String json = sjf.toJsonString(user);
 String yaml = sjf.toYamlString(user);
+User fromYaml = sjf.fromYaml(yaml, User.class);
 Properties props = sjf.toProperties(user);
 
 User restored = sjf.fromProperties(props, User.class);
 ```
 
 Ordinary POJOs need neither a base class nor annotations. JSON and Properties have built-in implementations; YAML requires the SnakeYAML backend. Use `Sjf4j.global()` for the shared default instance, or `Sjf4j.builder()` for independent configuration.
+
+### JSON and YAML
+
+The typed read methods accept a class or a `TypeReference`. Omit the target type when the structure is not known ahead of time.
+
+```java
+Object data = sjf.fromJson("{\"name\":\"Alice\",\"age\":30}");
+JsonObject object = sjf.fromJson("{\"name\":\"Alice\"}", JsonObject.class);
+
+User fromYaml = sjf.fromYaml("name: Alice\nage: 30\n", User.class);
+String yaml = sjf.toYamlString(fromYaml);
+```
+
+The same property and value rules apply to JSON and YAML. The format controls the representation on the wire, not which Java properties are selected. See [Stream Binding](#stream-binding) for the available input and output forms.
+
+### Java Properties
+
+Properties represents an object as flat string keys and values. Nested object members use dots and array elements use indexes.
+
+```java
+Properties props = new Properties();
+props.setProperty("server.host", "localhost");
+props.setProperty("server.port", "8080");
+props.setProperty("tags[0]", "dev");
+props.setProperty("tags[1]", "test");
+
+JsonObject config = (JsonObject) sjf.fromProperties(props);
+String host = config.getJsonObject("server").getString("host");
+String port = config.getJsonObject("server").getString("port");
+
+Properties flattened = sjf.toProperties(config);
+// server.host=localhost, server.port=8080, tags[0]=dev, tags[1]=test
+```
+
+Untyped Properties reads produce string leaves, even for numbers and booleans; a typed read then converts the structure to the declared Java model. Keys containing literal dots or brackets can be quoted, for example `['a.b']`.
+
+Properties is not a lossless JSON representation: the root must be an object, null object members and empty containers are omitted, and null or empty array elements cannot be represented. Sparse indexes and conflicting paths fail with `BindingException`. Properties binding is Runtime-only.
 
 ## Compiled Binding
 
@@ -40,14 +78,17 @@ Ordinary POJOs need neither a base class nor annotations. JSON and Properties ha
 ### Define a binder
 
 ```java
-@CompiledBinder(backend = Backend.JACKSON2)
+@CompiledBinder
 public interface UserBinder {
     @Read User read(String json);
-    @Read List<User> readList(String json);
+    @Read User readBytes(byte[] json);
+    @Read User readReader(Reader input);
     @Read User readStream(InputStream input);
+    @Read List<User> readList(String json);
 
     @Write String write(User user);
     @Write byte[] writeBytes(User user);
+    @Write void writeWriter(User user, Writer output);
     @Write void writeStream(User user, OutputStream output);
 }
 ```
@@ -82,7 +123,23 @@ The generated implementation is named `UserBinder_Impl`. Create it once and reus
 
 For JSON, AUTO selects the first usable backend on the compilation classpath: Jackson 3, Jackson 2, Gson, Fastjson2, JSON-P, Simple. YAML uses Snake; select it with `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)`. Java Properties is runtime-only.
 
-Compiled binding specializes individual values: a known property can use direct generated code even if a different property needs dynamic resolution or Runtime fallback. Invalid statically known declarations can fail annotation processing. See [Compiled APIs](/docs/compiled#compilation-limits-and-fallback).
+### Bind YAML
+
+Declare a separate interface for another format:
+
+```java
+@CompiledBinder(format = Format.YAML)
+public interface UserYaml {
+    @Read User read(String yaml);
+    @Write String write(User user);
+}
+
+UserYaml yamlBinder = CompiledInstances.create(UserYaml.class);
+User user = yamlBinder.read("name: Alice\nage: 30\n");
+String yaml = yamlBinder.write(user);
+```
+
+Use the same object annotations for Runtime and Compiled Binding. Invalid static declarations can be rejected during annotation processing. Generated methods may use Runtime support where needed; see [Compiled APIs](/docs/compiled#compilation-limits-and-fallback) for the general execution and extension rules.
 
 ## Generic Types and Containers {#generic-types-and-streams}
 
@@ -117,6 +174,24 @@ An untyped read uses the structural Java model (Map/List/scalars/null). A typed 
 
 Use supported constructible collections and string map keys. Sets have Java set semantics, not ordered-list semantics. JAJO is currently rejected as a declared Compiled Binder read/write type; plain `JsonArray` is supported. See [Modeling (OBNT)](/docs/modeling) for the shared structural model.
 
+### Nested generic types
+
+Generic arguments are resolved recursively, including generic POJO properties.
+
+```java
+public class Page<T> {
+    public List<T> items;
+    public int total;
+}
+
+Page<User> page = sjf.fromJson(
+        "{\"items\":[{\"name\":\"Alice\"}],\"total\":1}",
+        new TypeReference<Page<User>>() {});
+// page.items.get(0) is a User
+```
+
+For compiled operations, declare a concrete signature such as `@Read Page<User> readPage(String json);`. Use `Object` or explicit JSON containers for data whose shape is not known ahead of time.
+
 ## Object Binding
 
 ### Property discovery {#property-rules}
@@ -132,12 +207,37 @@ By default, `@NodeObject` uses identity naming and `PropertyStrategy.BEAN_FIELD`
 
 ```java
 @NodeObject(propertyStrategy = PropertyStrategy.FIELD_ONLY)
-public class Account {
+public class FieldAccount {
     public String name;
 }
 ```
 
 Unknown members are skipped for an ordinary POJO. Compiled Binding requires the selected accessors and creators to be accessible to generated Java code; do not assume reflective Runtime access is available in compiled code.
+
+### Read-only and write-only properties
+
+A getter-only property is available on serialization; a setter-only property is available on deserialization. The example uses `BEAN_ONLY` so fields do not provide alternative access.
+
+```java
+@NodeObject(propertyStrategy = PropertyStrategy.BEAN_ONLY)
+public class Access {
+    private String secret;
+
+    public String getStatus() {
+        return "active";
+    }
+
+    public void setSecret(String secret) {
+        this.secret = secret;
+    }
+}
+
+Access access = sjf.fromJson(
+        "{\"status\":\"inactive\",\"secret\":\"token\"}", Access.class);
+String json = sjf.toJsonString(access); // {"status":"active"}
+```
+
+The input `status` is ignored because it has no setter or creator argument. The input `secret` is passed to its setter but is not serialized. Public inherited fields and bean accessors also participate in property discovery; static members are not instance properties. Prefer accessible fields and accessors for models shared by Runtime and Compiled Binding.
 
 ### Naming and aliases
 
@@ -165,7 +265,7 @@ Explicit property names take precedence over the naming strategy. Aliases are in
 `@NodeIgnore` excludes a property source from discovery.
 
 ```java
-public class Credentials {
+public class LoginCredentials {
     public String user;
 
     @NodeIgnore
@@ -181,6 +281,30 @@ public class Credentials {
 | Type | Excludes properties referencing that type |
 
 Ignoring a getter or setter does not necessarily remove the entire property: another eligible accessor or field may still be selected. The property strategy determines the available sources.
+
+For example, exclude a getter while retaining its setter so that a value is accepted from input but never written through that getter:
+
+```java
+@NodeObject(propertyStrategy = PropertyStrategy.BEAN_ONLY)
+public class Credentials {
+    private String token;
+
+    @NodeIgnore
+    public String getToken() {
+        return token;
+    }
+
+    public void setToken(String token) {
+        this.token = token;
+    }
+}
+
+Credentials credentials = sjf.fromJson(
+        "{\"token\":\"secret\"}", Credentials.class);
+String json = sjf.toJsonString(credentials); // {}
+```
+
+Use `@NodeIgnore` on a type when properties of that type should be excluded from the binding model.
 
 ### Constructors and factories
 
@@ -225,7 +349,18 @@ public class ProductCode {
 ProductCode code = sjf.fromJson("{\"code\":\"P1\"}", ProductCode.class);
 ```
 
-Only one explicit creator may be selected per type. Parameters match input names or aliases; use `@NodeProperty` to avoid relying on retained parameter names (compile with `-parameters` when relying on Runtime parameter discovery). Creator arguments take precedence over ordinary property assignment. Other writable properties can be populated separately.
+Only one explicit creator may be selected per type. A factory must be static and return a compatible instance. Parameters match input names or aliases; use `@NodeProperty` to avoid relying on retained parameter names (compile with `-parameters` when relying on Runtime parameter discovery). Input member order does not need to match parameter order. Creator arguments take precedence over ordinary property assignment. Other writable properties can be populated separately.
+
+```java
+Product missingQuantity = sjf.fromJson("{\"id\":\"p2\"}", Product.class);
+// missingQuantity.quantity = 0
+
+Product reordered = sjf.fromJson(
+        "{\"quantity\":3,\"id\":\"p3\"}", Product.class);
+// reordered.id = "p3", reordered.quantity = 3
+```
+
+A missing creator reference argument is null; a missing primitive argument receives its Java default. A repeated assignment to a creator argument is invalid.
 
 Java records use their component values for construction:
 
@@ -266,6 +401,8 @@ public class FixedProfile extends JsonObject {
 ```
 
 Both flags default to `true`. `readDynamic = false` skips undeclared input members; `writeDynamic = false` omits dynamic members during serialization without deleting them from the object. The flags are independent.
+
+### Typed JSON arrays
 
 For a specialized array, Runtime Binding supports a JAJO:
 
@@ -308,6 +445,15 @@ Settings explicit = sjf.fromJson(
 | Root null for reference target | Returns Java null |
 
 Do not rely on primitive null coercion through alternate creator or fallback paths; use boxed types for nullable values. Binding does not enforce required properties automatically: use creator checks or [Validation](/docs/validating) for required or non-null constraints.
+
+An explicit null is not a request to reuse the field initializer. For a non-nullable primitive, do not send JSON null:
+
+```java
+Settings invalid = sjf.fromJson("{\"retries\":null}", Settings.class);
+// BindingException for the primitive property
+```
+
+Use a boxed field if null is meaningful, and implement an application default in a constructor or setter when needed.
 
 ### Writing nulls
 
@@ -357,7 +503,7 @@ The compiled annotation controls all reads, including Runtime fallback, independ
 
 ## Polymorphic Binding
 
-`@OneOf` selects a concrete subtype when reading polymorphic values. It supports discriminator-based and JSON-type selection. Runtime and Compiled Binding share the declaration contract, but direct compilation depends on the backend and the subtype.
+`@OneOf` selects a concrete subtype when reading polymorphic values. It supports discriminator-based and JSON-type selection. Declare it on a base type for all reads of that type, or on a field or creator parameter to select the subtype at that location.
 
 ### Discriminator key
 
@@ -365,18 +511,18 @@ Choose a subtype by a property in the current JSON object:
 
 ```java
 @OneOf(discriminatorKey = "type", cases = {
-    @OneOfCase(type = Login.class, when = "login"),
+    @OneOfCase(type = Login.class, when = {"login", "sign-in"}),
     @OneOfCase(type = Logout.class, when = "logout")
 })
-abstract class Event {
+public abstract class Event {
     public String type;
 }
 
-class Login extends Event {
+public class Login extends Event {
     public String user;
 }
 
-class Logout extends Event {
+public class Logout extends Event {
     public String reason;
 }
 
@@ -384,14 +530,14 @@ Event event = sjf.fromJson("{\"type\":\"login\",\"user\":\"Alice\"}", Event.clas
 // event is a Login
 ```
 
-The discriminator is an input field; SJF4J does not automatically insert it on writes. In this example, the inherited writable `type` property causes compiled reads to fall back for the OneOf value.
+Each case can accept more than one discriminator value: both `login` and `sign-in` select `Login`. The discriminator is the JSON-facing member name, not necessarily a Java field name. The member need not appear first in the input. SJF4J does not automatically insert a discriminator on writes; model it as a readable property when round-trip binding needs it.
 
 ### Discriminator path
 
 Use `discriminatorPath` when the discriminator is nested. The JSONPath is evaluated against the value being selected:
 
 ```java
-class Envelope {
+public class Envelope {
     @OneOf(discriminatorPath = "$.meta.kind", cases = {
         @OneOfCase(type = Login.class, when = "login"),
         @OneOfCase(type = Logout.class, when = "logout")
@@ -424,14 +570,14 @@ Message message = sjf.fromJson(
 // message.payload is a Login
 ```
 
-Declare the sibling discriminator as a readable property. The current Runtime streaming implementation supports at most one PARENT OneOf field and discriminator key per class; PARENT is not supported on creator arguments or creator-bound fields.
+Declare the sibling discriminator as a readable property. It can appear before or after the polymorphic property. At most one PARENT OneOf field and discriminator key are supported per class; PARENT is not supported on creator arguments or creator-bound fields.
 
 ### JSON type
 
 Omit the discriminator to select by `JsonType` (JSON shape). Each subtype must have a distinct shape:
 
 ```java
-class ValueHolder {
+public class ValueHolder {
     @OneOf(cases = {
         @OneOfCase(type = String.class),
         @OneOfCase(type = Integer.class)
@@ -444,27 +590,52 @@ ValueHolder number = sjf.fromJson("{\"value\":42}", ValueHolder.class);
 // text.value is a String; number.value is an Integer
 ```
 
-Key and path discriminators are mutually exclusive; path selection requires `CURRENT` scope. `ROOT` scope is not supported. A selected subtype must not declare another class-level OneOf or a direct PARENT OneOf property, but nested CURRENT OneOf properties (including collection elements) are supported. Unmatched values fail by default; `onNoMatch = OneOf.OnNoMatch.RETURN_NULL` returns null instead.
+Key and path discriminators are mutually exclusive; path selection requires `CURRENT` scope. `ROOT` scope is not supported. A selected subtype must not declare another class-level OneOf or a direct PARENT OneOf property, but nested CURRENT OneOf properties (including collection elements) are supported.
+
+### Unmatched values and restrictions
+
+JSON-type selection distinguishes JSON shapes, not Java numeric widths: `Integer` and `Long` both represent JSON numbers and cannot be two distinct JSON-type cases. Choose discriminator-based selection when multiple candidates have the same object shape.
+
+By default, missing or unrecognized discriminators and unmatched JSON types fail with `BindingException`. To treat unmatched input as absent, select `RETURN_NULL`:
+
+```java
+public class OptionalValue {
+    @OneOf(onNoMatch = OneOf.OnNoMatch.RETURN_NULL, cases = {
+        @OneOfCase(type = String.class),
+        @OneOfCase(type = Integer.class)
+    })
+    public Object value;
+}
+
+OptionalValue result = sjf.fromJson(
+        "{\"value\":true}", OptionalValue.class);
+// result.value == null
+```
+
+An explicit JSON null is read as Java null without subtype selection. `RETURN_NULL` is a selection policy, not a way to suppress errors while binding a matched subtype.
 
 ### Compiled OneOf support
 
-The following modes describe how a valid read is executed, not different public APIs. Direct uses generated code, Dynamic resolves or buffers data while generated code remains in control, and Fallback delegates the relevant value or containing object to Runtime.
+The same models can be used in a compiled binder:
 
-| Selection | Jackson 2 | Other backends |
-| --- | --- | --- |
-| CURRENT + distinct, known JSON types | Direct dispatch | Direct dispatch |
-| CURRENT + unknown JSON shape | Fallback: OneOf value | Fallback: OneOf value |
-| CURRENT + key, eligible subtype, discriminator first | Direct dispatch | Fallback: OneOf value |
-| CURRENT + key, eligible subtype, discriminator later | Direct dispatch + Dynamic prefix buffering; complex prefix values may fall back | Fallback: OneOf value |
-| CURRENT + key, ineligible subtype | Fallback: OneOf value | Fallback: OneOf value |
-| CURRENT + path | Fallback: OneOf value | Fallback: OneOf value |
-| PARENT property | Fallback: containing object | Fallback: containing object |
+```java
+@CompiledBinder
+public interface EventBinder {
+    @Read Event read(String json);
+    @Read Envelope readEnvelope(String json);
+    @Read Message readMessage(String json);
+    @Read ValueHolder readValue(String json);
+    @Write String write(Event event);
+}
 
-The optimized Jackson 2 key path requires accessible ordinary POJOs or records with a resolvable creator and no conflicting writable discriminator property or alias. A String creator argument for the discriminator can be supported. JOJO candidates and non-String discriminator creator arguments currently fall back. For best direct-read performance, place the discriminator first in the input object; later properties follow their normal typed read plans.
+EventBinder events = CompiledInstances.create(EventBinder.class);
+Event event = events.read("{\"type\":\"login\",\"user\":\"Alice\"}");
+String json = events.write(event);
+```
 
-Invalid declarations (such as duplicate known shapes or discriminator values, incompatible subtype classes, or unsupported scopes) fail compilation when analyzed, rather than silently falling back. Prefix conversions and other fallback boundaries use Runtime metadata, not interface-local extensions.
+No backend-specific declarations are necessary. Invalid static declarations, such as duplicate discriminator values or incompatible candidate types, are compilation errors. Runtime support may be used for a polymorphic value or its containing object; see [Compiled APIs](/docs/compiled#compilation-limits-and-fallback) for extension scope and fallback.
 
-On writes, eligible mapped actual classes can have direct generated branches; other cases use Runtime serialization. The read cases do not act as a whitelist of writable classes. Ensure the output contains the discriminator if it is needed for a subsequent read.
+On writes, the actual Java type determines the serialized properties. Read cases do not restrict which actual types can be written. For round trips, ensure the discriminator is present at the expected location. A path discriminator requires the corresponding nested data to be preserved by the model; a PARENT discriminator belongs to the containing object.
 
 ## Value Codecs
 
@@ -480,7 +651,20 @@ class EventRecord {
 }
 ```
 
-Define domain-specific values with `@NodeValue` on the value class or a custom `ValueCodec<V, R>`. See [Value Codecs](/docs/value-codecs) for named formats and Runtime registration. Compiled binders discover codec and external node fields on their interfaces and superinterfaces. A known local external adapter can construct supported mutable nodes on reads; external writes delegate to Runtime serialization. Local declarations do not register extensions globally; [Runtime fallback](/docs/compiled#compilation-limits-and-fallback) uses Runtime registrations.
+`valuePattern` takes precedence over `valueFormat` and is supported by codecs with pattern support. To choose a Runtime default format for every occurrence of a type without an explicit property format or pattern, configure the instance:
+
+```java
+Sjf4j timestamps = Sjf4j.builder()
+        .valueFormat(Instant.class, "epochMillis")
+        .build();
+
+Instant time = timestamps.fromJson("0", Instant.class);
+// Instant.EPOCH
+
+String raw = timestamps.toJsonString(time); // 0
+```
+
+Define domain-specific values with `@NodeValue` on the value class or a custom `ValueCodec<V, R>`. Runtime codecs are registered during application startup. Compiled binders can declare codec fields directly on the interface or inherit them from a superinterface. These declarations are local; [Runtime fallback](/docs/compiled#compilation-limits-and-fallback) uses Runtime registrations. See [Value Codecs](/docs/value-codecs) for format selection and custom codec examples, and [External Nodes](/docs/external-nodes) for native JSON tree models.
 
 ## Stream Binding
 
@@ -506,14 +690,30 @@ try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
 
 Caller-supplied streams and readers/writers remain owned by the caller. Binding completes the document and flushes output as required by the backend; close resources yourself, for example with try-with-resources. Byte streams use UTF-8 unless the backend overrides the corresponding factory. Binding and I/O failures are reported as unchecked `BindingException` for JSON/YAML Runtime and Compiled operations. File opening or closing by application code can still throw `IOException`.
 
-## Backends and Streaming
+### Binding errors
+
+Invalid input syntax, incompatible JSON shapes and failures during object construction or streaming I/O are binding errors. Catch `BindingException` if the caller needs to report or handle a failed binding operation:
+
+```java
+try {
+    sjf.fromJson("{\"age\":{}}", User.class);
+} catch (BindingException e) {
+    System.err.println(e.getMessage());
+}
+```
+
+Binding exceptions can include path context when available. For business constraints, validate input separately instead of treating successful deserialization as validation.
+
+## Backend Configuration {#configuration}
+
+### Choosing a backend {#backends-and-streaming}
 
 SJF4J's binding semantics are independent of the underlying JSON/YAML library. Backends supply streaming parsers and generators; SJF4J handles Java object binding.
 
 See [Backends & Formats](/docs/backends) for supported libraries, selection rules, and the [complete backend integration guide](/docs/backends#adding-a-backend). For third-party in-memory JSON trees, see [External Nodes](/docs/external-nodes).
 
 
-## Configuration
+### Configure a runtime backend
 
 Use `Sjf4j.builder()` to configure an instance and inject a native backend. For example, enable comments in Jackson 2's streaming parser:
 
@@ -530,13 +730,35 @@ Sjf4j sjf4j = Sjf4j.builder()
 
 `JsonFactory` controls Jackson's streaming parser and generator settings. The supplied factory is reused and adjusted in place by the binder (including charset detection and auto-close settings), so configure it before building the `Sjf4j` instance. This configuration does not change `Sjf4j.global()`.
 
-### Configure a compiled backend
-
-To customize native parser and generator settings in **Compiled Binding**, pass the matching backend binder when creating the implementation. For example, with `Backend.JACKSON2`:
+Configure YAML independently with a YAML provider:
 
 ```java
-UserBinder binder = CompiledInstances.create(
-    UserBinder.class, sjf4j.jsonBinder());
+LoaderOptions loaderOptions = new LoaderOptions();
+DumperOptions dumperOptions = new DumperOptions();
+dumperOptions.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
+
+Sjf4j configured = Sjf4j.builder()
+        .yamlProvider(SnakeBinderProvider.of(loaderOptions, dumperOptions))
+        .build();
+
+String yaml = configured.toYamlString(user);
+```
+
+A builder can also be initialized from an existing instance using `Sjf4j.builder(existing)` to retain its providers and binding settings while changing only selected options.
+
+### Configure a compiled backend
+
+To customize native parser and generator settings in **Compiled Binding**, pass a binder matching the interface's selected backend when creating the implementation. Explicitly choose a backend for the interface when injecting backend-specific settings, for example:
+
+```java
+@CompiledBinder(backend = Backend.JACKSON2)
+public interface CustomUserBinder {
+    @Read User read(String json);
+    @Write String write(User user);
+}
+
+CustomUserBinder binder = CompiledInstances.create(
+        CustomUserBinder.class, sjf4j.jsonBinder());
 ```
 
 Native parser and generator settings come from the supplied backend. Compiled binding policies are defined by the binding annotations at compile time. Use `includeNulls` and `exactNumbers` on the interface, not on the injected backend or individual methods.
@@ -545,14 +767,16 @@ Native parser and generator settings come from the supplied backend. Compiled bi
 
 **SJF4J has its own binding contract**, even when using a native library's streaming backend. It is **not a drop-in replacement** for Jackson Databind or other object mappers.
 
-SJF4J recognizes a limited set of third-party annotations:
+For existing models, SJF4J recognizes a limited set of third-party annotations. The following forms work in both Runtime and Compiled Binding:
 
-| Library | Runtime Binding support |
+| Annotation | Supported meaning |
 | --- | --- |
-| Jackson 2/3 | `@JsonProperty` (name), `@JsonAlias` (aliases), `@JsonCreator` (constructor/factory) |
-| Fastjson2 | `@JSONField` (`name`, `alternateNames`), `@JSONCreator` (constructor/factory) |
+| Jackson `@JsonProperty` | Primary property name |
+| Jackson `@JsonAlias` | Additional input names |
+| Jackson `@JsonCreator` | Constructor or static factory |
+| Fastjson2 `@JSONField(name = ...)` | Primary property name |
 
-**Compiled Binding** recognizes Jackson 2 `@JsonProperty`, `@JsonAlias`, `@JsonCreator`; Jackson 3 `@JsonProperty`; and Fastjson2 `@JSONField(name)`. SJF4J's `@NodeProperty` takes precedence.
+Jackson 2 and Jackson 3 use the shared `com.fasterxml.jackson.annotation` package. For Fastjson2 aliases (`alternateNames`) and `@JSONCreator`, Runtime also recognizes the native annotation; use `@NodeProperty(aliases = ...)` and `@NodeCreator` for portable declarations. Prefer SJF4J annotations for new models; explicit SJF4J property names and aliases take precedence.
 
 Other annotations (such as `@JsonIgnore`, `@JsonInclude`, `@JsonTypeInfo`), `ObjectMapper` modules, and custom Jackson serializers are not applied. Before replacing an existing mapper, check property names, null handling, polymorphism, value formats, and round-trip results.
 
