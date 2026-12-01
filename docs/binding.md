@@ -42,7 +42,10 @@ The typed read methods accept a class or a `TypeReference`. Omit the target type
 Object data = sjf.fromJson("{\"name\":\"Alice\",\"age\":30}");
 JsonObject object = sjf.fromJson("{\"name\":\"Alice\"}", JsonObject.class);
 
-User fromYaml = sjf.fromYaml("name: Alice\nage: 30\n", User.class);
+User fromYaml = sjf.fromYaml("""
+        name: Alice
+        age: 30
+        """, User.class);
 String yaml = sjf.toYamlString(fromYaml);
 ```
 
@@ -135,7 +138,10 @@ public interface UserYaml {
 }
 
 UserYaml yamlBinder = CompiledInstances.create(UserYaml.class);
-User user = yamlBinder.read("name: Alice\nage: 30\n");
+User user = yamlBinder.read("""
+        name: Alice
+        age: 30
+        """);
 String yaml = yamlBinder.write(user);
 ```
 
@@ -545,8 +551,11 @@ public class Envelope {
     public Event payload;
 }
 
-Envelope envelope = sjf.fromJson(
-        "{\"payload\":{\"meta\":{\"kind\":\"login\"},\"user\":\"Alice\"}}", Envelope.class);
+Envelope envelope = sjf.fromJson("""
+        {
+          "payload": {"meta": {"kind": "login"}, "user": "Alice"}
+        }
+        """, Envelope.class);
 // envelope.payload is a Login
 ```
 
