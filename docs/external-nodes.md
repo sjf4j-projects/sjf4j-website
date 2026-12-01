@@ -239,6 +239,10 @@ public final class Document {
 }
 ```
 
+The following complete implementation is available when needed; the factory, traversal and mutation contracts are described above.
+
+::: details Complete DocumentNode implementation
+
 ```java
 // DocumentNode.java
 package com.example.sjf4j;
@@ -255,40 +259,76 @@ import org.sjf4j.external.ExternalNode;
 import org.sjf4j.node.NodeWalker;
 
 public final class DocumentNode implements ExternalNode<Document, Object> {
-    @Override public Class<Document> nodeType() { return Document.class; }
+    @Override
+    public Class<Document> nodeType() {
+        return Document.class;
+    }
 
-    @Override public Class<Object> childType() { return Object.class; }
+    @Override
+    public Class<Object> childType() {
+        return Object.class;
+    }
 
-    @Override public JsonType jsonType(Document node) { return JsonType.OBJECT; }
+    @Override
+    public JsonType jsonType(Document node) {
+        return JsonType.OBJECT;
+    }
 
-    @Override public JsonType jsonTypeOfClass(Class<?> type) { return type == Document.class ? JsonType.OBJECT : JsonType.UNKNOWN; }
+    @Override
+    public JsonType jsonTypeOfClass(Class<?> type) {
+        return type == Document.class ? JsonType.OBJECT : JsonType.UNKNOWN;
+    }
 
-    @Override public Object getInObject(Document node, String key) { return node.members.get(key); }
+    @Override
+    public Object getInObject(Document node, String key) {
+        return node.members.get(key);
+    }
 
-    @Override public boolean containsInObject(Document node, String key) { return node.members.containsKey(key); }
+    @Override
+    public boolean containsInObject(Document node, String key) {
+        return node.members.containsKey(key);
+    }
 
-    @Override public int sizeInObject(Document node) { return node.members.size(); }
+    @Override
+    public int sizeInObject(Document node) {
+        return node.members.size();
+    }
 
-    @Override public void forEachObject(Document node, BiConsumer<String, ? super Object> consumer) {
+    @Override
+    public void forEachObject(Document node, BiConsumer<String, ? super Object> consumer) {
         node.members.forEach(consumer);
     }
 
-    @Override public boolean anyMatchObject(Document node, BiPredicate<String, ? super Object> predicate) {
+    @Override
+    public boolean anyMatchObject(Document node, BiPredicate<String, ? super Object> predicate) {
         for (Map.Entry<String, Object> entry : node.members.entrySet()) {
             if (predicate.test(entry.getKey(), entry.getValue())) return true;
         }
         return false;
     }
 
-    @Override public Set<String> keySetInObject(Document node) { return node.members.keySet(); }
+    @Override
+    public Set<String> keySetInObject(Document node) {
+        return node.members.keySet();
+    }
 
-    @Override public Set<Map.Entry<String, Object>> entrySetInObject(Document node) { return node.members.entrySet(); }
+    @Override
+    public Set<Map.Entry<String, Object>> entrySetInObject(Document node) {
+        return node.members.entrySet();
+    }
 
-    @Override public Object putInObject(Document node, String key, Object value) { return node.members.put(key, value); }
+    @Override
+    public Object putInObject(Document node, String key, Object value) {
+        return node.members.put(key, value);
+    }
 
-    @Override public Object removeInObject(Document node, String key) { return node.members.remove(key); }
+    @Override
+    public Object removeInObject(Document node, String key) {
+        return node.members.remove(key);
+    }
 
-    @Override public boolean replaceAllInObject(Document node, BiFunction<String, Object, Object> mapper) {
+    @Override
+    public boolean replaceAllInObject(Document node, BiFunction<String, Object, Object> mapper) {
         boolean changed = false;
         for (Map.Entry<String, Object> entry : node.members.entrySet()) {
             Object previous = entry.getValue();
@@ -301,29 +341,34 @@ public final class DocumentNode implements ExternalNode<Document, Object> {
         return changed;
     }
 
-    @Override public boolean removeIfInObject(Document node, BiPredicate<String, ? super Object> predicate) {
+    @Override
+    public boolean removeIfInObject(Document node, BiPredicate<String, ? super Object> predicate) {
         return node.members.entrySet().removeIf(
                 entry -> predicate.test(entry.getKey(), entry.getValue()));
     }
 
-    @Override public void putAccessInObject(Document node, String key, NodeWalker.Access out) {
+    @Override
+    public void putAccessInObject(Document node, String key, NodeWalker.Access out) {
         out.node = node.members.get(key);
         out.type = Object.class;
         out.puttable = true;
     }
 
-    @Override public Document createObjectNode(Class<?> type) {
+    @Override
+    public Document createObjectNode(Class<?> type) {
         if (type != Document.class) throw ExternalNode.unsupported("createObjectNode");
         return new Document();
     }
 
-    @Override public Document copy(Document node) {
+    @Override
+    public Document copy(Document node) {
         Document result = new Document();
         result.members.putAll(node.members);
         return result;
     }
 
-    @Override public Document deepCopy(Document node) {
+    @Override
+    public Document deepCopy(Document node) {
         Document result = new Document();
         node.members.forEach((key, value) ->
                 result.members.put(key, Sjf4j.global().deepCopy(value)));
@@ -331,6 +376,8 @@ public final class DocumentNode implements ExternalNode<Document, Object> {
     }
 }
 ```
+
+:::
 
 Here the native model stores Java null directly, so presence is determined by `containsKey()`, not by the retrieved value. Its children are ordinary OBNT values; all scalar and array operations on Document itself remain unsupported. Nested Maps, Lists and other registered node types can still be traversed through their own representations. The recursive copy uses Runtime registrations for children.
 
