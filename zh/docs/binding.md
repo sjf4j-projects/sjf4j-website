@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "13d562a24b707c646ee4a0b580330e30326a3716"
+translationSourceSha: "5017f423600dd72e580fdea8797f597b952e323f"
 ---
 
 # 数据绑定 {#binding}
@@ -43,7 +43,10 @@ User restored = sjf.fromProperties(props, User.class);
 Object data = sjf.fromJson("{\"name\":\"Alice\",\"age\":30}");
 JsonObject object = sjf.fromJson("{\"name\":\"Alice\"}", JsonObject.class);
 
-User fromYaml = sjf.fromYaml("name: Alice\nage: 30\n", User.class);
+User fromYaml = sjf.fromYaml("""
+        name: Alice
+        age: 30
+        """, User.class);
 String yaml = sjf.toYamlString(fromYaml);
 ```
 
@@ -136,7 +139,10 @@ public interface UserYaml {
 }
 
 UserYaml yamlBinder = CompiledInstances.create(UserYaml.class);
-User user = yamlBinder.read("name: Alice\nage: 30\n");
+User user = yamlBinder.read("""
+        name: Alice
+        age: 30
+        """);
 String yaml = yamlBinder.write(user);
 ```
 
@@ -546,8 +552,11 @@ public class Envelope {
     public Event payload;
 }
 
-Envelope envelope = sjf.fromJson(
-        "{\"payload\":{\"meta\":{\"kind\":\"login\"},\"user\":\"Alice\"}}", Envelope.class);
+Envelope envelope = sjf.fromJson("""
+        {
+          "payload": {"meta": {"kind": "login"}, "user": "Alice"}
+        }
+        """, Envelope.class);
 // envelope.payload is a Login
 ```
 
