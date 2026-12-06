@@ -212,6 +212,8 @@ For Navigator and Validator, `fallback` defaults to false. Invalid declarations 
 
 General Runtime delegation uses Runtime metadata, as described in [Extension scope](#extension-scope). RegexEngine selection is shared with the corresponding predicate or validation fallback. Consult the relevant feature guide for the supported signatures, operations and limitations.
 
+Full [Optional](/docs/modeling#optional) support is currently limited to Runtime APIs.
+
 ## Performance
 
 Compiled APIs generate specialized Java code to reduce repeated interpretation, type resolution and generic dispatch. Prefer concrete property and element types, stable declarations, and reusable instances when practical. Dynamic portions of a model remain useful; a Compiled operation does not have to be entirely direct to benefit from specialization. Results vary by workload; see [Benchmarks](/docs/benchmarks) for measurements and methodology.

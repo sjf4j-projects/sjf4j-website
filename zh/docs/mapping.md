@@ -34,6 +34,10 @@ User copy = sjf.deepConvert(user, User.class);
 
 Runtime 转换遵循 [OBNT 模型](/docs/modeling)。
 
+### Optional Types {#optional-types}
+
+Runtime Mapping 根据目标类型对 [Optional](/docs/modeling#optional) 进行包装、解包和转换。例如 `sjf.convert(18, OptionalInt.class)` 返回 `OptionalInt.of(18)`。显式 null 转换为 empty Optional，空包装转换为普通引用目标时得到 null；`Object` 目标保留包装。使用 `TypeReference` 指定泛型内部类型。
+
 ## Compiled Mapping {#compiled-mapping}
 
 `@CompiledMapper` 在注解处理阶段生成 Java 实现。启用代码生成参阅 [Installation](/docs/installation)。

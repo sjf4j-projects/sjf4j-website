@@ -76,6 +76,10 @@ SJF4J also offers `ExternalNode` integration for supported third-party node mode
 
 See [Modeling (OBNT)](/docs/modeling) and [Binding](/docs/binding).
 
+### Does SJF4J support Java Optional?
+
+Yes. Runtime APIs support all four JDK Optional types as [transparent wrappers](/docs/modeling#optional); empty represents JSON null.
+
 ## Runtime and Compiled APIs
 
 ### When should I use Runtime APIs versus Compiled APIs?

@@ -432,6 +432,8 @@ Patches.mergePatch(user, JsonObject.of("age", 30));
 
 Patch writes are structural node operations, not a general-purpose mapping or binding API. Use values compatible with the target Java property types. Use [Mapping](/docs/mapping) when conversion or construction of a different Java model is required.
 
+Runtime Patching traverses [Optional](/docs/modeling#optional) contents directly. `test` uses JSON equality; `copy` preserves wrappers. Replacement and removal remain subject to the target Java representation.
+
 ## Mutation and Copying
 
 ### Reference sharing

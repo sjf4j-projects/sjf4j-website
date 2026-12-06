@@ -190,6 +190,12 @@ Use `@NodeValue` when a Java type should be treated as **one logical value**, no
 
 The conversion contract for custom values is described under [Custom Value Types](#custom-value-types).
 
+### Transparent wrappers {#optional}
+
+OBNT treats `Optional<T>`, `OptionalInt`, `OptionalLong`, and `OptionalDouble` as **transparent wrappers**. Runtime APIs operate on their contents directly: `JsonType` describes the contained value (null if empty), while `NodeKind` retains the wrapper kind. Nested wrappers add no JSON structure or path segments.
+
+Optional is primarily intended for method return values; SJF4J supports it without requiring its use in data models. No additional Optional module is needed. See [Binding](/docs/binding#optional-types), [Mapping](/docs/mapping#optional-types), and [Null and presence](#null-and-presence).
+
 ### Choosing a representation
 
 Prefer the simplest model that expresses your contract:
@@ -259,6 +265,22 @@ For arbitrary OBNT representations, use `Nodes.containsInObject(node, key)` and 
 
 Setting a nullable member or element to Java null stores JSON null; removal changes membership or array length where supported. Navigation, patching and validation rely on this distinction. Binding may omit null object members from serialized output according to its configuration; that does not remove them from the original model.
 
+Optional does not change member presence. For a member of a `JsonObject` (Missing means the key is absent):
+
+| Stored member value | `getNode(key)` | `containsKey(key)` | `hasNonNull(key)` | `getNode(key, "NA")` |
+| --- | --- | --- | --- | --- |
+| Missing | `null` | false | false | `"NA"` |
+| `null` | `null` | true | false | `"NA"` |
+| `"Alice"` | `"Alice"` | true | true | `"Alice"` |
+| `Optional.empty()` | `Optional.empty()` | true | false | `"NA"` |
+| `Optional.of("Alice")` | `Optional.of("Alice")` | true | true | `Optional.of("Alice")` |
+| `OptionalInt.empty()` | `OptionalInt.empty()` | true | false | `"NA"` |
+| `OptionalInt.of(18)` | `OptionalInt.of(18)` | true | true | `OptionalInt.of(18)` |
+| `Optional.of(Optional.empty())` | `Optional.of(Optional.empty())` | true | false | `"NA"` |
+| `Optional.of(Optional.of(18))` | `Optional.of(Optional.of(18))` | true | true | `Optional.of(Optional.of(18))` |
+
+`OptionalLong` and `OptionalDouble` behave like `OptionalInt`; array indexes follow the same presence rules. Raw reads preserve wrappers, typed reads interpret their contents, and storage operations such as `computeIfAbsent()` still use the stored reference.
+
 ### Strict access vs. conversion
 
 Scalar access has two deliberately different behaviors:
@@ -296,6 +318,8 @@ JsonObject another = Sjf4j.global().deepCopy(user);
 `Nodes.equals(...)` compares JSON structure and values rather than requiring identical Java container classes; numbers are compared by numeric value. The related `Nodes.hash(...)` follows these structural semantics.
 
 `Nodes.copy(...)` and container `copy()` methods are **shallow**: they duplicate the outer structure but share nested references. Deep copying recursively copies supported mutable nodes and is available through `Sjf4j.deepCopy()` for any supported OBNT model, as well as through `JsonObject` / `JsonArray` instance methods. Immutable values may be reused. Codec-backed values follow their codec's copy contract; without a copy hook, mutable values may also retain their original references. See [Value Codecs](/docs/value-codecs#copying-mutable-values). Codec-backed values follow their codec's copy contract; without a copy hook, mutable values may also retain their original references. See [Value Codecs](/docs/value-codecs#copying-mutable-values).
+
+Equality and hashing use the JSON meaning of Optional values. Copies preserve the wrapper; shallow and deep copies apply their respective semantics to its content.
 
 For advanced OBNT operations, explore [`NodeWalker`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeWalker.java) for structural access and recursive traversal, [`NodeMapper`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeMapper.java) for runtime conversion between Java node representations, and [`NodeStream`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeStream.java) for stream-style processing with JSONPath helpers.
 

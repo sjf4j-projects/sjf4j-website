@@ -433,6 +433,8 @@ Patches.mergePatch(user, JsonObject.of("age", 30));
 
 补丁写入是结构节点操作，而非通用映射或绑定 API。应提供与目标 Java 属性类型兼容的值。需要转换或构造其他 Java 模型时，使用 [Mapping](/docs/mapping)。
 
+Runtime Patching 直接遍历 [Optional](/docs/modeling#optional) 内部值。`test` 遵循 JSON 相等性，`copy` 保留包装；替换与删除仍受目标 Java 表示约束。
+
 ## 修改与复制 {#mutation-and-copying}
 
 ### 引用共享 {#reference-sharing}

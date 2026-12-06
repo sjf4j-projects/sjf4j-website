@@ -191,6 +191,12 @@ Nodes.removeInArray(roles, -1);      // remove "admin"
 
 自定义值的转换契约参阅[自定义值类型](#custom-value-types)。
 
+### Transparent wrappers {#optional}
+
+OBNT 将 `Optional<T>`、`OptionalInt`、`OptionalLong` 和 `OptionalDouble` 视为**透明包装类型（Transparent Wrappers）**。Runtime API 直接操作内部值：`JsonType` 描述内部值（为空时为 null），`NodeKind` 保留包装类型。嵌套包装不增加 JSON 结构或路径层级。
+
+Optional 主要用于方法返回值；SJF4J 提供支持，但并不要求在数据模型中使用它。无须额外的 Optional 模块。参阅 [Binding](/docs/binding#optional-types)、[Mapping](/docs/mapping#optional-types) 和 [Null 与存在性](#null-and-presence)。
+
 ### 如何选择表示方式 {#choosing-a-representation}
 
 优先使用能表达业务契约的最简单模型：
@@ -260,6 +266,22 @@ items.containsIndex(2);     // false
 
 将允许 null 的成员或元素设置为 Java null 会存储 JSON null；删除则在受支持时改变成员集合或数组长度。导航、补丁和校验均依赖这一区别。Binding 可以根据配置在序列化时省略 null 成员，但不会将它们从原始模型中删除。
 
+Optional 不改变成员存在性。以下以 `JsonObject` 的同一个成员为例（Missing 表示该 key 不存在）：
+
+| 成员存储值 | `getNode(key)` | `containsKey(key)` | `hasNonNull(key)` | `getNode(key, "NA")` |
+| --- | --- | --- | --- | --- |
+| Missing | `null` | false | false | `"NA"` |
+| `null` | `null` | true | false | `"NA"` |
+| `"Alice"` | `"Alice"` | true | true | `"Alice"` |
+| `Optional.empty()` | `Optional.empty()` | true | false | `"NA"` |
+| `Optional.of("Alice")` | `Optional.of("Alice")` | true | true | `Optional.of("Alice")` |
+| `OptionalInt.empty()` | `OptionalInt.empty()` | true | false | `"NA"` |
+| `OptionalInt.of(18)` | `OptionalInt.of(18)` | true | true | `OptionalInt.of(18)` |
+| `Optional.of(Optional.empty())` | `Optional.of(Optional.empty())` | true | false | `"NA"` |
+| `Optional.of(Optional.of(18))` | `Optional.of(Optional.of(18))` | true | true | `Optional.of(Optional.of(18))` |
+
+`OptionalLong` 和 `OptionalDouble` 的行为与 `OptionalInt` 一致；Array 索引遵循相同的存在性规则。原始读取保留包装，类型化读取操作内部值，`computeIfAbsent()` 等存储操作仍以实际存储的引用为准。
+
 ### 严格访问与类型转换 {#strict-access-vs-conversion}
 
 标量读取有两种刻意区分的行为：
@@ -297,6 +319,8 @@ JsonObject another = Sjf4j.global().deepCopy(user);
 `Nodes.equals(...)` 按 JSON 结构和值比较，不要求 Java 容器类型相同；数字按数值比较。`Nodes.hash(...)` 遵循相同的结构化语义。
 
 `Nodes.copy(...)` 和容器的 `copy()` 方法是**浅复制**：只复制最外层结构，嵌套引用仍被共享。深复制递归复制受支持的可变节点。对于任意受支持的 OBNT 模型可使用 `Sjf4j.deepCopy()`，也可使用 `JsonObject` / `JsonArray` 的实例方法。不可变值可以直接复用。使用 ValueCodec 的值遵循相应 Codec 的复制契约；没有复制钩子时，可变值也可能保留原引用。参阅 [Value Codecs](/docs/value-codecs#copying-mutable-values)。
+
+Optional 的相等性和 Hash 遵循 JSON 语义；复制保留包装，并对内部值应用相应的浅复制或深复制语义。
 
 高级操作可参考：[`NodeWalker`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeWalker.java)（结构访问与递归遍历）、[`NodeMapper`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeMapper.java)（Java 节点表示之间的运行时转换），以及 [`NodeStream`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeStream.java)（结合 JSONPath 的流式处理）。
 

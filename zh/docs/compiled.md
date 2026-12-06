@@ -213,6 +213,8 @@ Navigator 和 Validator 的 `fallback` 默认为 false。无效声明与超出�
 
 通用 Runtime 委托使用 Runtime 元数据，详见[扩展作用域](#extension-scope)。RegexEngine 的选择与对应谓词或校验 Fallback 共享。支持的方法签名、操作及限制参阅对应功能指南。
 
+完整的 [Optional](/docs/modeling#optional) 支持目前仅限 Runtime API。
+
 ## 性能 {#performance}
 
 Compiled API 生成专用 Java 代码，减少重复解释、类型解析和通用分派。尽可能使用具体属性及元素类型、稳定声明和可复用实例。模型的动态部分仍有价值；Compiled 操作无须全部直接执行即可从专用化中获益。收益随工作负载变化；性能数据与测试方法参阅 [Benchmarks](/docs/benchmarks)。

@@ -146,6 +146,8 @@ plan.isValid(null);                             // false: root must be an object
 
 POJO 的可读声明属性即使 Java 值为 null 也仍然存在。如果需要判断原始输入是否确实包含某成员，应在绑定为 POJO 前校验解析后的 Map 或 JsonObject。仅 Object 关键字本身不会拒绝非 Object 实例；根必须为 Object 时，应添加 `type: object`。
 
+Runtime Validation 按 JSON 值校验 [Optional](/docs/modeling#optional) 的内部值。空 Optional 成员存在时满足 `required`，但不满足非 null 类型约束。
+
 ### 逻辑值与数值精度 {#logical-values-and-numeric-precision}
 
 Value Codec 将标量原始表示提供给 Schema 断言，包括属性指定的格式。例如编码为字符串的日期可使用字符串 Schema 检查。逻辑值即使通过 Codec 编码为 Map 或 List，也仍是原子值；Object 和 Array 关键字不会遍历其编码。如需校验编码后的结构，应单独校验原始结构。

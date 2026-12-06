@@ -165,6 +165,8 @@ Single-location getters return Java null for both missing and explicitly null lo
 
 `eval()` converts the evaluated result to the requested type. Non-function multi-match queries produce a list before conversion; a one-element list can be unwrapped for a non-collection, non-array target. Use `find()` when match cardinality must be preserved even for one match. Terminal functions have their own result semantics (see [SJF4J Extensions](#sjf4j-extensions)).
 
+Runtime navigation traverses [Optional](/docs/modeling#optional) contents directly. Raw reads preserve the wrapper; typed and defaulted reads follow its JSON meaning.
+
 ## Mutating
 
 All path writes mutate the existing root graph. They do not replace the root reference.
@@ -198,6 +200,8 @@ JsonPath.parse("$.tags[+]").put(doc, "json");
 `put()` does not create parents; `ensurePut()` does. A missing or null intermediate value may be created based on the declared Java type and the next selector. Ordinary POJO properties must be writable and concrete intermediate types must be constructible. A root object must already exist. A fixed-size Java array cannot be extended.
 
 `ensurePutIfAbsent()` treats missing and null as absent. It returns the existing non-null value when no write occurs. Append selectors always append.
+
+`ensurePut()` can also initialize a missing container inside an Optional, provided the owning property is writable and the content type is constructible.
 
 ### Replacing, inserting and removing {#replacing-inserting-and-removing}
 

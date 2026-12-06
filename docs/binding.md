@@ -445,10 +445,12 @@ Settings explicit = sjf.fromJson(
 | Read case | Behavior |
 | --- | --- |
 | Missing ordinary writable property | Retains the initialized value |
-| Explicit null for a reference property | Assigns Java null |
+| Explicit null for an ordinary reference property | Assigns Java null |
+| Explicit null for a Runtime Optional property | Corresponding empty Optional |
 | Explicit null for a primitive property | Not accepted by the direct primitive reader |
 | Missing creator argument | Java default for primitives; null for references |
-| Root null for reference target | Returns Java null |
+| Root null for an ordinary reference target | Returns Java null |
+| Root null for a Runtime Optional target | Corresponding empty Optional |
 
 Do not rely on primitive null coercion through alternate creator or fallback paths; use boxed types for nullable values. Binding does not enforce required properties automatically: use creator checks or [Validation](/docs/validating) for required or non-null constraints.
 
@@ -460,6 +462,10 @@ Settings invalid = sjf.fromJson("{\"retries\":null}", Settings.class);
 ```
 
 Use a boxed field if null is meaningful, and implement an application default in a constructor or setter when needed.
+
+### Optional Types
+
+Runtime Binding supports all [Optional types](/docs/modeling#optional). Values bind as their contents; explicit JSON/YAML null reads as an empty Optional (the outermost wrapper for nested types). Missing properties retain their initial values; missing creator arguments remain Java null. Empty wrappers follow `includeNulls` for object members, while array positions are preserved. Java Properties omits empty members and rejects empty array elements.
 
 ### Writing nulls
 

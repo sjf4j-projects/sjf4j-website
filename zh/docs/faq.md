@@ -77,6 +77,10 @@ SJF4J 还提供 `ExternalNode`，用于集成受支持的第三方节点模型�
 
 参阅 [Modeling (OBNT)](/docs/modeling) 和 [Binding](/docs/binding)。
 
+### 支持 Java Optional 吗？ {#does-sjf4j-support-java-optional}
+
+支持。Runtime API 将 JDK 的四种 Optional 类型视为[透明包装](/docs/modeling#optional)，empty 表示 JSON null。
+
 ## Runtime API 与 Compiled API {#runtime-and-compiled-apis}
 
 ### 什么时候使用 Runtime API，什么时候使用 Compiled API？ {#when-should-i-use-runtime-apis-versus-compiled-apis}

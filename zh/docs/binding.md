@@ -446,10 +446,12 @@ Settings explicit = sjf.fromJson(
 | 读取情况 | 行为 |
 | --- | --- |
 | 缺失普通可写属性 | 保留初始化值 |
-| 引用类型属性显式为 null | 赋值为 Java null |
+| 普通引用类型属性显式为 null | 赋值为 Java null |
+| Runtime Optional 属性显式为 null | 对应的 empty Optional |
 | 基本类型属性显式为 null | 直接基本类型读取器不接受 |
 | 缺失 Creator 参数 | 基本类型使用 Java 默认值，引用类型为 null |
-| 引用类型目标的根 null | 返回 Java null |
+| 普通引用类型目标的根 null | 返回 Java null |
+| Runtime Optional 目标的根 null | 对应的 empty Optional |
 
 不要依赖其他 Creator 或 fallback 路径对基本类型 null 的转换行为；可为 null 的值应使用包装类型。Binding 不会自动强制必填属性，需要时可使用 Creator 校验或 [Validation](/docs/validating) 表达必填、非 null 等约束。
 
@@ -461,6 +463,10 @@ Settings invalid = sjf.fromJson("{\"retries\":null}", Settings.class);
 ```
 
 如果 null 有业务含义，请使用包装类型；如果需要业务默认值，可以在构造器或 Setter 中处理。
+
+### Optional Types {#optional-types}
+
+Runtime Binding 支持所有 [Optional 类型](/docs/modeling#optional)。按内部值读写；显式 JSON/YAML null 读取为 empty Optional（嵌套时最外层为空）。缺失属性保留初始值，缺失 Creator 参数仍为 Java null。空包装的 Object 成员遵循 `includeNulls`，Array 位置保持不变。Java Properties 省略空成员，不支持空的 Array 元素。
 
 ### 写入 null {#writing-nulls}
 
