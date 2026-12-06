@@ -190,6 +190,31 @@ Use `@NodeValue` when a Java type should be treated as **one logical value**, no
 
 The conversion contract for custom values is described under [Custom Value Types](#custom-value-types).
 
+### Optional
+
+SJF4J treats the JDK's `Optional<T>`, `OptionalInt`, `OptionalLong`, and `OptionalDouble` as **transparent wrappers** in OBNT. They are not a fourth kind of node: the contained value determines the JSON shape, while the Java representation retains the wrapper. Runtime APIs support these types natively, without a separate Optional module or ValueCodec.
+
+| Java value | `NodeKind.of(value)` | `JsonType.of(value)` | Default JSON representation |
+| --- | --- | --- | --- |
+| `null` | `VALUE_NULL` | `NULL` | `null` |
+| `Optional.of("Alice")` | `OPTIONAL` | `STRING` | `"Alice"` |
+| `Optional.of(true)` | `OPTIONAL` | `BOOLEAN` | `true` |
+| `Optional.of(Map.of("x", 1))` | `OPTIONAL` | `OBJECT` | `{"x":1}` |
+| `Optional.of(List.of(1, 2))` | `OPTIONAL` | `ARRAY` | `[1,2]` |
+| `OptionalInt.of(18)` | `OPTIONAL_INT` | `NUMBER` | `18` |
+| `OptionalLong.of(18L)` | `OPTIONAL_LONG` | `NUMBER` | `18` |
+| `OptionalDouble.of(1.5)` | `OPTIONAL_DOUBLE` | `NUMBER` | `1.5` |
+| `Optional.empty()` | `OPTIONAL` | `NULL` | `null` |
+| `OptionalInt.empty()` | `OPTIONAL_INT` | `NULL` | `null` |
+| `OptionalLong.empty()` | `OPTIONAL_LONG` | `NULL` | `null` |
+| `OptionalDouble.empty()` | `OPTIONAL_DOUBLE` | `NULL` | `null` |
+| `Optional.of(Optional.of(1))` | `OPTIONAL` | `NUMBER` | `1` |
+| `Optional.of(Optional.empty())` | `OPTIONAL` | `NULL` | `null` |
+
+Optional can appear at the root, in properties, Map entries, collection elements, or nested generic types. Nested wrappers introduce no additional JSON structure or path segments; an empty layer makes the logical value null. `JsonType.rawOf(Optional.class)` returns `UNKNOWN` because the class alone does not determine the contained shape. Unlike atomic ValueCodec values, wrapped objects and arrays remain traversable and mutable where their Java representations permit.
+
+See [Binding](/docs/binding#optional-types), [Mapping](/docs/mapping#optional-types), and [Navigating](/docs/navigating#creating-missing-containers). This contract applies to Runtime APIs; full Compiled Optional support is not yet available.
+
 ### Choosing a representation
 
 Prefer the simplest model that expresses your contract:
@@ -259,6 +284,18 @@ For arbitrary OBNT representations, use `Nodes.containsInObject(node, key)` and 
 
 Setting a nullable member or element to Java null stores JSON null; removal changes membership or array length where supported. Navigation, patching and validation rely on this distinction. Binding may omit null object members from serialized output according to its configuration; that does not remove them from the original model.
 
+Optional does not change member presence. For a member of a `JsonObject` (missing means the key is absent):
+
+| Member state / stored value | `getNode(key)` | `containsKey(key)` | `hasNonNull(key)` | `getNode(key, "NA")` |
+| --- | --- | --- | --- | --- |
+| `missing` | `null` | `false` | `false` | `"NA"` |
+| `null` | `null` | `true` | `false` | `"NA"` |
+| `Optional.empty()` | `Optional.empty()` | `true` | `false` | `"NA"` |
+| `Optional.of(Optional.empty())` | `Optional.of(Optional.empty())` | `true` | `false` | `"NA"` |
+| `Optional.of("Alice")` | `Optional.of("Alice")` | `true` | `true` | `Optional.of("Alice")` |
+
+Array index presence follows the same rule. Structural reads without a default preserve the stored Java representation; defaulted and typed reads and JSON-semantic null checks interpret the wrapped content. Java storage operations such as `computeIfAbsent()` and `setIfAbsent()` still use the stored reference.
+
 ### Strict access vs. conversion
 
 Scalar access has two deliberately different behaviors:
@@ -296,6 +333,8 @@ JsonObject another = Sjf4j.global().deepCopy(user);
 `Nodes.equals(...)` compares JSON structure and values rather than requiring identical Java container classes; numbers are compared by numeric value. The related `Nodes.hash(...)` follows these structural semantics.
 
 `Nodes.copy(...)` and container `copy()` methods are **shallow**: they duplicate the outer structure but share nested references. Deep copying recursively copies supported mutable nodes and is available through `Sjf4j.deepCopy()` for any supported OBNT model, as well as through `JsonObject` / `JsonArray` instance methods. Immutable values may be reused. Codec-backed values follow their codec's copy contract; without a copy hook, mutable values may also retain their original references. See [Value Codecs](/docs/value-codecs#copying-mutable-values). Codec-backed values follow their codec's copy contract; without a copy hook, mutable values may also retain their original references. See [Value Codecs](/docs/value-codecs#copying-mutable-values).
+
+For Optional, both `Nodes.equals(OptionalInt.of(1), 1L)` and `Nodes.equals(Optional.empty(), null)` are true, with matching hash semantics. A shallow copy of an Optional shallow-copies its content and retains the wrapper layers; a deep copy recursively copies the content. Immutable wrappers and contents may be reused.
 
 For advanced OBNT operations, explore [`NodeWalker`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeWalker.java) for structural access and recursive traversal, [`NodeMapper`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeMapper.java) for runtime conversion between Java node representations, and [`NodeStream`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeStream.java) for stream-style processing with JSONPath helpers.
 

@@ -191,6 +191,31 @@ Nodes.removeInArray(roles, -1);      // remove "admin"
 
 自定义值的转换契约参阅[自定义值类型](#custom-value-types)。
 
+### Optional {#optional}
+
+SJF4J 将 JDK 的 `Optional<T>`、`OptionalInt`、`OptionalLong` 和 `OptionalDouble` 视为 OBNT 的**透明包装类型（Transparent Wrappers）**。它们不是第四种 Node：内部值决定 JSON 结构，Java 表示仍保留包装类型。Runtime API 原生支持这些类型，无须额外的 Optional 模块或 ValueCodec。
+
+| Java 值 | `NodeKind.of(value)` | `JsonType.of(value)` | 默认 JSON 表示 |
+| --- | --- | --- | --- |
+| `null` | `VALUE_NULL` | `NULL` | `null` |
+| `Optional.of("Alice")` | `OPTIONAL` | `STRING` | `"Alice"` |
+| `Optional.of(true)` | `OPTIONAL` | `BOOLEAN` | `true` |
+| `Optional.of(Map.of("x", 1))` | `OPTIONAL` | `OBJECT` | `{"x":1}` |
+| `Optional.of(List.of(1, 2))` | `OPTIONAL` | `ARRAY` | `[1,2]` |
+| `OptionalInt.of(18)` | `OPTIONAL_INT` | `NUMBER` | `18` |
+| `OptionalLong.of(18L)` | `OPTIONAL_LONG` | `NUMBER` | `18` |
+| `OptionalDouble.of(1.5)` | `OPTIONAL_DOUBLE` | `NUMBER` | `1.5` |
+| `Optional.empty()` | `OPTIONAL` | `NULL` | `null` |
+| `OptionalInt.empty()` | `OPTIONAL_INT` | `NULL` | `null` |
+| `OptionalLong.empty()` | `OPTIONAL_LONG` | `NULL` | `null` |
+| `OptionalDouble.empty()` | `OPTIONAL_DOUBLE` | `NULL` | `null` |
+| `Optional.of(Optional.of(1))` | `OPTIONAL` | `NUMBER` | `1` |
+| `Optional.of(Optional.empty())` | `OPTIONAL` | `NULL` | `null` |
+
+Optional 可以出现在根值、属性、Map 条目、集合元素或嵌套泛型中。嵌套 Optional 不增加 JSON 结构或路径层级；任意一层为空，整体 JSON 语义即为 null。`JsonType.rawOf(Optional.class)` 返回 `UNKNOWN`，因为仅凭类无法确定内部值的形态。与原子的 ValueCodec 值不同，Optional 包裹的 Object 和 Array 可以直接遍历，并在 Java 表示允许时修改。
+
+参阅 [Binding](/docs/binding#optional-types)、[Mapping](/docs/mapping#optional-types) 和 [Navigating](/docs/navigating#creating-missing-containers)。当前说明适用于 Runtime API；完整的 Compiled Optional 支持尚未提供。
+
 ### 如何选择表示方式 {#choosing-a-representation}
 
 优先使用能表达业务契约的最简单模型：
@@ -260,6 +285,18 @@ items.containsIndex(2);     // false
 
 将允许 null 的成员或元素设置为 Java null 会存储 JSON null；删除则在受支持时改变成员集合或数组长度。导航、补丁和校验均依赖这一区别。Binding 可以根据配置在序列化时省略 null 成员，但不会将它们从原始模型中删除。
 
+Optional 不改变成员存在性。以下以 `JsonObject` 的同一个成员为例（missing 表示该 key 不存在）：
+
+| 成员状态 / 存储值 | `getNode(key)` | `containsKey(key)` | `hasNonNull(key)` | `getNode(key, "NA")` |
+| --- | --- | --- | --- | --- |
+| `missing` | `null` | `false` | `false` | `"NA"` |
+| `null` | `null` | `true` | `false` | `"NA"` |
+| `Optional.empty()` | `Optional.empty()` | `true` | `false` | `"NA"` |
+| `Optional.of(Optional.empty())` | `Optional.of(Optional.empty())` | `true` | `false` | `"NA"` |
+| `Optional.of("Alice")` | `Optional.of("Alice")` | `true` | `true` | `Optional.of("Alice")` |
+
+Array 的索引存在性同理。无默认值的结构读取保留原始 Java 表示；带默认值的读取、类型化读取及 JSON 语义判空理解包装内容。Java 存储操作（如 `computeIfAbsent()` 和 `setIfAbsent()`）仍以实际存储的引用为准。
+
 ### 严格访问与类型转换 {#strict-access-vs-conversion}
 
 标量读取有两种刻意区分的行为：
@@ -297,6 +334,8 @@ JsonObject another = Sjf4j.global().deepCopy(user);
 `Nodes.equals(...)` 按 JSON 结构和值比较，不要求 Java 容器类型相同；数字按数值比较。`Nodes.hash(...)` 遵循相同的结构化语义。
 
 `Nodes.copy(...)` 和容器的 `copy()` 方法是**浅复制**：只复制最外层结构，嵌套引用仍被共享。深复制递归复制受支持的可变节点。对于任意受支持的 OBNT 模型可使用 `Sjf4j.deepCopy()`，也可使用 `JsonObject` / `JsonArray` 的实例方法。不可变值可以直接复用。使用 ValueCodec 的值遵循相应 Codec 的复制契约；没有复制钩子时，可变值也可能保留原引用。参阅 [Value Codecs](/docs/value-codecs#copying-mutable-values)。
+
+对于 Optional，`Nodes.equals(OptionalInt.of(1), 1L)` 与 `Nodes.equals(Optional.empty(), null)` 都为 true，Hash 遵循同样的 JSON 语义。浅复制 Optional 时，对内部值应用浅复制并保留包装层；深复制则递归复制内部值。不可变包装及内容可直接复用。
 
 高级操作可参考：[`NodeWalker`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeWalker.java)（结构访问与递归遍历）、[`NodeMapper`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeMapper.java)（Java 节点表示之间的运行时转换），以及 [`NodeStream`](https://github.com/sjf4j-projects/sjf4j/blob/main/sjf4j-core/src/main/java/org/sjf4j/node/NodeStream.java)（结合 JSONPath 的流式处理）。
 

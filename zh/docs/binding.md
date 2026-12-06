@@ -446,10 +446,12 @@ Settings explicit = sjf.fromJson(
 | 读取情况 | 行为 |
 | --- | --- |
 | 缺失普通可写属性 | 保留初始化值 |
-| 引用类型属性显式为 null | 赋值为 Java null |
+| 普通引用类型属性显式为 null | 赋值为 Java null |
+| Runtime Optional 属性显式为 null | 对应的 empty Optional |
 | 基本类型属性显式为 null | 直接基本类型读取器不接受 |
 | 缺失 Creator 参数 | 基本类型使用 Java 默认值，引用类型为 null |
-| 引用类型目标的根 null | 返回 Java null |
+| 普通引用类型目标的根 null | 返回 Java null |
+| Runtime Optional 目标的根 null | 对应的 empty Optional |
 
 不要依赖其他 Creator 或 fallback 路径对基本类型 null 的转换行为；可为 null 的值应使用包装类型。Binding 不会自动强制必填属性，需要时可使用 Creator 校验或 [Validation](/docs/validating) 表达必填、非 null 等约束。
 
@@ -461,6 +463,29 @@ Settings invalid = sjf.fromJson("{\"retries\":null}", Settings.class);
 ```
 
 如果 null 有业务含义，请使用包装类型；如果需要业务默认值，可以在构造器或 Setter 中处理。
+
+### Optional Types {#optional-types}
+
+Runtime JSON 和 YAML Binding 支持全部四种 [Optional 包装类型](/docs/modeling#optional)，无须依赖特定 Backend 的 Optional 适配器。非 null 输入按声明的内部类型读取，显式 null 读取为 empty Optional。
+
+```java
+public class User {
+    public Optional<String> name = Optional.empty();
+    public OptionalInt age = OptionalInt.of(18);
+}
+
+User user = sjf.fromJson("""
+        {"name":"Alice","age":null}
+        """, User.class);
+
+user.name.get();        // "Alice"
+user.age.isPresent();   // false
+sjf.toJsonString(user); // {"name":"Alice","age":null}
+```
+
+若输入缺少 `age`，则保留初始值 `OptionalInt.of(18)`。缺失 Creator 参数仍遵循普通引用参数规则（Java null），而显式 null 产生 empty Optional。支持根值、属性、集合、Map 和泛型数组（如 `Optional<User>[]`）。嵌套 Optional 的 JSON null 会读取为最外层 empty，因此 JSON 往返不保证保留空包装层级。
+
+Java Properties 遵循该格式原有的限制：空 Optional 成员被省略，空 Optional 数组元素不受支持。
 
 ### 写入 null {#writing-nulls}
 
@@ -482,6 +507,8 @@ public interface CompactBinder {
 ```
 
 该策略作用于 Object 成员，包括 Map 条目与动态成员，而不影响根 null 或 Array 中的 null 元素。`@Write` 是标记注解；不同 Binder 接口可以声明不同策略。
+
+在 Runtime JSON/YAML Binding 中，empty Optional（包括内部某一层为空的嵌套包装）遵循相同的 `includeNulls` 策略：默认写出 null，关闭时省略 Object 成员，但保留 Array 中的 null 位置及根 null。
 
 ## 数值精度 {#numeric-precision}
 

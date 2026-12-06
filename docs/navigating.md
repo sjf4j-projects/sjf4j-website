@@ -165,6 +165,8 @@ Single-location getters return Java null for both missing and explicitly null lo
 
 `eval()` converts the evaluated result to the requested type. Non-function multi-match queries produce a list before conversion; a one-element list can be unwrapped for a non-collection, non-array target. Use `find()` when match cardinality must be preserved even for one match. Terminal functions have their own result semantics (see [SJF4J Extensions](#sjf4j-extensions)).
 
+Runtime navigation treats [Optional](/docs/modeling#optional) as transparent: selectors operate directly on the contained structure, without `.get()` or an extra path segment. `getNode()` without a default and Object-typed matches retain the stored wrapper. An empty Optional is a present JSON null value: `hasNonNull()` returns false and defaulted getters use their defaults.
+
 ## Mutating
 
 All path writes mutate the existing root graph. They do not replace the root reference.
@@ -198,6 +200,24 @@ JsonPath.parse("$.tags[+]").put(doc, "json");
 `put()` does not create parents; `ensurePut()` does. A missing or null intermediate value may be created based on the declared Java type and the next selector. Ordinary POJO properties must be writable and concrete intermediate types must be constructible. A root object must already exist. A fixed-size Java array cannot be extended.
 
 `ensurePutIfAbsent()` treats missing and null as absent. It returns the existing non-null value when no write occurs. Append selectors always append.
+
+Runtime `ensurePut()` can also create a missing intermediate container inside an empty Optional, using its declared content type:
+
+```java
+public class User {
+    public Optional<Address> address = Optional.empty();
+}
+
+public class Address {
+    public String city;
+}
+
+User user = new User();
+JsonPath.parse("$.address.city").ensurePut(user, "London");
+user.address.get().city; // "London"
+```
+
+The wrapper itself is immutable, but mutable contents can be updated. Creating an intermediate value requires a writable owning property and constructible content type; replacing the Optional property itself still requires a value compatible with the declared Java type.
 
 ### Replacing, inserting and removing {#replacing-inserting-and-removing}
 

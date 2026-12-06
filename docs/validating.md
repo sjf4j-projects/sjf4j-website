@@ -145,6 +145,18 @@ plan.isValid(null);                             // false: root must be an object
 
 Readable declared POJO properties are present even when their Java value is null. To validate whether a member was actually present in the original input, validate the parsed Map or JsonObject before binding it to a POJO. Object-only constraints do not reject non-object instances on their own; add `type: object` when the root must be an object.
 
+Runtime validation checks the content of [Optional](/docs/modeling#optional) directly, treating empty wrappers as JSON null. An empty Optional member satisfies the presence check of `required`, but not a non-null type constraint such as `type: string`:
+
+```java
+SchemaPlan string = JsonSchema.fromJson("""
+        {"type":"string"}
+        """).formulate();
+
+string.isValid(Optional.of("Alice"));                    // true
+string.isValid(Optional.empty());                        // false
+presence.isValid(JsonObject.of("name", Optional.empty())); // true
+```
+
 ### Logical values and numeric precision
 
 Value Codecs expose their raw scalar representation to schema assertions, including configured property formats. For example, a date encoded as a string can be checked with a string schema. A logical value remains atomic even when its codec produces a Map or List; object and array keywords do not traverse that encoding. Validate the raw structure separately if structural validation is needed.

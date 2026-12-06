@@ -445,10 +445,12 @@ Settings explicit = sjf.fromJson(
 | Read case | Behavior |
 | --- | --- |
 | Missing ordinary writable property | Retains the initialized value |
-| Explicit null for a reference property | Assigns Java null |
+| Explicit null for an ordinary reference property | Assigns Java null |
+| Explicit null for a Runtime Optional property | Corresponding empty Optional |
 | Explicit null for a primitive property | Not accepted by the direct primitive reader |
 | Missing creator argument | Java default for primitives; null for references |
-| Root null for reference target | Returns Java null |
+| Root null for an ordinary reference target | Returns Java null |
+| Root null for a Runtime Optional target | Corresponding empty Optional |
 
 Do not rely on primitive null coercion through alternate creator or fallback paths; use boxed types for nullable values. Binding does not enforce required properties automatically: use creator checks or [Validation](/docs/validating) for required or non-null constraints.
 
@@ -460,6 +462,29 @@ Settings invalid = sjf.fromJson("{\"retries\":null}", Settings.class);
 ```
 
 Use a boxed field if null is meaningful, and implement an application default in a constructor or setter when needed.
+
+### Optional Types
+
+Runtime JSON and YAML binding support all four [Optional wrapper types](/docs/modeling#optional), without a backend-specific Optional adapter. Non-null input is read as the declared content type; explicit null produces an empty Optional.
+
+```java
+public class User {
+    public Optional<String> name = Optional.empty();
+    public OptionalInt age = OptionalInt.of(18);
+}
+
+User user = sjf.fromJson("""
+        {"name":"Alice","age":null}
+        """, User.class);
+
+user.name.get();        // "Alice"
+user.age.isPresent();   // false
+sjf.toJsonString(user); // {"name":"Alice","age":null}
+```
+
+If the input omits `age`, its initializer `OptionalInt.of(18)` is retained. Missing creator arguments still follow ordinary reference argument rules (Java null), whereas explicit null creates an empty Optional. Roots, properties, collections, Maps, and generic arrays such as `Optional<User>[]` are supported. JSON null reads as the outermost empty Optional for nested targets, so a JSON round trip does not preserve empty wrapper nesting.
+
+Java Properties follows its existing format constraints: empty Optional members are omitted, and empty Optional array elements are not supported.
 
 ### Writing nulls
 
@@ -481,6 +506,8 @@ public interface CompactBinder {
 ```
 
 The policy applies to object members, including Map entries and dynamic members, not root nulls or null array elements. `@Write` is a marker annotation; separate binder interfaces can define different policies.
+
+In Runtime JSON/YAML binding, empty Optional values (including nested wrappers with an empty layer) follow the same `includeNulls` policy: write null by default, or omit object members when disabled, retaining null array positions and root nulls.
 
 ## Numeric Precision
 

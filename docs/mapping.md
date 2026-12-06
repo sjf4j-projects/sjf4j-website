@@ -33,6 +33,23 @@ User copy = sjf.deepConvert(user, User.class);
 
 Runtime conversion follows the [OBNT model](/docs/modeling).
 
+### Optional Types
+
+Runtime Mapping wraps, unwraps, and converts [Optional](/docs/modeling#optional) contents according to the declared target type. All four JDK Optional types are supported.
+
+```java
+sjf.convert(OptionalInt.of(18), Integer.class); // 18
+sjf.convert(18, OptionalInt.class);              // OptionalInt[18]
+sjf.convert(null, OptionalInt.class);            // OptionalInt.empty
+
+List<Optional<Long>> values = sjf.convert(
+        Arrays.asList(1, null, 3),
+        new TypeReference<List<Optional<Long>>>() {});
+// [Optional[1], Optional.empty, Optional[3]]
+```
+
+Ordinary typed targets receive the unwrapped value, with empty wrappers mapping to null; Optional targets map explicit null to empty. An `Object` target preserves the original Java representation. Compatible non-generic targets may reuse the original wrapper. Use `TypeReference` to retain content types in nested wrappers, containers and generic arrays. Missing source properties do not overwrite initialized values as explicit null would.
+
 ## Compiled Mapping
 
 `@CompiledMapper` generates Java implementations during annotation processing. See [Installation](/docs/installation) to enable code generation.

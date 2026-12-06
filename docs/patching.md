@@ -432,6 +432,8 @@ Patches.mergePatch(user, JsonObject.of("age", 30));
 
 Patch writes are structural node operations, not a general-purpose mapping or binding API. Use values compatible with the target Java property types. Use [Mapping](/docs/mapping) when conversion or construction of a different Java model is required.
 
+Runtime patching can traverse through [Optional](/docs/modeling#optional) to access and update its contained objects or arrays, subject to their Java mutation constraints. JSON Patch `test` uses JSON semantics (an empty Optional equals null), while `copy` preserves source wrappers and nesting. Replacing a declared Optional property itself still requires a value compatible with its Java type; declared properties remain non-removable.
+
 ## Mutation and Copying
 
 ### Reference sharing

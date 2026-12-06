@@ -166,6 +166,8 @@ age.find(doc, Object.class);   // []
 
 `eval()` 将求值结果转换为请求类型。非函数多匹配路径在转换前产生列表；当目标不是集合或数组时，单元素列表可以被解包。若需要始终保留匹配数量，即使只有一个匹配，也应使用 `find()`。末尾函数具有自己的结果语义，参阅 [SJF4J 扩展](#sjf4j-extensions)。
 
+Runtime Navigation 将 [Optional](/docs/modeling#optional) 视为透明包装：路径选择器直接作用于内部结构，不需要 `.get()` 或额外路径层级。无默认值的 `getNode()` 和 Object 类型的匹配保留实际存储的包装；空 Optional 仍是存在的 JSON null 值，`hasNonNull()` 返回 false，带默认值的 Getter 使用默认值。
+
 ## 修改 {#mutating}
 
 路径写入原地修改现有根对象图，不替换根对象引用。
@@ -199,6 +201,24 @@ JsonPath.parse("$.tags[+]").put(doc, "json");
 `put()` 不创建父节点，`ensurePut()` 则会创建。中间值缺失或为 null 时，可以根据 Java 声明类型和后续选择器创建容器。普通 POJO 属性必须可写，具体中间类型必须能够构造。根对象必须已存在，固定长度的 Java 数组不能扩容。
 
 `ensurePutIfAbsent()` 将缺失与 null 视为不存在。已有非 null 值时不写入，并返回该值。追加选择器始终执行追加。
+
+Runtime 的 `ensurePut()` 也可以按声明类型创建空 Optional 包裹的缺失中间容器：
+
+```java
+public class User {
+    public Optional<Address> address = Optional.empty();
+}
+
+public class Address {
+    public String city;
+}
+
+User user = new User();
+JsonPath.parse("$.address.city").ensurePut(user, "London");
+user.address.get().city; // "London"
+```
+
+包装本身不可变，但可修改内部可变结构。创建中间值需要外层属性可写且内部类型可构造；替换整个 Optional 属性仍须提供符合 Java 声明类型的值。
 
 ### 替换、插入与删除 {#replacing-inserting-and-removing}
 
