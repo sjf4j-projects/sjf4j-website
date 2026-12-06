@@ -213,7 +213,7 @@ Navigator 和 Validator 的 `fallback` 默认为 false。无效声明与超出�
 
 通用 Runtime 委托使用 Runtime 元数据，详见[扩展作用域](#extension-scope)。RegexEngine 的选择与对应谓词或校验 Fallback 共享。支持的方法签名、操作及限制参阅对应功能指南。
 
-[Optional](/docs/modeling#optional) 的完整透明包装契约目前面向 Runtime API。不要假设声明了 Optional 的 Compiled 方法能够直接生成等价实现；完整的 Compiled Optional 支持尚未提供。
+完整的 [Optional](/docs/modeling#optional) 支持目前仅限 Runtime API。
 
 ## 性能 {#performance}
 

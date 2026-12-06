@@ -146,17 +146,7 @@ plan.isValid(null);                             // false: root must be an object
 
 POJO 的可读声明属性即使 Java 值为 null 也仍然存在。如果需要判断原始输入是否确实包含某成员，应在绑定为 POJO 前校验解析后的 Map 或 JsonObject。仅 Object 关键字本身不会拒绝非 Object 实例；根必须为 Object 时，应添加 `type: object`。
 
-Runtime Validation 直接校验 [Optional](/docs/modeling#optional) 的内部值，空包装按 JSON null 处理。空 Optional 属性仍满足 `required` 的存在性检查，但不能满足 `type: string` 等非 null 类型约束：
-
-```java
-SchemaPlan string = JsonSchema.fromJson("""
-        {"type":"string"}
-        """).formulate();
-
-string.isValid(Optional.of("Alice"));                    // true
-string.isValid(Optional.empty());                        // false
-presence.isValid(JsonObject.of("name", Optional.empty())); // true
-```
+Runtime Validation 按 JSON 值校验 [Optional](/docs/modeling#optional) 的内部值。空 Optional 成员存在时满足 `required`，但不满足非 null 类型约束。
 
 ### 逻辑值与数值精度 {#logical-values-and-numeric-precision}
 

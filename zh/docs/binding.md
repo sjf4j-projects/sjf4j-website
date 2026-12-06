@@ -466,26 +466,7 @@ Settings invalid = sjf.fromJson("{\"retries\":null}", Settings.class);
 
 ### Optional Types {#optional-types}
 
-Runtime JSON 和 YAML Binding 支持全部四种 [Optional 包装类型](/docs/modeling#optional)，无须依赖特定 Backend 的 Optional 适配器。非 null 输入按声明的内部类型读取，显式 null 读取为 empty Optional。
-
-```java
-public class User {
-    public Optional<String> name = Optional.empty();
-    public OptionalInt age = OptionalInt.of(18);
-}
-
-User user = sjf.fromJson("""
-        {"name":"Alice","age":null}
-        """, User.class);
-
-user.name.get();        // "Alice"
-user.age.isPresent();   // false
-sjf.toJsonString(user); // {"name":"Alice","age":null}
-```
-
-若输入缺少 `age`，则保留初始值 `OptionalInt.of(18)`。缺失 Creator 参数仍遵循普通引用参数规则（Java null），而显式 null 产生 empty Optional。支持根值、属性、集合、Map 和泛型数组（如 `Optional<User>[]`）。嵌套 Optional 的 JSON null 会读取为最外层 empty，因此 JSON 往返不保证保留空包装层级。
-
-Java Properties 遵循该格式原有的限制：空 Optional 成员被省略，空 Optional 数组元素不受支持。
+Runtime Binding 支持所有 [Optional 类型](/docs/modeling#optional)。按内部值读写；显式 JSON/YAML null 读取为 empty Optional（嵌套时最外层为空）。缺失属性保留初始值，缺失 Creator 参数仍为 Java null。空包装的 Object 成员遵循 `includeNulls`，Array 位置保持不变。Java Properties 省略空成员，不支持空的 Array 元素。
 
 ### 写入 null {#writing-nulls}
 
@@ -507,8 +488,6 @@ public interface CompactBinder {
 ```
 
 该策略作用于 Object 成员，包括 Map 条目与动态成员，而不影响根 null 或 Array 中的 null 元素。`@Write` 是标记注解；不同 Binder 接口可以声明不同策略。
-
-在 Runtime JSON/YAML Binding 中，empty Optional（包括内部某一层为空的嵌套包装）遵循相同的 `includeNulls` 策略：默认写出 null，关闭时省略 Object 成员，但保留 Array 中的 null 位置及根 null。
 
 ## 数值精度 {#numeric-precision}
 

@@ -465,26 +465,7 @@ Use a boxed field if null is meaningful, and implement an application default in
 
 ### Optional Types
 
-Runtime JSON and YAML binding support all four [Optional wrapper types](/docs/modeling#optional), without a backend-specific Optional adapter. Non-null input is read as the declared content type; explicit null produces an empty Optional.
-
-```java
-public class User {
-    public Optional<String> name = Optional.empty();
-    public OptionalInt age = OptionalInt.of(18);
-}
-
-User user = sjf.fromJson("""
-        {"name":"Alice","age":null}
-        """, User.class);
-
-user.name.get();        // "Alice"
-user.age.isPresent();   // false
-sjf.toJsonString(user); // {"name":"Alice","age":null}
-```
-
-If the input omits `age`, its initializer `OptionalInt.of(18)` is retained. Missing creator arguments still follow ordinary reference argument rules (Java null), whereas explicit null creates an empty Optional. Roots, properties, collections, Maps, and generic arrays such as `Optional<User>[]` are supported. JSON null reads as the outermost empty Optional for nested targets, so a JSON round trip does not preserve empty wrapper nesting.
-
-Java Properties follows its existing format constraints: empty Optional members are omitted, and empty Optional array elements are not supported.
+Runtime Binding supports all [Optional types](/docs/modeling#optional). Values bind as their contents; explicit JSON/YAML null reads as an empty Optional (the outermost wrapper for nested types). Missing properties retain their initial values; missing creator arguments remain Java null. Empty wrappers follow `includeNulls` for object members, while array positions are preserved. Java Properties omits empty members and rejects empty array elements.
 
 ### Writing nulls
 
@@ -506,8 +487,6 @@ public interface CompactBinder {
 ```
 
 The policy applies to object members, including Map entries and dynamic members, not root nulls or null array elements. `@Write` is a marker annotation; separate binder interfaces can define different policies.
-
-In Runtime JSON/YAML binding, empty Optional values (including nested wrappers with an empty layer) follow the same `includeNulls` policy: write null by default, or omit object members when disabled, retaining null array positions and root nulls.
 
 ## Numeric Precision
 

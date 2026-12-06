@@ -433,7 +433,7 @@ Patches.mergePatch(user, JsonObject.of("age", 30));
 
 补丁写入是结构节点操作，而非通用映射或绑定 API。应提供与目标 Java 属性类型兼容的值。需要转换或构造其他 Java 模型时，使用 [Mapping](/docs/mapping)。
 
-Runtime Patching 可穿透 [Optional](/docs/modeling#optional) 访问内部 Object 或 Array，并按其实际 Java 修改能力更新内容。JSON Patch 的 `test` 使用 JSON 语义（empty Optional 等价于 null）；`copy` 保留源包装及其嵌套层级。替换整个已声明的 Optional 属性时，仍须遵循目标 Java 类型约束；删除声明属性也仍然不受支持。
+Runtime Patching 直接遍历 [Optional](/docs/modeling#optional) 内部值。`test` 遵循 JSON 相等性，`copy` 保留包装；替换与删除仍受目标 Java 表示约束。
 
 ## 修改与复制 {#mutation-and-copying}
 

@@ -36,20 +36,7 @@ Runtime 转换遵循 [OBNT 模型](/docs/modeling)。
 
 ### Optional Types {#optional-types}
 
-Runtime Mapping 根据目标声明类型对 [Optional](/docs/modeling#optional) 进行包装、解包或内部类型转换。四种 JDK Optional 类型均受支持。
-
-```java
-sjf.convert(OptionalInt.of(18), Integer.class); // 18
-sjf.convert(18, OptionalInt.class);              // OptionalInt[18]
-sjf.convert(null, OptionalInt.class);            // OptionalInt.empty
-
-List<Optional<Long>> values = sjf.convert(
-        Arrays.asList(1, null, 3),
-        new TypeReference<List<Optional<Long>>>() {});
-// [Optional[1], Optional.empty, Optional[3]]
-```
-
-普通目标类型接收解包后的值，空包装映射为 null；Optional 目标将显式 null 映射为 empty。声明为 `Object` 的目标保留原始 Java 表示。兼容的无泛型目标可能直接复用原包装。`TypeReference` 可保留嵌套包装、容器及泛型数组的内容类型。缺失的源属性不会像显式 null 那样覆盖初始化值。
+Runtime Mapping 根据目标类型对 [Optional](/docs/modeling#optional) 进行包装、解包和转换。例如 `sjf.convert(18, OptionalInt.class)` 返回 `OptionalInt.of(18)`。显式 null 转换为 empty Optional，空包装转换为普通引用目标时得到 null；`Object` 目标保留包装。使用 `TypeReference` 指定泛型内部类型。
 
 ## Compiled Mapping {#compiled-mapping}
 

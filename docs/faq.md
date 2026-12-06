@@ -78,7 +78,7 @@ See [Modeling (OBNT)](/docs/modeling) and [Binding](/docs/binding).
 
 ### Does SJF4J support Java Optional?
 
-Yes. Runtime APIs treat `Optional<T>`, `OptionalInt`, `OptionalLong`, and `OptionalDouble` as transparent wrappers. Their contents can be bound, queried, mapped, patched, and validated directly; empty means JSON null, not a missing member. See [Optional](/docs/modeling#optional). Full Compiled support is not yet available.
+Yes. Runtime APIs support all four JDK Optional types as [transparent wrappers](/docs/modeling#optional); empty represents JSON null.
 
 ## Runtime and Compiled APIs
 

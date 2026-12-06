@@ -79,7 +79,7 @@ SJF4J 还提供 `ExternalNode`，用于集成受支持的第三方节点模型�
 
 ### 支持 Java Optional 吗？ {#does-sjf4j-support-java-optional}
 
-支持。Runtime API 将 `Optional<T>`、`OptionalInt`、`OptionalLong` 和 `OptionalDouble` 视为透明包装。可以直接绑定、查询、映射、修改及校验内部值；empty 表示 JSON null，而不是成员缺失。参阅 [Optional](/docs/modeling#optional)。完整的 Compiled 支持尚未提供。
+支持。Runtime API 将 JDK 的四种 Optional 类型视为[透明包装](/docs/modeling#optional)，empty 表示 JSON null。
 
 ## Runtime API 与 Compiled API {#runtime-and-compiled-apis}
 

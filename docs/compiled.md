@@ -212,7 +212,7 @@ For Navigator and Validator, `fallback` defaults to false. Invalid declarations 
 
 General Runtime delegation uses Runtime metadata, as described in [Extension scope](#extension-scope). RegexEngine selection is shared with the corresponding predicate or validation fallback. Consult the relevant feature guide for the supported signatures, operations and limitations.
 
-The full transparent-wrapper contract for [Optional](/docs/modeling#optional) currently applies to Runtime APIs. Do not assume that a Compiled method declaring Optional can generate an equivalent implementation; full Compiled Optional support is not yet available.
+Full [Optional](/docs/modeling#optional) support is currently limited to Runtime APIs.
 
 ## Performance
 
