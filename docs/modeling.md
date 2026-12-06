@@ -190,26 +190,9 @@ Use `@NodeValue` when a Java type should be treated as **one logical value**, no
 
 The conversion contract for custom values is described under [Custom Value Types](#custom-value-types).
 
-### Optional
+### Transparent wrappers {#optional}
 
 SJF4J treats the JDK's `Optional<T>`, `OptionalInt`, `OptionalLong`, and `OptionalDouble` as **transparent wrappers** in OBNT. They are not a fourth kind of node: the contained value determines the JSON shape, while the Java representation retains the wrapper. Runtime APIs support these types natively, without a separate Optional module or ValueCodec.
-
-| Java value | `NodeKind.of(value)` | `JsonType.of(value)` | Default JSON representation |
-| --- | --- | --- | --- |
-| `null` | `VALUE_NULL` | `NULL` | `null` |
-| `Optional.of("Alice")` | `OPTIONAL` | `STRING` | `"Alice"` |
-| `Optional.of(true)` | `OPTIONAL` | `BOOLEAN` | `true` |
-| `Optional.of(Map.of("x", 1))` | `OPTIONAL` | `OBJECT` | `{"x":1}` |
-| `Optional.of(List.of(1, 2))` | `OPTIONAL` | `ARRAY` | `[1,2]` |
-| `OptionalInt.of(18)` | `OPTIONAL_INT` | `NUMBER` | `18` |
-| `OptionalLong.of(18L)` | `OPTIONAL_LONG` | `NUMBER` | `18` |
-| `OptionalDouble.of(1.5)` | `OPTIONAL_DOUBLE` | `NUMBER` | `1.5` |
-| `Optional.empty()` | `OPTIONAL` | `NULL` | `null` |
-| `OptionalInt.empty()` | `OPTIONAL_INT` | `NULL` | `null` |
-| `OptionalLong.empty()` | `OPTIONAL_LONG` | `NULL` | `null` |
-| `OptionalDouble.empty()` | `OPTIONAL_DOUBLE` | `NULL` | `null` |
-| `Optional.of(Optional.of(1))` | `OPTIONAL` | `NUMBER` | `1` |
-| `Optional.of(Optional.empty())` | `OPTIONAL` | `NULL` | `null` |
 
 Optional can appear at the root, in properties, Map entries, collection elements, or nested generic types. Nested wrappers introduce no additional JSON structure or path segments; an empty layer makes the logical value null. `JsonType.rawOf(Optional.class)` returns `UNKNOWN` because the class alone does not determine the contained shape. Unlike atomic ValueCodec values, wrapped objects and arrays remain traversable and mutable where their Java representations permit.
 
@@ -284,17 +267,21 @@ For arbitrary OBNT representations, use `Nodes.containsInObject(node, key)` and 
 
 Setting a nullable member or element to Java null stores JSON null; removal changes membership or array length where supported. Navigation, patching and validation rely on this distinction. Binding may omit null object members from serialized output according to its configuration; that does not remove them from the original model.
 
-Optional does not change member presence. For a member of a `JsonObject` (missing means the key is absent):
+Optional does not change member presence. For a member of a `JsonObject` (Missing means the key is absent):
 
-| Member state / stored value | `getNode(key)` | `containsKey(key)` | `hasNonNull(key)` | `getNode(key, "NA")` |
+| Stored member value | `getNode(key)` | `containsKey(key)` | `hasNonNull(key)` | `getNode(key, "NA")` |
 | --- | --- | --- | --- | --- |
-| `missing` | `null` | `false` | `false` | `"NA"` |
-| `null` | `null` | `true` | `false` | `"NA"` |
-| `Optional.empty()` | `Optional.empty()` | `true` | `false` | `"NA"` |
-| `Optional.of(Optional.empty())` | `Optional.of(Optional.empty())` | `true` | `false` | `"NA"` |
-| `Optional.of("Alice")` | `Optional.of("Alice")` | `true` | `true` | `Optional.of("Alice")` |
+| Missing | `null` | false | false | `"NA"` |
+| `null` | `null` | true | false | `"NA"` |
+| `"Alice"` | `"Alice"` | true | true | `"Alice"` |
+| `Optional.empty()` | `Optional.empty()` | true | false | `"NA"` |
+| `Optional.of("Alice")` | `Optional.of("Alice")` | true | true | `Optional.of("Alice")` |
+| `OptionalInt.empty()` | `OptionalInt.empty()` | true | false | `"NA"` |
+| `OptionalInt.of(18)` | `OptionalInt.of(18)` | true | true | `OptionalInt.of(18)` |
+| `Optional.of(Optional.empty())` | `Optional.of(Optional.empty())` | true | false | `"NA"` |
+| `Optional.of(Optional.of(18))` | `Optional.of(Optional.of(18))` | true | true | `Optional.of(Optional.of(18))` |
 
-Array index presence follows the same rule. Structural reads without a default preserve the stored Java representation; defaulted and typed reads and JSON-semantic null checks interpret the wrapped content. Java storage operations such as `computeIfAbsent()` and `setIfAbsent()` still use the stored reference.
+`OptionalLong` and `OptionalDouble` follow the same rules as `OptionalInt`. Array index presence follows the same rule. Structural reads without a default preserve the stored Java representation; defaulted and typed reads and JSON-semantic null checks interpret the wrapped content. Java storage operations such as `computeIfAbsent()` and `setIfAbsent()` still use the stored reference.
 
 ### Strict access vs. conversion
 

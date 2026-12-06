@@ -191,26 +191,9 @@ Nodes.removeInArray(roles, -1);      // remove "admin"
 
 自定义值的转换契约参阅[自定义值类型](#custom-value-types)。
 
-### Optional {#optional}
+### Transparent wrappers {#optional}
 
 SJF4J 将 JDK 的 `Optional<T>`、`OptionalInt`、`OptionalLong` 和 `OptionalDouble` 视为 OBNT 的**透明包装类型（Transparent Wrappers）**。它们不是第四种 Node：内部值决定 JSON 结构，Java 表示仍保留包装类型。Runtime API 原生支持这些类型，无须额外的 Optional 模块或 ValueCodec。
-
-| Java 值 | `NodeKind.of(value)` | `JsonType.of(value)` | 默认 JSON 表示 |
-| --- | --- | --- | --- |
-| `null` | `VALUE_NULL` | `NULL` | `null` |
-| `Optional.of("Alice")` | `OPTIONAL` | `STRING` | `"Alice"` |
-| `Optional.of(true)` | `OPTIONAL` | `BOOLEAN` | `true` |
-| `Optional.of(Map.of("x", 1))` | `OPTIONAL` | `OBJECT` | `{"x":1}` |
-| `Optional.of(List.of(1, 2))` | `OPTIONAL` | `ARRAY` | `[1,2]` |
-| `OptionalInt.of(18)` | `OPTIONAL_INT` | `NUMBER` | `18` |
-| `OptionalLong.of(18L)` | `OPTIONAL_LONG` | `NUMBER` | `18` |
-| `OptionalDouble.of(1.5)` | `OPTIONAL_DOUBLE` | `NUMBER` | `1.5` |
-| `Optional.empty()` | `OPTIONAL` | `NULL` | `null` |
-| `OptionalInt.empty()` | `OPTIONAL_INT` | `NULL` | `null` |
-| `OptionalLong.empty()` | `OPTIONAL_LONG` | `NULL` | `null` |
-| `OptionalDouble.empty()` | `OPTIONAL_DOUBLE` | `NULL` | `null` |
-| `Optional.of(Optional.of(1))` | `OPTIONAL` | `NUMBER` | `1` |
-| `Optional.of(Optional.empty())` | `OPTIONAL` | `NULL` | `null` |
 
 Optional 可以出现在根值、属性、Map 条目、集合元素或嵌套泛型中。嵌套 Optional 不增加 JSON 结构或路径层级；任意一层为空，整体 JSON 语义即为 null。`JsonType.rawOf(Optional.class)` 返回 `UNKNOWN`，因为仅凭类无法确定内部值的形态。与原子的 ValueCodec 值不同，Optional 包裹的 Object 和 Array 可以直接遍历，并在 Java 表示允许时修改。
 
@@ -285,17 +268,21 @@ items.containsIndex(2);     // false
 
 将允许 null 的成员或元素设置为 Java null 会存储 JSON null；删除则在受支持时改变成员集合或数组长度。导航、补丁和校验均依赖这一区别。Binding 可以根据配置在序列化时省略 null 成员，但不会将它们从原始模型中删除。
 
-Optional 不改变成员存在性。以下以 `JsonObject` 的同一个成员为例（missing 表示该 key 不存在）：
+Optional 不改变成员存在性。以下以 `JsonObject` 的同一个成员为例（Missing 表示该 key 不存在）：
 
-| 成员状态 / 存储值 | `getNode(key)` | `containsKey(key)` | `hasNonNull(key)` | `getNode(key, "NA")` |
+| 成员存储值 | `getNode(key)` | `containsKey(key)` | `hasNonNull(key)` | `getNode(key, "NA")` |
 | --- | --- | --- | --- | --- |
-| `missing` | `null` | `false` | `false` | `"NA"` |
-| `null` | `null` | `true` | `false` | `"NA"` |
-| `Optional.empty()` | `Optional.empty()` | `true` | `false` | `"NA"` |
-| `Optional.of(Optional.empty())` | `Optional.of(Optional.empty())` | `true` | `false` | `"NA"` |
-| `Optional.of("Alice")` | `Optional.of("Alice")` | `true` | `true` | `Optional.of("Alice")` |
+| Missing | `null` | false | false | `"NA"` |
+| `null` | `null` | true | false | `"NA"` |
+| `"Alice"` | `"Alice"` | true | true | `"Alice"` |
+| `Optional.empty()` | `Optional.empty()` | true | false | `"NA"` |
+| `Optional.of("Alice")` | `Optional.of("Alice")` | true | true | `Optional.of("Alice")` |
+| `OptionalInt.empty()` | `OptionalInt.empty()` | true | false | `"NA"` |
+| `OptionalInt.of(18)` | `OptionalInt.of(18)` | true | true | `OptionalInt.of(18)` |
+| `Optional.of(Optional.empty())` | `Optional.of(Optional.empty())` | true | false | `"NA"` |
+| `Optional.of(Optional.of(18))` | `Optional.of(Optional.of(18))` | true | true | `Optional.of(Optional.of(18))` |
 
-Array 的索引存在性同理。无默认值的结构读取保留原始 Java 表示；带默认值的读取、类型化读取及 JSON 语义判空理解包装内容。Java 存储操作（如 `computeIfAbsent()` 和 `setIfAbsent()`）仍以实际存储的引用为准。
+`OptionalLong` 和 `OptionalDouble` 遵循与 `OptionalInt` 相同的规则。 Array 的索引存在性同理。无默认值的结构读取保留原始 Java 表示；带默认值的读取、类型化读取及 JSON 语义判空理解包装内容。Java 存储操作（如 `computeIfAbsent()` 和 `setIfAbsent()`）仍以实际存储的引用为准。
 
 ### 严格访问与类型转换 {#strict-access-vs-conversion}
 
