@@ -275,9 +275,6 @@ Optional does not change member presence. For a member of a `JsonObject` (Missin
 | `Optional.empty()` | `Optional.empty()` | true | false | `"NA"` |
 | `Optional.of("Alice")` | `Optional.of("Alice")` | true | true | `Optional.of("Alice")` |
 | `OptionalInt.empty()` | `OptionalInt.empty()` | true | false | `"NA"` |
-| `OptionalInt.of(18)` | `OptionalInt.of(18)` | true | true | `OptionalInt.of(18)` |
-| `Optional.of(Optional.empty())` | `Optional.of(Optional.empty())` | true | false | `"NA"` |
-| `Optional.of(Optional.of(18))` | `Optional.of(Optional.of(18))` | true | true | `Optional.of(Optional.of(18))` |
 
 `OptionalLong` and `OptionalDouble` behave like `OptionalInt`; array indexes follow the same presence rules. Raw reads preserve wrappers, typed reads interpret their contents, and storage operations such as `computeIfAbsent()` still use the stored reference.
 

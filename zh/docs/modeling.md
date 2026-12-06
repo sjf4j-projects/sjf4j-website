@@ -276,9 +276,6 @@ Optional 不改变成员存在性。以下以 `JsonObject` 的同一个成员为
 | `Optional.empty()` | `Optional.empty()` | true | false | `"NA"` |
 | `Optional.of("Alice")` | `Optional.of("Alice")` | true | true | `Optional.of("Alice")` |
 | `OptionalInt.empty()` | `OptionalInt.empty()` | true | false | `"NA"` |
-| `OptionalInt.of(18)` | `OptionalInt.of(18)` | true | true | `OptionalInt.of(18)` |
-| `Optional.of(Optional.empty())` | `Optional.of(Optional.empty())` | true | false | `"NA"` |
-| `Optional.of(Optional.of(18))` | `Optional.of(Optional.of(18))` | true | true | `Optional.of(Optional.of(18))` |
 
 `OptionalLong` 和 `OptionalDouble` 的行为与 `OptionalInt` 一致；Array 索引遵循相同的存在性规则。原始读取保留包装，类型化读取操作内部值，`computeIfAbsent()` 等存储操作仍以实际存储的引用为准。
 
