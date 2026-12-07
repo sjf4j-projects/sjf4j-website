@@ -172,6 +172,13 @@ onUnmounted(() => {
         {{ t.home.capabilities.learnMore(activeText.name) }}
       </a>
     </section>
+    <nav class="capability-docs" :aria-label="t.home.capabilities.tabsLabel">
+      <a
+        v-for="item in capabilities"
+        :key="item.id"
+        :href="localizedLink(item.path, lang)"
+      >{{ t.home.capabilities.items[item.id].name }}</a>
+    </nav>
   </div>
 </template>
 
@@ -287,6 +294,27 @@ onUnmounted(() => {
 
 .capability-learn-more {
   margin-top: 14px;
+}
+
+.capability-docs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.capability-docs a {
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  text-decoration-color: var(--vp-c-divider);
+  text-underline-offset: 2px;
+}
+
+.capability-docs a:hover {
+  text-decoration-color: currentColor;
 }
 
 .capability-columns {

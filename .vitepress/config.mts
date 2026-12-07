@@ -10,10 +10,38 @@ const repo = 'https://github.com/sjf4j-projects/sjf4j'
 const SITE_URL = 'https://sjf4j.org'
 const SOCIAL_IMAGE = SITE_URL + '/brand/sjf4j-square-512x512.png'
 const DEFAULT_DESCRIPTION = 'A unified structural processing layer built on JSON semantics.'
+// More descriptive English search titles without changing the document
+// headings, sidebar labels, URLs, or translated source files.
+const SEO_TITLES: Readonly<Record<string, string>> = {
+  '/docs/binding': 'JSON & YAML Binding',
+  '/docs/navigating': 'JSONPath & JSON Pointer',
+  '/docs/validating': 'JSON Schema Validation',
+  '/docs/mapping': 'Java Object Mapping',
+  '/docs/jdbc-mapping': 'JDBC Result Mapping',
+  '/docs/patching': 'JSON Patch & Merge Patch',
+  '/docs/modeling': 'Object Modeling (OBNT)',
+  '/docs/benchmarks': 'Performance Benchmarks',
+  '/generator': 'JSON Schema to Java Generator',
+}
+
 function pagePath(relativePath: string): string {
   if (relativePath === 'index.md') return '/'
   if (relativePath.endsWith('/index.md')) return '/' + relativePath.slice(0, -'index.md'.length)
   return '/' + relativePath.replace(/\.md$/, '')
+}
+
+// Use the same public language alternates for HTML and the generated sitemap.
+function seoAlternates(path: string): { lang: string; url: string }[] {
+  const counterparts = alternatePages(path)
+  if (Object.keys(counterparts).length <= 1) return []
+
+  return [
+    ...Object.entries(counterparts).map(([locale, pathname]) => ({
+      lang: locale === 'en-US' ? 'en' : locale,
+      url: new URL(pathname, SITE_URL).href,
+    })),
+    { lang: 'x-default', url: new URL(counterparts['en-US'], SITE_URL).href },
+  ]
 }
 
 export default defineConfig({
@@ -23,10 +51,17 @@ export default defineConfig({
   // Keep the existing English URLs; translate pages incrementally under /zh/.
   locales: { root: enLocale, zh: zhLocale },
   cleanUrls: true,
+  srcExclude: ['**/README.md'],
   ignoreDeadLinks: false,
 
   sitemap: {
     hostname: SITE_URL,
+    transformItems(items) {
+      return items.map(item => ({
+        ...item,
+        links: seoAlternates(new URL(item.url, SITE_URL).pathname),
+      }))
+    },
   },
 
   head: [
@@ -40,21 +75,21 @@ export default defineConfig({
     ['script', {}, "window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());\ngtag('config', 'G-KBSJRCWQ4V');"],
   ],
 
+  transformPageData(pageData) {
+    const title = SEO_TITLES[pagePath(pageData.relativePath)]
+    if (title) pageData.title = title
+  },
+
   transformHead({ pageData, title, description }) {
     const path = pagePath(pageData.relativePath)
     const canonical = new URL(path, SITE_URL).toString()
     const summary = description || DEFAULT_DESCRIPTION
     const isHomepage = path === '/' || path === '/zh/'
     const language = path.startsWith('/zh/') ? 'zh-CN' : 'en-US'
-    const counterparts = alternatePages(path)
-    const alternateLinks: Array<['link', Record<string, string>]> =
-      Object.keys(counterparts).length > 1 ? [
-        ...Object.entries(counterparts).map(([locale, pathname]): ['link', Record<string, string>] => [
-          'link',
-          { rel: 'alternate', hreflang: locale === 'en-US' ? 'en' : locale, href: new URL(pathname, SITE_URL).toString() },
-        ]),
-        ['link', { rel: 'alternate', hreflang: 'x-default', href: new URL(counterparts['en-US'], SITE_URL).toString() }],
-      ] : []
+    const alternateLinks = seoAlternates(path).map(
+      ({ lang, url }): ['link', Record<string, string>] =>
+        ['link', { rel: 'alternate', hreflang: lang, href: url }]
+    )
     const schema = isHomepage
       ? {
           '@context': 'https://schema.org',
