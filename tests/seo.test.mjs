@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { alternatePages, localizedLink, translatedPages } from '../.vitepress/i18n/routes.ts'
 import { docsNavigation } from '../.vitepress/locales/navigation.ts'
@@ -41,6 +41,18 @@ function headOf(html) {
   return head[1]
 }
 
+function expectedAlternates(path) {
+  const counterparts = alternatePages(path)
+  return Object.keys(counterparts).length > 1
+    ? [
+        ...Object.entries(counterparts).map(([locale, route]) => [
+          locale === 'en-US' ? 'en' : locale, url(route),
+        ]),
+        ['x-default', url(counterparts['en-US'])],
+      ]
+    : []
+}
+
 test('built pages declare their own language, canonical URL and reciprocal alternates', () => {
   for (const path of routes) {
     const html = pageHtml(path)
@@ -53,15 +65,7 @@ test('built pages declare their own language, canonical URL and reciprocal alter
     assert.deepEqual(links.filter(link => link.rel === 'canonical').map(link => link.href),
       [url(path)], path + ': canonical')
 
-    const counterparts = alternatePages(path)
-    const expected = Object.keys(counterparts).length > 1
-      ? [
-          ...Object.entries(counterparts).map(([locale, route]) => [
-            locale === 'en-US' ? 'en' : locale, url(route),
-          ]),
-          ['x-default', url(counterparts['en-US'])],
-        ]
-      : []
+    const expected = expectedAlternates(path)
     const actual = links.filter(link => link.rel === 'alternate' && link.hreflang)
       .map(link => [link.hreflang, link.href])
     assert.deepEqual(actual.sort(), expected.sort(), path + ': hreflang')
@@ -100,13 +104,30 @@ test('English search titles identify the specific Java and JSON capabilities', (
   }
 })
 
-test('one sitemap contains the canonical English and Chinese URLs and is discoverable', () => {
+test('repository README files are not built as website pages', () => {
+  for (const file of ['README.html', 'public/brand/README.html']) {
+    assert.ok(!existsSync(join(dist, file)), 'Unexpected generated page: ' + file)
+  }
+})
+
+test('one sitemap contains exactly the canonical public pages and matching hreflang', () => {
   const sitemap = readFileSync(join(dist, 'sitemap.xml'), 'utf8')
-  const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
-    .map(match => new URL(decode(match[1].trim())).href)
+  const entries = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(match => {
+    const location = match[1].match(/<loc>([^<]+)<\/loc>/)
+    assert.ok(location, 'Missing sitemap location')
+    const loc = decode(location[1].trim())
+    const alternates = [...match[1].matchAll(/<xhtml:link\b[^>]*>/g)]
+      .map(link => attributes(link[0]))
+    assert.ok(alternates.every(link => link.rel === 'alternate'), loc)
+    return { loc, alternates: alternates.map(link => [link.hreflang, link.href]) }
+  })
+  const locations = entries.map(entry => entry.loc)
   assert.equal(new Set(locations).size, locations.length, 'Duplicate sitemap URLs')
-  for (const path of routes) {
-    assert.ok(locations.includes(url(path)), 'Missing sitemap URL: ' + url(path))
+  assert.deepEqual(locations.sort(), routes.map(url).sort(), 'Unexpected or missing sitemap URLs')
+
+  for (const { loc, alternates } of entries) {
+    const path = new URL(loc).pathname
+    assert.deepEqual(alternates.sort(), expectedAlternates(path).sort(), loc + ': hreflang')
   }
 
   const robots = readFileSync(join(dist, 'robots.txt'), 'utf8')
