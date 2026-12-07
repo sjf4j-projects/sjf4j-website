@@ -10,6 +10,20 @@ const repo = 'https://github.com/sjf4j-projects/sjf4j'
 const SITE_URL = 'https://sjf4j.org'
 const SOCIAL_IMAGE = SITE_URL + '/brand/sjf4j-square-512x512.png'
 const DEFAULT_DESCRIPTION = 'A unified structural processing layer built on JSON semantics.'
+// More descriptive English search titles without changing the document
+// headings, sidebar labels, URLs, or translated source files.
+const SEO_TITLES: Readonly<Record<string, string>> = {
+  '/docs/binding': 'JSON & YAML Binding',
+  '/docs/navigating': 'JSONPath & JSON Pointer',
+  '/docs/validating': 'JSON Schema Validation',
+  '/docs/mapping': 'Java Object Mapping',
+  '/docs/jdbc-mapping': 'JDBC Result Mapping',
+  '/docs/patching': 'JSON Patch & Merge Patch',
+  '/docs/modeling': 'Object Modeling (OBNT)',
+  '/docs/benchmarks': 'Performance Benchmarks',
+  '/generator': 'JSON Schema to Java Generator',
+}
+
 function pagePath(relativePath: string): string {
   if (relativePath === 'index.md') return '/'
   if (relativePath.endsWith('/index.md')) return '/' + relativePath.slice(0, -'index.md'.length)
@@ -39,6 +53,11 @@ export default defineConfig({
     ['script', { async: '', src: 'https://www.googletagmanager.com/gtag/js?id=G-KBSJRCWQ4V' }],
     ['script', {}, "window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());\ngtag('config', 'G-KBSJRCWQ4V');"],
   ],
+
+  transformPageData(pageData) {
+    const title = SEO_TITLES[pagePath(pageData.relativePath)]
+    if (title) pageData.title = title
+  },
 
   transformHead({ pageData, title, description }) {
     const path = pagePath(pageData.relativePath)
