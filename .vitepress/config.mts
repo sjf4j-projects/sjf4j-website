@@ -30,6 +30,20 @@ function pagePath(relativePath: string): string {
   return '/' + relativePath.replace(/\.md$/, '')
 }
 
+// Use the same public language alternates for HTML and the generated sitemap.
+function seoAlternates(path: string): { lang: string; url: string }[] {
+  const counterparts = alternatePages(path)
+  if (Object.keys(counterparts).length <= 1) return []
+
+  return [
+    ...Object.entries(counterparts).map(([locale, pathname]) => ({
+      lang: locale === 'en-US' ? 'en' : locale,
+      url: new URL(pathname, SITE_URL).href,
+    })),
+    { lang: 'x-default', url: new URL(counterparts['en-US'], SITE_URL).href },
+  ]
+}
+
 export default defineConfig({
   title: 'SJF4J',
   description: DEFAULT_DESCRIPTION,
@@ -37,10 +51,17 @@ export default defineConfig({
   // Keep the existing English URLs; translate pages incrementally under /zh/.
   locales: { root: enLocale, zh: zhLocale },
   cleanUrls: true,
+  srcExclude: ['**/README.md'],
   ignoreDeadLinks: false,
 
   sitemap: {
     hostname: SITE_URL,
+    transformItems(items) {
+      return items.map(item => ({
+        ...item,
+        links: seoAlternates(new URL(item.url, SITE_URL).pathname),
+      }))
+    },
   },
 
   head: [
@@ -65,15 +86,10 @@ export default defineConfig({
     const summary = description || DEFAULT_DESCRIPTION
     const isHomepage = path === '/' || path === '/zh/'
     const language = path.startsWith('/zh/') ? 'zh-CN' : 'en-US'
-    const counterparts = alternatePages(path)
-    const alternateLinks: Array<['link', Record<string, string>]> =
-      Object.keys(counterparts).length > 1 ? [
-        ...Object.entries(counterparts).map(([locale, pathname]): ['link', Record<string, string>] => [
-          'link',
-          { rel: 'alternate', hreflang: locale === 'en-US' ? 'en' : locale, href: new URL(pathname, SITE_URL).toString() },
-        ]),
-        ['link', { rel: 'alternate', hreflang: 'x-default', href: new URL(counterparts['en-US'], SITE_URL).toString() }],
-      ] : []
+    const alternateLinks = seoAlternates(path).map(
+      ({ lang, url }): ['link', Record<string, string>] =>
+        ['link', { rel: 'alternate', hreflang: lang, href: url }]
+    )
     const schema = isHomepage
       ? {
           '@context': 'https://schema.org',
