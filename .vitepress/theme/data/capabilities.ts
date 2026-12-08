@@ -105,19 +105,10 @@ AnotherUser dto = mapper.toAnother(user);`
     compiled: `@CompiledJdbcMapper
 interface UserJdbcMapper {
     List<User> users(ResultSet rs);
-    JdbcRowMapper<User> prepare(ResultSetMetaData metadata);
 }
 
 UserJdbcMapper mapper = CompiledInstances.create(UserJdbcMapper.class);
-
-// Cursor-consuming mapping: before the first row
-List<User> users = mapper.users(rs);
-
-// Or map current rows on a separate ResultSet
-JdbcRowMapper<User> rowMapper = mapper.prepare(otherRs.getMetaData());
-while (otherRs.next()) {
-    User user = rowMapper.map(otherRs);
-}`
+List<User> users = mapper.users(rs);`
   },
   {
     id: 'patching',
