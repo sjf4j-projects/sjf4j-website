@@ -4,11 +4,6 @@ export const zh: SiteMessages = {
   home: {
     sections: {
       exploreTitle: '探索功能',
-      leadBefore: '通过灵活的 ',
-      runtimeLabel: 'Runtime API',
-      leadBetween: ' 和高性能的 ',
-      compiledLabel: 'Compiled API',
-      leadAfter: '，直接操作 Java 对象。',
       performanceTitle: '性能一览',
       benchmarkLink: '查看性能基准',
       springTitle: '在 Spring 中使用 SJF4J',
