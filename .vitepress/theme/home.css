@@ -35,7 +35,7 @@ html {
 
 /* Center the homepage feature showcase introduction. */
 .VPHome .vp-doc #explore-features {
-  margin: 80px 0 10px;
+  margin: 100px 0 18px;
   padding: 0;
   border: 0;
   text-align: center;
@@ -46,27 +46,6 @@ html {
 /* Keep the section anchor functional without showing the hover #. */
 .VPHome .vp-doc #explore-features .header-anchor {
   display: none;
-}
-
-.VPHome .vp-doc .home-explore-lead {
-  max-width: 1300px;
-  margin: 0 auto 16px;
-  color: var(--vp-c-text-2);
-  font-size: 15px;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.VPHome .vp-doc .home-explore-lead strong {
-  color: var(--vp-c-brand-1);
-  font-weight: 700;
-}
-
-/* Keep the introduction on one line on wide screens, without mobile overflow. */
-@media (min-width: 1280px) {
-  .VPHome .vp-doc .home-explore-lead {
-    white-space: nowrap;
-  }
 }
 
 /* Preserve smooth scrolling for feature deep links on the homepage only. */

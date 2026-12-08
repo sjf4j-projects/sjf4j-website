@@ -4,11 +4,6 @@ export const en: SiteMessages = {
   home: {
     sections: {
       exploreTitle: 'Explore Features',
-      leadBefore: 'Work directly with Java objects using flexible ',
-      runtimeLabel: 'Runtime APIs',
-      leadBetween: ' and optimized ',
-      compiledLabel: 'Compiled APIs',
-      leadAfter: '.',
       performanceTitle: 'Performance at a Glance',
       benchmarkLink: 'Explore Benchmarks',
       springTitle: 'Use SJF4J with Spring',

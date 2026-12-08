@@ -12,11 +12,6 @@ export interface SiteMessages {
   home: {
     sections: {
       exploreTitle: string
-      leadBefore: string
-      runtimeLabel: string
-      leadBetween: string
-      compiledLabel: string
-      leadAfter: string
       performanceTitle: string
       benchmarkLink: string
       springTitle: string

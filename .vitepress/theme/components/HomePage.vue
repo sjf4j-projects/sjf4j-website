@@ -15,9 +15,6 @@ const t = useSiteMessages()
   <HomeShowcase />
 
   <h2 id="explore-features">{{ t.home.sections.exploreTitle }}</h2>
-  <p class="home-explore-lead">
-    {{ t.home.sections.leadBefore }}<strong>{{ t.home.sections.runtimeLabel }}</strong>{{ t.home.sections.leadBetween }}<strong>{{ t.home.sections.compiledLabel }}</strong>{{ t.home.sections.leadAfter }}
-  </p>
   <HomeCapabilities />
 
   <section class="home-section home-performance-section" aria-labelledby="performance-at-a-glance">
