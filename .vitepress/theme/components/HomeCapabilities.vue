@@ -203,8 +203,9 @@ onUnmounted(() => {
   position: relative;
   flex: 0 0 auto;
   margin: 0;
-  padding: 11px 15px 12px;
+  padding: 9px 15px 12px;
   border: 1px solid transparent;
+  border-top-width: 3px;
   border-radius: 8px 8px 0 0;
   background: transparent;
   color: var(--vp-c-text-2);
@@ -231,6 +232,7 @@ onUnmounted(() => {
   color: var(--vp-c-text-1);
   background: var(--vp-c-bg);
   border-color: var(--vp-c-divider);
+  border-top-color: #e76f51;
   border-bottom-color: var(--vp-c-bg);
   font-weight: 700;
 }
