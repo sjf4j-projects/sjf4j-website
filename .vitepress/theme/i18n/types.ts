@@ -31,8 +31,6 @@ export interface SiteMessages {
       tabsLabel: string
       runtime: string
       compiled: string
-      learnMore: (name: string) => string
-      learnMoreLabel: (name: string) => string
       items: Record<CapabilityId, { name: string; description: RichPart[]; detail?: RichPart[] }>
       modeling: {
         label: string

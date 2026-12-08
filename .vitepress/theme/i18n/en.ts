@@ -67,8 +67,6 @@ export const en: SiteMessages = {
       tabsLabel: 'SJF4J capabilities',
       runtime: 'Runtime API',
       compiled: 'Compiled API',
-      learnMore: name => `Learn more about ${name}`,
-      learnMoreLabel: name => `Learn more about ${name}`,
       items: {
         binding: {
           name: 'Binding',

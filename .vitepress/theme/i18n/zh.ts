@@ -67,8 +67,6 @@ export const zh: SiteMessages = {
       tabsLabel: 'SJF4J 功能',
       runtime: 'Runtime API',
       compiled: 'Compiled API',
-      learnMore: name => `了解更多：${name}`,
-      learnMoreLabel: name => `了解${name}详情`,
       items: {
         binding: {
           name: '数据绑定',

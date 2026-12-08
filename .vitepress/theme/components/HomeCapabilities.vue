@@ -163,14 +163,6 @@ onUnmounted(() => {
           <a v-else-if="'href' in part" :href="part.href">{{ part.text }}</a>
         </template>
       </p>
-
-      <a
-        class="home-learn-more capability-learn-more"
-        :href="localizedLink(activeCapability.path, lang)"
-        :aria-label="t.home.capabilities.learnMoreLabel(activeText.name)"
-      >
-        {{ t.home.capabilities.learnMore(activeText.name) }}
-      </a>
     </section>
     <nav class="capability-docs" :aria-label="t.home.capabilities.tabsLabel">
       <a
@@ -290,10 +282,6 @@ onUnmounted(() => {
   color: var(--vp-c-text-2);
   font-size: 16px;
   line-height: 1.55;
-}
-
-.capability-learn-more {
-  margin-top: 14px;
 }
 
 .capability-docs {

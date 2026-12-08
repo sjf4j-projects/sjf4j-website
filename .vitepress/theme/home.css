@@ -15,24 +15,6 @@ html {
   color: #e76f51;
 }
 
-/* Match Learn more links to the hero feature links. */
-.VPHome .vp-doc a.home-learn-more {
-  display: block;
-  text-align: left;
-  color: var(--vp-c-brand-1);
-  font-family: inherit;
-  font-size: 16px;
-  font-weight: 400;
-  letter-spacing: normal;
-  text-decoration: underline;
-  text-decoration-color: var(--vp-c-divider);
-  text-underline-offset: 2px;
-}
-
-.VPHome .vp-doc a.home-learn-more:hover {
-  text-decoration-color: currentColor;
-}
-
 /* Center the homepage feature showcase introduction. */
 .VPHome .vp-doc #explore-features {
   margin: 100px 0 18px;
