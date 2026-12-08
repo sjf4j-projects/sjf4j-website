@@ -35,7 +35,7 @@ html {
 
 /* Center the homepage feature showcase introduction. */
 .VPHome .vp-doc #explore-features {
-  margin: 100px 0 18px;
+  margin: 80px 0 10px;
   padding: 0;
   border: 0;
   text-align: center;
@@ -50,10 +50,10 @@ html {
 
 .VPHome .vp-doc .home-explore-lead {
   max-width: 1300px;
-  margin: 0 auto 30px;
+  margin: 0 auto 16px;
   color: var(--vp-c-text-2);
-  font-size: 17px;
-  line-height: 1.7;
+  font-size: 15px;
+  line-height: 1.5;
   text-align: center;
 }
 
