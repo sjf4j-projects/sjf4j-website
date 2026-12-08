@@ -49,6 +49,10 @@ html:has(.VPHome) {
   padding: 110px 0 80px;
 }
 
+.VPHome .vp-doc .home-performance-section {
+  padding-top: 190px;
+}
+
 /* Third homepage section: the same benchmark metrics shown in the detailed overview. */
 .VPHome .vp-doc #performance-at-a-glance {
   margin: 0 0 18px;
@@ -101,6 +105,10 @@ html:has(.VPHome) {
   .VPHome .vp-doc .home-spring-section {
     min-height: 0;
     padding: 80px 0 40px;
+  }
+
+  .VPHome .vp-doc .home-performance-section {
+    padding-top: 120px;
   }
 
   .VPHome .vp-doc .benchmark-highlights {
