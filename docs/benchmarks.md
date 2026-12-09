@@ -108,22 +108,22 @@ across these five query shapes, with the same pre-parsed input and reusable path
 <BenchmarkBars
   comparison="Jayway JsonPath / CompiledNavigator · 100KB Map/List"
   :items="[
-    { label: 'Direct lookup', speedup: 23.17 },
-    { label: 'Wildcard', speedup: 8.52 },
-    { label: 'Filter', speedup: 7.74 },
-    { label: 'Descendant', speedup: 6.01 },
-    { label: 'Slice', speedup: 10.13 }
+    { label: 'Direct lookup', speedup: 25.24 },
+    { label: 'Wildcard', speedup: 10.71 },
+    { label: 'Filter', speedup: 8.93 },
+    { label: 'Descendant', speedup: 6.95 },
+    { label: 'Slice', speedup: 12.61 }
   ]"
 />
 
-On ordinary POJOs, a direct compiled property lookup takes **2.74 ns/op**
-versus **148.10 ns/op** for SJF4J Runtime (**54.11×**). For 100KB POJOs, the compiled filter is **7.17×** faster than Runtime. In the measured suite, Runtime beat Jayway in **30/30**
-comparable Map/JsonNode queries, and Compiled beat Runtime in **45/45**
-Map/JsonNode/POJO queries.
+On ordinary POJOs, a direct compiled property lookup takes **1.84 ns/op**
+versus **71.34 ns/op** for SJF4J Runtime (**38.83×**). For 100KB POJOs, the compiled filter is **5.21×** faster than Runtime. In the measured suite, Runtime beat Jayway in **30/30**
+comparable Map/JsonNode queries, and Compiled beat Runtime in **43/45**
+Map/JsonNode/POJO queries. Runtime and Compiled each beat Jayway in all 30 comparable queries; Runtime was faster than Compiled on the 10KB and 100KB JsonNode filters.
 
-<small>v1.5.3-SNAPSHOT · Temurin 25.0.5.1 · JMH · November 28, 2026. Intel Xeon 6975P-C for Map/List and JsonNode; AMD EPYC 7763 for POJO. Best 2 Mean of 3 independent forks; exploratory hosted-runner results (PR #480, commit 857c5872). Query execution excludes path parsing.</small>
+<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 9, 2026. Intel Xeon 6975P-C for all groups. Best 2 Mean of 3 independent forks; exploratory hosted-runner results (commit f44911b7). Query execution excludes path parsing.</small>
 
-[Full benchmark run](https://github.com/sjf4j-projects/sjf4j/actions/runs/46130448820) · [Historical benchmarks and methodology](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md)
+[Full benchmark run](https://github.com/sjf4j-projects/sjf4j/actions/runs/48198092210) · [Historical benchmarks and methodology](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md)
 
 ## JSON Schema Validation
 

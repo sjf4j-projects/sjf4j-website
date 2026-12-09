@@ -143,7 +143,7 @@ export const zh: SiteMessages = {
       items: {
         binding: { label: '数据绑定', comparison: '对比直接使用 Jackson 2 · 100KB Users POJO 读取' },
         native: { label: 'GraalVM Native Image', comparison: '对比直接使用 Jackson 2 · 100KB Users POJO 读取' },
-        navigation: { label: 'JSONPath 导航', comparison: '对比 SJF4J Runtime · 100KB POJO 直接查询' },
+        navigation: { label: 'JSONPath 导航', comparison: '对比 Jayway JsonPath · 100KB Map/List 直接查询' },
         validation: { label: 'JSON Schema 校验', comparison: '对比 SJF4J Runtime · Creek POJO 校验' },
         mapping: { label: '对象映射', comparison: '对比 MapStruct · 100KB 扩展 Order' },
         jdbc: { label: 'JDBC 结果映射', comparison: '对比 Spring JDBC · 1,000 行 POJO' }

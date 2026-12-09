@@ -154,7 +154,7 @@ export const en: SiteMessages = {
       items: {
         binding: { label: 'Data Binding', comparison: 'vs. direct Jackson 2 · 100KB Users POJO read' },
         native: { label: 'GraalVM Native Image', comparison: 'vs. direct Jackson 2 · 100KB Users POJO read' },
-        navigation: { label: 'JSONPath Navigation', comparison: 'vs. SJF4J Runtime · direct POJO lookup, 100KB' },
+        navigation: { label: 'JSONPath Navigation', comparison: 'vs. Jayway JsonPath · 100KB Map/List direct lookup' },
         validation: { label: 'JSON Schema Validation', comparison: 'vs. SJF4J Runtime · Creek POJO validation' },
         mapping: { label: 'Object Mapping', comparison: 'vs. MapStruct · extended Order, 100KB' },
         jdbc: { label: 'JDBC Result Mapping', comparison: 'vs. Spring JDBC · 1,000 POJO rows' }
