@@ -102,8 +102,21 @@ typically show much smaller differences.
 ## JSONPath Navigation
 
 SJF4J executes JSONPath queries directly on Maps, Lists, JsonNodes, and POJOs.
-For **100KB Map/List inputs**, CompiledNavigator is faster than Jayway JsonPath
+For **100KB Map/List inputs**, both SJF4J Runtime and CompiledNavigator are faster than Jayway JsonPath
 across these five query shapes, with the same pre-parsed input and reusable paths.
+
+<div class="benchmark-bars-pair">
+
+<BenchmarkBars
+  comparison="Jayway JsonPath / SJF4J Runtime · 100KB Map/List"
+  :items="[
+    { label: 'Direct lookup', speedup: 6.34 },
+    { label: 'Wildcard', speedup: 5.95 },
+    { label: 'Filter', speedup: 6.03 },
+    { label: 'Descendant', speedup: 5.35 },
+    { label: 'Slice', speedup: 5.19 }
+  ]"
+/>
 
 <BenchmarkBars
   comparison="Jayway JsonPath / CompiledNavigator · 100KB Map/List"
@@ -116,10 +129,12 @@ across these five query shapes, with the same pre-parsed input and reusable path
   ]"
 />
 
+</div>
+
 On ordinary POJOs, a direct compiled property lookup takes **1.84 ns/op**
-versus **71.34 ns/op** for SJF4J Runtime (**38.83×**). For 100KB POJOs, the compiled filter is **5.21×** faster than Runtime. In the measured suite, Runtime beat Jayway in **30/30**
-comparable Map/JsonNode queries, and Compiled beat Runtime in **43/45**
-Map/JsonNode/POJO queries. Runtime and Compiled each beat Jayway in all 30 comparable queries; Runtime was faster than Compiled on the 10KB and 100KB JsonNode filters.
+versus **71.34 ns/op** for SJF4J Runtime (**38.83×**). For 100KB POJOs, the compiled filter is **5.21×** faster than Runtime. In the measured suite, Runtime and Compiled each beat Jayway in **30/30**
+comparable Map/JsonNode queries. Compiled beat Runtime in **43/45**
+Map/JsonNode/POJO queries; Runtime was faster on the 10KB and 100KB JsonNode filters.
 
 <small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 9, 2026. Intel Xeon 6975P-C for all groups. Best 2 Mean of 3 independent forks; exploratory hosted-runner results (commit f44911b7). Query execution excludes path parsing.</small>
 
