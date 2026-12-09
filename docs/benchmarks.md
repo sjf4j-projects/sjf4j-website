@@ -138,7 +138,7 @@ Map/JsonNode/POJO queries; Runtime was faster on the 10KB and 100KB JsonNode fil
 
 <small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 9, 2026. Intel Xeon 6975P-C for all groups. Best 2 Mean of 3 independent forks; exploratory hosted-runner results (commit f44911b7). Query execution excludes path parsing.</small>
 
-[Full benchmark run](https://github.com/sjf4j-projects/sjf4j/actions/runs/48198092210) · [Historical benchmarks and methodology](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md)
+[JSONPath Navigation Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md)
 
 ## JSON Schema Validation
 

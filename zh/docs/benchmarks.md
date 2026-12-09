@@ -119,7 +119,7 @@ SJF4J 可直接在 Map、List、JsonNode 和 POJO 上执行 JSONPath。对于 **
 
 <small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · 2026 年 12 月 9 日。所有测试组均使用 Intel Xeon 6975P-C。3 个独立 fork，取最快两个的均值；托管 Runner 探索性结果（提交 f44911b7）。查询执行不包含路径解析。</small>
 
-[本次完整基准运行](https://github.com/sjf4j-projects/sjf4j/actions/runs/48198092210) · [历史基准与测试方法](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md)
+[JSONPath 导航完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md)
 
 ## JSON Schema 校验 {#json-schema-validation}
 
