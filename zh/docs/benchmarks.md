@@ -87,7 +87,20 @@ Native Image 与上面的 JVM 基准使用不同的运行时及执行环境。�
 
 ## JSONPath 导航 {#jsonpath-navigation}
 
-SJF4J 可直接在 Map、List、JsonNode 和 POJO 上执行 JSONPath。对于 **100KB Map/List 输入**，下面五种查询形态中 CompiledNavigator 均快于 Jayway JsonPath。比较使用相同的已解析输入和可复用路径。
+SJF4J 可直接在 Map、List、JsonNode 和 POJO 上执行 JSONPath。对于 **100KB Map/List 输入**，下面五种查询形态中，SJF4J Runtime 和 CompiledNavigator 均快于 Jayway JsonPath。比较使用相同的已解析输入和可复用路径。
+
+<div class="benchmark-bars-pair">
+
+<BenchmarkBars
+  comparison="Jayway JsonPath / SJF4J Runtime · 100KB Map/List"
+  :items="[
+    { label: '直接查找', speedup: 6.34 },
+    { label: '通配符', speedup: 5.95 },
+    { label: '过滤器', speedup: 6.03 },
+    { label: '后代选择', speedup: 5.35 },
+    { label: '切片', speedup: 5.19 }
+  ]"
+/>
 
 <BenchmarkBars
   comparison="Jayway JsonPath / CompiledNavigator · 100KB Map/List"
@@ -100,7 +113,9 @@ SJF4J 可直接在 Map、List、JsonNode 和 POJO 上执行 JSONPath。对于 **
   ]"
 />
 
-对于普通 POJO，直接Compiled 属性访问耗时 **1.84 ns/op**，而 SJF4J Runtime 为 **71.34 ns/op**，比值 **38.83×**。100KB POJO 的Compiled 过滤器比 Runtime 快 **5.21×**。在测量的测试集中，对于可比较的 Map/JsonNode 查询，Runtime 在 **30/30** 个案例中快于 Jayway；对于 Map/JsonNode/POJO 查询，Compiled 在 **43/45** 个案例中快于 Runtime。Runtime 和 Compiled 在全部 30 个可比较查询中均快于 Jayway；10KB 和 100KB 的 JsonNode 过滤查询中，Runtime 快于 Compiled。
+</div>
+
+对于普通 POJO，直接Compiled 属性访问耗时 **1.84 ns/op**，而 SJF4J Runtime 为 **71.34 ns/op**，比值 **38.83×**。100KB POJO 的Compiled 过滤器比 Runtime 快 **5.21×**。在测量的测试集中，对于可比较的 Map/JsonNode 查询，Runtime 和 Compiled 均在 **30/30** 个案例中快于 Jayway；对于 Map/JsonNode/POJO 查询，Compiled 在 **43/45** 个案例中快于 Runtime，10KB 和 100KB 的 JsonNode 过滤查询除外。
 
 <small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · 2026 年 12 月 9 日。所有测试组均使用 Intel Xeon 6975P-C。3 个独立 fork，取最快两个的均值；托管 Runner 探索性结果（提交 f44911b7）。查询执行不包含路径解析。</small>
 
