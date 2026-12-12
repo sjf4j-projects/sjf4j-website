@@ -54,7 +54,6 @@ dependencies {
 }
 ```
 
-Replace `{version}` with the latest [![Maven Central](https://img.shields.io/maven-central/v/org.sjf4j/sjf4j-core)](https://central.sonatype.com/search?q=sjf4j).
 For Maven and other modules, see the [Installation](/docs/installation).
 
 **Start with an ordinary Java class:**
@@ -158,7 +157,7 @@ interface UserNavigator {
 }
 ```
 
-SJF4J combines standards-compliant JSONPath querying with powerful structural navigation and mutation, operating directly on Java objects without intermediate JSON trees.
+SJF4J combines RFC 9535-based JSONPath querying with powerful structural navigation and mutation, operating directly on Java objects without intermediate JSON trees.
 
 Learn more → [Navigating](/docs/navigating)
 
@@ -214,7 +213,7 @@ public class AnotherUser {
   public int age;
 }
 
-AnotherUser user = sjf4j.convert(user, AnotherUser.class);
+AnotherUser another = sjf4j.convert(user, AnotherUser.class);
 ```
 
 **Compiled**
@@ -245,14 +244,16 @@ Learn more → [JDBC ResultSet Mapping](/docs/jdbc-mapping)
 ### Patching
 
 Apply [JSON Patch (RFC 6902)](https://www.rfc-editor.org/info/rfc6902/)
-and [JSON Merge Patch (RFC 7386)](https://www.rfc-editor.org/info/rfc7386/) directly to Java object graphs.
+and [JSON Merge Patch (RFC 7396)](https://www.rfc-editor.org/info/rfc7396/) directly to Java object graphs.
 ```java
 JsonPatch patch = JsonPatch.fromJson("""
         [{"op": "replace", "path": "/name", "value": "Alice Zhang"}]
         """);
 
-patch.apply(user);  // Update in place
+Object result = patch.apply(user);  // May update in place or replace the root
 ```
+
+Use `copyApply` to isolate the target and operation payloads. `validate()` checks patch structure, not target-dependent execution. `Patches.diff(source, target)` uses indexed array comparison by default; pass `DiffStrategy.MYERS` for bounded edit alignment. Keep explicit null values when serializing patches.
 
 Learn more → [Patching](/docs/patching)
 
@@ -292,7 +293,7 @@ OBNT supports extensible object models:
 - Extend `JsonArray` to create a **JAJO (JSON Array Java Object)**, a typed, extensible array node.
 - Use `@NodeValue` to model a Java type as a logical value node.
 - Use `@OneOf` to model polymorphic node types.
-- Register an `ExternalNode` to integrate your own structural types into OBNT.
+- Implement an `ExternalNode<N, C>` to integrate your own structural types into OBNT.
 
 Learn more → [Modeling (OBNT)](/docs/modeling)
 
