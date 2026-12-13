@@ -2,7 +2,7 @@ import type { BenchmarkId } from '../i18n/types'
 
 // Measured speedups are shared by every locale; only labels and explanations are translated.
 export const highlights: Array<{ id: BenchmarkId; speedup: string }> = [
-  { id: 'binding', speedup: '1.21×' },
+  { id: 'binding', speedup: '1.24×' },
   { id: 'native', speedup: '1.35×' },
   { id: 'navigation', speedup: '25.24×' },
   { id: 'validation', speedup: '53.6×' },

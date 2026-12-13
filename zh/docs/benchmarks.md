@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "bd8dea662573bfd109dc240c243f030d072baf74"
+translationSourceSha: "31fb4deeb177d4ebe7ec3068cd1068cd368fa05e"
 ---
 
 # 性能基准 {#benchmarks}
@@ -24,36 +24,36 @@ translationSourceSha: "bd8dea662573bfd109dc240c243f030d072baf74"
 <BenchmarkBars
   comparison="Users POJO 读取 · 原生后端 / CompiledBinder · 100KB"
   :items="[
-    { label: 'Jackson 2', speedup: 1.21 },
-    { label: 'Jackson 3', speedup: 1.15 },
+    { label: 'Jackson 2', speedup: 1.24 },
+    { label: 'Jackson 3', speedup: 1.26 },
     { label: 'Fastjson2', speedup: 1.07 },
-    { label: 'Gson', speedup: 1.17 },
-    { label: 'SnakeYAML', speedup: 1.82 }
+    { label: 'Gson', speedup: 1.16 },
+    { label: 'SnakeYAML', speedup: 1.57 }
   ]"
 />
 
 <BenchmarkBars
   comparison="Clients POJO 读取 · 原生后端 / CompiledBinder · 100KB"
   :items="[
-    { label: 'Jackson 2', speedup: 3.13 },
-    { label: 'Jackson 3', speedup: 3.23 },
-    { label: 'Fastjson2', speedup: 1.04 },
-    { label: 'Gson', speedup: 2.43 },
-    { label: 'SnakeYAML', speedup: 1.86 }
+    { label: 'Jackson 2', speedup: 3.15 },
+    { label: 'Jackson 3', speedup: 3.56 },
+    { label: 'Fastjson2', speedup: 1.05 },
+    { label: 'Gson', speedup: 2.47 },
+    { label: 'SnakeYAML', speedup: 1.67 }
   ]"
 />
 
 </div>
 
-对于较简单的 Users 模型，Compiled Binding 的表现接近原生后端；对于强类型的 Clients 模型，部分后端获得更明显的收益。实际结果取决于操作和模型。例如，Fastjson2 在 100KB Users POJO **写入**测试中的比值只有 **1.01×**。SnakeYAML 测量的是 YAML 而非 JSON，因此应在**同一后端内部**比较，而不是直接拿 JSON 和 YAML 的数据对比。完整测试还包括 Map、JSON-P、独立读写操作以及 1/10/100KB 的输入规模。
+对于较简单的 Users 模型，Compiled Binding 的表现接近原生后端；对于强类型的 Clients 模型，部分后端获得更明显的收益。实际结果取决于操作和模型。例如，Fastjson2 在 100KB Users POJO **写入**测试中的比值为 **1.05×**。SnakeYAML 测量的是 YAML 而非 JSON，因此应在**同一后端内部**比较，而不是直接拿 JSON 和 YAML 的数据对比。完整测试还包括 Map、JSON-P、独立读写操作以及 1/10/100KB 的输入规模。
 
-<small>v1.5.2-SNAPSHOT · Temurin 25 · JMH · 2026 年 11 月 17 日。比值均在各后端各自的 Runner Job 内计算。</small>
+<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · 2026 年 12 月 13 日。3 个独立 fork，取最快两个的均值，两个 seed 等权汇总；托管 Runner 探索性结果（提交 82cdf162e79a）。比值均在各后端各自的 Runner Job 内计算。</small>
 
 [数据绑定完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-benchmark.md)
 
 ## GraalVM Native Image 数据绑定 {#binding-on-graalvm-native-image}
 
-Compiled Binding 也支持在 GraalVM **Native Image AOT 可执行程序**中运行。下面的串行 Native Image 基准，比较 Users 和 Clients 两种模型在 **100KB POJO 读取**中的表现，对照对象是第三方原生库直接绑定。
+Compiled Binding 也支持在 GraalVM **Native Image AOT 可执行程序**中运行。下面的并行 Native Image 基准，比较 Users 和 Clients 两种模型在 **100KB POJO 读取**中的表现，对照对象是第三方原生库直接绑定。
 
 <div class="benchmark-bars-pair">
 
@@ -61,19 +61,19 @@ Compiled Binding 也支持在 GraalVM **Native Image AOT 可执行程序**中运
   comparison="Users POJO 读取 · 原生后端 / CompiledBinder · Native Image AOT · 100KB"
   :items="[
     { label: 'Jackson 2', speedup: 1.35 },
-    { label: 'Jackson 3', speedup: 6.37 },
-    { label: 'Fastjson2', speedup: 5.50 },
-    { label: 'Gson', speedup: 1.15 }
+    { label: 'Jackson 3', speedup: 6.52 },
+    { label: 'Fastjson2', speedup: 5.75 },
+    { label: 'Gson', speedup: 1.16 }
   ]"
 />
 
 <BenchmarkBars
   comparison="Clients POJO 读取 · 原生后端 / CompiledBinder · Native Image AOT · 100KB"
   :items="[
-    { label: 'Jackson 2', speedup: 3.40 },
-    { label: 'Jackson 3', speedup: 8.17 },
-    { label: 'Fastjson2', speedup: 3.37 },
-    { label: 'Gson', speedup: 2.56 }
+    { label: 'Jackson 2', speedup: 3.30 },
+    { label: 'Jackson 3', speedup: 8.16 },
+    { label: 'Fastjson2', speedup: 3.54 },
+    { label: 'Gson', speedup: 2.58 }
   ]"
 />
 
@@ -81,7 +81,7 @@ Compiled Binding 也支持在 GraalVM **Native Image AOT 可执行程序**中运
 
 Native Image 与上面的 JVM 基准使用不同的运行时及执行环境。这些比值仅比较**同一次 AOT 基准中的不同实现**，不能据此推断 JVM 与 Native Image 的相对速度。Map 类型的负载通常只有较小差距。
 
-<small>v1.5.1-SNAPSHOT · GraalVM Community 25.5.5.0.3 · Native Image -O2 · 2026 年 11 月 11 日。每个测试案例运行 3 个独立的串行 Native 进程；数据来自托管 Runner，属于探索性结果。</small>
+<small>v1.5.5-SNAPSHOT · GraalVM Community 25.5.5.0.3 · Native Image -O2 · 2026 年 12 月 13 日。共享一个可执行程序，4 个后端并行任务；每个测试案例运行 3 个独立 Native 进程，取最快两个的均值。托管 Runner 探索性结果（提交 82cdf162e79a）。</small>
 
 [GraalVM Native Image 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-native-benchmark.md)
 

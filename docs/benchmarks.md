@@ -27,22 +27,22 @@ values including UUIDs, date/time types, decimals, and enums).
 <BenchmarkBars
   comparison="Users POJO Read · Direct backend / CompiledBinder · 100KB"
   :items="[
-    { label: 'Jackson 2', speedup: 1.21 },
-    { label: 'Jackson 3', speedup: 1.15 },
+    { label: 'Jackson 2', speedup: 1.24 },
+    { label: 'Jackson 3', speedup: 1.26 },
     { label: 'Fastjson2', speedup: 1.07 },
-    { label: 'Gson', speedup: 1.17 },
-    { label: 'SnakeYAML', speedup: 1.82 }
+    { label: 'Gson', speedup: 1.16 },
+    { label: 'SnakeYAML', speedup: 1.57 }
   ]"
 />
 
 <BenchmarkBars
   comparison="Clients POJO Read · Direct backend / CompiledBinder · 100KB"
   :items="[
-    { label: 'Jackson 2', speedup: 3.13 },
-    { label: 'Jackson 3', speedup: 3.23 },
-    { label: 'Fastjson2', speedup: 1.04 },
-    { label: 'Gson', speedup: 2.43 },
-    { label: 'SnakeYAML', speedup: 1.86 }
+    { label: 'Jackson 2', speedup: 3.15 },
+    { label: 'Jackson 3', speedup: 3.56 },
+    { label: 'Fastjson2', speedup: 1.05 },
+    { label: 'Gson', speedup: 2.47 },
+    { label: 'SnakeYAML', speedup: 1.67 }
   ]"
 />
 
@@ -51,19 +51,19 @@ values including UUIDs, date/time types, decimals, and enums).
 Compiled Binding stays close to direct backend performance on the simpler
 Users model, with larger gains on strongly typed Clients for some backends.
 Results depend on the operation and model: for example, 100KB Users POJO
-writes on Fastjson2 measure **1.01×** against direct binding. SnakeYAML
+writes on Fastjson2 measure **1.05×** against direct binding. SnakeYAML
 measures YAML rather than JSON; compare implementations within each backend,
 not JSON against YAML. The full suite also covers Maps, JSON-P, separate
 reads/writes, and 1/10/100KB inputs.
 
-<small>v1.5.2-SNAPSHOT · Temurin 25 · JMH · November 17, 2026. Ratios compare each backend within its own runner job.</small>
+<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 13, 2026. Best 2 Mean of 3 independent forks, two seeds; exploratory hosted-runner results (commit 82cdf162e79a). Ratios compare implementations within each backend runner job.</small>
 
 [Data Binding Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-benchmark.md)
 
 ## Binding on GraalVM Native Image
 
 Compiled binding also runs in GraalVM **Native Image AOT executables**.
-The serial Native Image benchmark compares **100KB POJO reads** for both
+The parallel Native Image benchmark compares **100KB POJO reads** for both
 Users and Clients against direct third-party library binding.
 
 <div class="benchmark-bars-pair">
@@ -72,19 +72,19 @@ Users and Clients against direct third-party library binding.
   comparison="Users POJO Read · Direct backend / CompiledBinder · Native Image AOT · 100KB"
   :items="[
     { label: 'Jackson 2', speedup: 1.35 },
-    { label: 'Jackson 3', speedup: 6.37 },
-    { label: 'Fastjson2', speedup: 5.50 },
-    { label: 'Gson', speedup: 1.15 }
+    { label: 'Jackson 3', speedup: 6.52 },
+    { label: 'Fastjson2', speedup: 5.75 },
+    { label: 'Gson', speedup: 1.16 }
   ]"
 />
 
 <BenchmarkBars
   comparison="Clients POJO Read · Direct backend / CompiledBinder · Native Image AOT · 100KB"
   :items="[
-    { label: 'Jackson 2', speedup: 3.40 },
-    { label: 'Jackson 3', speedup: 8.17 },
-    { label: 'Fastjson2', speedup: 3.37 },
-    { label: 'Gson', speedup: 2.56 }
+    { label: 'Jackson 2', speedup: 3.30 },
+    { label: 'Jackson 3', speedup: 8.16 },
+    { label: 'Fastjson2', speedup: 3.54 },
+    { label: 'Gson', speedup: 2.58 }
   ]"
 />
 
@@ -95,7 +95,7 @@ JVM measurements above. These ratios compare implementations **within the
 same AOT benchmark**, not JVM speed against Native Image speed. Map workloads
 typically show much smaller differences.
 
-<small>v1.5.1-SNAPSHOT · GraalVM Community 25.5.5.0.3 · Native Image -O2 · November 11, 2026. Three serial native processes per case; exploratory hosted-runner results.</small>
+<small>v1.5.5-SNAPSHOT · GraalVM Community 25.5.5.0.3 · Native Image -O2 · December 13, 2026. One shared executable, four parallel backend jobs; Best 2 Run Mean of 3 independent native processes per case. Exploratory hosted-runner results (commit 82cdf162e79a).</small>
 
 [GraalVM Native Image Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-native-benchmark.md)
 
