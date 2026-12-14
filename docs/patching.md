@@ -1,28 +1,32 @@
 ---
 title: "Patching"
-description: "Apply path-based JSON Patch, JSON Merge Patch, and indexed deep merge directly to Java objects."
+description: "Apply and generate JSON Patch, JSON Merge Patch, and indexed deep merge directly to Java object graphs."
 ---
 
 # Patching
 
-SJF4J applies patches directly to Java object graphs without serializing them. Choose the mechanism according to the update you need:
+SJF4J applies structural updates directly to supported Java object graphs, without first serializing them into an intermediate JSON tree. Choose the patching model according to the update semantics you need:
 
-| Mechanism | Best for | API |
-| --- | --- | --- |
-| [JSON Patch (RFC 6902)](https://www.rfc-editor.org/rfc/rfc6902) | Ordered, precise path-based updates and assertions | `JsonPatch` |
-| [JSON Merge Patch (RFC 7396)](https://www.rfc-editor.org/rfc/rfc7396) | Partial object updates and member deletion | `Patches.mergePatch()` |
-| Indexed Merge | Recursive updates and defaults for objects and arrays | `Patches.indexedMerge()` |
+| Mechanism | Standard | Semantics | API |
+| --- | --- | --- | --- |
+| [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) | RFC 6902 | Ordered operations addressed by JSON Pointer | `JsonPatch` |
+| [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396) | RFC 7396 | Recursive object updates; `null` removes a member | `Patches.merge()` |
+| Indexed Merge | SJF4J extension | Recursive object and positional array updates | `Patches.mergeIndexed()` |
 
-All three work with supported [OBNT models](/docs/modeling), subject to the target's mutation capabilities.
+All three operate on supported [OBNT models](/docs/modeling). The target's Java representation determines which mutations are possible.
 
 ## JSON Patch (RFC 6902) {#json-patch-rfc-6902}
 
+JSON Patch represents an update as an ordered array of operations. Each operation addresses a location with a [JSON Pointer](/docs/navigating#json-pointer), and later operations observe the changes made by earlier ones.
+
 ### Applying a patch {#applying-a-patch}
 
-A JSON Patch document is an ordered array of operations. Parse the document with `JsonPatch.fromJson()` and apply it to a target:
+Parse a patch document and apply it to a Java object graph:
 
 ```java
-JsonObject user = JsonObject.of("name", "Bob", "age", 20);
+JsonObject user = JsonObject.of(
+        "name", "Bob",
+        "age", 20);
 
 JsonPatch patch = JsonPatch.fromJson("""
         [
@@ -36,116 +40,50 @@ Object result = patch.apply(user);
 // {"name":"Alice","city":"Paris"}
 ```
 
-Each operation sees the result of the previous one. Non-root updates mutate the addressed container; root operations can replace the document. Always capture the returned root. `JsonObject` and `JsonArray` also expose `target.apply(patch)` with the same behavior.
+Operations execute in document order. Non-root operations mutate the addressed target containers. Root operations can replace or remove the document, so always use the returned value. Removing the root returns Java `null`.
 
-### Pointer paths
-
-Both `path` and `from` use [JSON Pointer (RFC 6901)](https://www.rfc-editor.org/rfc/rfc6901), not JSONPath expressions.
-
-| Pointer | Location |
-| --- | --- |
-| `""` | Entire document |
-| `/profile/name` | Nested object member |
-| `/items/0` | First array element |
-| `/items/-` | Append position in an array |
-| `/a~1b` | Object member named `a/b` |
-| `/a~0b` | Object member named `a~b` |
-| `/` | Object member with an empty name |
-
-Array indexes are zero-based and do not allow negative numbers or leading zeros. Numeric tokens and `-` are literal member names when their parent is an object. For standard operations, an intermediate parent must already exist; paths do not create missing containers automatically. See [Navigating](/docs/navigating) for pointer syntax and access rules.
+`JsonObject` and `JsonArray` also provide `apply(patch)` as a convenience method. If the root itself is a literal Java `null`, call `patch.apply((Object) null)` to select the root-applying overload.
 
 ### Operations {#operations}
 
-| Operation | Required fields | Behavior at a non-root path |
+| Operation | Required fields | Behavior |
 | --- | --- | --- |
-| `add` | `path`, `value` | Add or replace an object member; insert into an array |
-| `remove` | `path` | Remove an existing member or element |
-| `replace` | `path`, `value` | Replace an existing member or element |
-| `move` | `path`, `from` | Remove the source and add its value at the destination |
-| `copy` | `path`, `from` | Deep-copy the source value and add it at the destination |
-| `test` | `path`, `value` | Assert existence and structural equality |
+| `add` | `path`, `value` | Add or replace an object member; insert an array element |
+| `remove` | `path` | Remove an existing member or array element |
+| `replace` | `path`, `value` | Replace an existing member or array element |
+| `move` | `from`, `path` | Remove the source and add its value at the destination |
+| `copy` | `from`, `path` | Deep-copy the source value to the destination |
+| `test` | `path`, `value` | Assert that the addressed value exists and is equal |
+| `exist` | `path` | Assert that the path exists, including when its value is null |
+| `ensurePut` | `path`, `value` | Create missing intermediate containers and write the value |
 
-Every operation also requires its `op` name. Supply `value` explicitly when required, including for JSON null. The SJF4J-specific operations `exist` and `ensurePut` are covered below.
+The first six operations are defined by RFC 6902. `exist` and `ensurePut` are SJF4J extensions; use only the six standard operations when interoperability with other JSON Patch implementations is required.
 
-#### Add, replace and remove {#add-replace-and-remove}
+For arrays, `add` inserts and shifts following elements. Use `replace` to update an existing index without changing the array length. The append token `-` is supported by `add`.
 
-Object `add` is an upsert. Array `add` inserts a new element and shifts following elements; use `replace` to update an element without changing the length.
+`copy` uses deep-copy semantics for supported structures. `move` transfers the original value. A move cannot place a value inside its own descendant; a move within one array evaluates the destination after removing the source element.
 
-```java
-JsonArray items = JsonArray.of("a", "b", "c");
+### Pointer paths {#pointer-paths}
 
-JsonPatch.fromJson("""
-        [
-          {"op": "add", "path": "/1", "value": "x"},
-          {"op": "replace", "path": "/2", "value": "y"},
-          {"op": "remove", "path": "/0"},
-          {"op": "add", "path": "/-", "value": "z"}
-        ]
-        """)
-        .apply(items);
-// ["x","y","c","z"]
-```
+Both `path` and `from` use JSON Pointer (RFC 6901), not JSONPath expressions.
 
-Array insertion allows an index from zero through the current size, or the append token `-`. Replacement and removal require an existing index. Missing members, out-of-range indexes, and unsupported mutations fail. For fixed-size Java arrays, use in-range replacement only.
+| Pointer | Location |
+| --- | --- |
+| `""` | The entire document |
+| `/profile/name` | A nested object member |
+| `/items/0` | The first array element |
+| `/items/-` | The append position in an array |
+| `/a~1b` | An object member named `a/b` |
+| `/a~0b` | An object member named `a~b` |
+| `/` | An object member with an empty name |
 
-#### Move and copy {#move-and-copy}
+Array indexes are zero-based and do not allow negative numbers or leading zeros. Numeric tokens are literal member names when their parent is an object. See [Navigating](/docs/navigating) for the full Pointer syntax and access rules.
 
-```java
-JsonObject source = JsonObject.of(
-        "profile", JsonObject.of("name", "Alice"));
+### SJF4J extensions {#sjf4j-extensions}
 
-JsonPatch.fromJson("""
-        [
-          {"op": "copy", "from": "/profile", "path": "/backup"},
-          {"op": "move", "from": "/profile", "path": "/current"}
-        ]
-        """)
-        .apply(source);
+`exist` checks path presence without comparing a value. An existing member whose value is null satisfies the assertion.
 
-source.getJsonObject("current").put("name", "Bob");
-// backup.name is still "Alice"
-```
-
-`copy` uses deep-copy semantics for supported structures. `move` transfers the original value, without a deep copy. A move cannot place a value inside its own descendant; identical source and destination pointers are a no-op. For a move within one array, the destination index is evaluated after removing the source element.
-
-```java
-JsonArray items = JsonArray.of("a", "b", "c");
-JsonPatch.fromJson(
-        "[{\"op\":\"move\",\"from\":\"/0\",\"path\":\"/2\"}]")
-        .apply(items);
-// ["b","c","a"]
-```
-
-#### Test and explicit null {#test-and-explicit-null}
-
-`test` is read-only and uses JSON structural equality, not Java reference identity. Object member order is irrelevant; array element order matters. Numerically equal values such as `1` and `1L` compare equal. An existing null member is not the same as a missing member.
-
-```java
-JsonObject state = JsonObject.of("version", 1, "note", null);
-
-JsonPatch.fromJson("""
-        [
-          {"op": "test", "path": "/version", "value": 1},
-          {"op": "test", "path": "/note", "value": null},
-          {"op": "replace", "path": "/version", "value": 2}
-        ]
-        """)
-        .apply(state);
-
-// Fails: /missing does not exist, even though the expected value is null.
-JsonPatch.fromJson("""
-        [
-          {"op": "test", "path": "/missing", "value": null}
-        ]
-        """)
-        .apply(state);
-```
-
-Use `test` before dependent writes as a precondition. A failed test stops the patch; it does not provide synchronization or transactional isolation.
-
-### SJF4J extensions
-
-Use `exist` to assert presence without checking the value, and `ensurePut` to create missing or null intermediate containers and write the final value. These operation names are not part of RFC 6902.
+`ensurePut` creates missing or null intermediate containers before writing the final value:
 
 ```java
 JsonObject settings = JsonObject.of("enabled", null);
@@ -155,104 +93,69 @@ JsonPatch.fromJson("""
           {"op": "exist", "path": "/enabled"},
           {"op": "ensurePut", "path": "/server/host", "value": "localhost"}
         ]
-        """)
-        .apply(settings);
+        """).apply(settings);
+
 // {"enabled":null,"server":{"host":"localhost"}}
 ```
 
-`ensurePut` uses put semantics: update an existing array element or append at its end, rather than insert. It does not create sparse arrays, overwrite incompatible non-null intermediate values, or bypass POJO construction and write restrictions. The root must be a suitable non-null container; use root `add` or `replace` to replace the document itself. For interoperable JSON Patch documents, use only the six standard operations.
+At an array location, `ensurePut` updates an existing element or appends at the end; it does not insert and shift elements. It does not create sparse arrays or overwrite incompatible non-null intermediate values. The root must be a suitable container for non-root writes.
 
-### Root operations
+### Validation {#validation}
 
-The empty pointer `""` addresses the root. Capture the returned value because Java cannot replace the caller's variable by mutating its old object.
+`JsonPatch.fromJson()` parses and validates the document before returning it. It rejects malformed operations, unknown operation names, missing required fields, invalid pointers, and invalid operation structure. A required `value` may explicitly be JSON null; omitting the field is different.
 
-```java
-Object root = JsonObject.of("old", true);
-
-root = JsonPatch.fromJson("""
-        [
-          {"op": "replace", "path": "", "value": {"name": "Alice"}},
-          {"op": "add", "path": "/age", "value": 18}
-        ]
-        """)
-        .apply(root);
-// {"name":"Alice","age":18}
-
-root = JsonPatch.fromJson("[{\"op\":\"remove\",\"path\":\"\"}]")
-        .apply(root);
-// null
-```
-
-| Root operation | Result |
-| --- | --- |
-| `add` / `replace` | Return the supplied value, including null |
-| `remove` | Return Java null |
-| `copy` | Return a deep copy of the selected source |
-| `move` | Return the selected source, removing it from the old root when needed |
-| `test` | Compare the entire root, including null |
-| `exist` | Succeeds at the root, even for null |
-
-A null root cannot be the target of non-root operations. Later operations in the same patch use the new root.
-
-### Constructing a patch
-
-Use `PatchOperation` when the patch is built in Java rather than parsed from JSON. The constructor arguments are operation name, destination pointer, value, and source pointer, in that order.
+Call `validate()` when a patch was created or bound through another route:
 
 ```java
-JsonPatch patch = new JsonPatch();
-patch.add(new PatchOperation(PatchOperation.STD_ADD,
-        JsonPointer.parse("/name"), "Alice", null));
-patch.add(new PatchOperation(PatchOperation.STD_COPY,
-        JsonPointer.parse("/alias"), null, JsonPointer.parse("/name")));
-
-JsonObject target = new JsonObject();
-Object result = patch.apply(target);
-
-String json = patch.toJson();
-JsonPatch restored = JsonPatch.fromJson(json);
+JsonPatch patch = runtime.fromJson(json, JsonPatch.class);
+patch.validate();
 ```
 
-A single operation can also be applied directly. `getOp()`, `getPath()`, `getValue()`, and `getFrom()` expose its fields.
+Validation checks operation structure without inspecting a target. It does not guarantee that a path exists, that the target is mutable, or that a payload is compatible with a Java property. Those conditions are checked during application.
+
+### Copy Apply {#copy-apply}
+
+Use `copyApply()` when the original target and patch payloads must remain isolated from built-in patch mutations:
 
 ```java
-PatchOperation change = new PatchOperation(
-        PatchOperation.STD_REPLACE,
-        JsonPointer.parse("/name"), "Bob", null);
+Object updated = patch.copyApply(user);
 
-Object result = change.apply(target);
+// user is unchanged
 ```
 
-Pass null for unused constructor arguments. `new JsonPatch(List<PatchOperation>)` uses the supplied list as its backing list; changes to that list remain visible to the patch. Operation values are retained by reference.
+`copyApply()` deep-copies the target and each operation's relevant value before execution. It returns the resulting root, including root replacement or removal. Immutable values may be shared; the copy is not graph-identity preserving, and each operation receives its own copied payload. Custom handlers and codecs remain responsible for their own external side effects and copy contracts.
 
-### Generating a patch {#generating-a-patch}
+By contrast, `apply()` is an in-place operation where possible. Values supplied to `add`, `replace`, and `ensurePut` are retained by reference.
 
-`JsonPatch.diff(source, target)` creates a patch that transforms one structure into another. It does not actively mutate either input.
+## Generating a patch {#generating-a-patch}
+
+Use `Patches.diff(source, target)` to generate a `JsonPatch` that transforms one object graph into another. The default array strategy is `INDEXED`; choose `MYERS` explicitly when aligning equal array elements is useful.
 
 ```java
 List<Integer> source = Arrays.asList(1, 2, 3);
 List<Integer> target = Arrays.asList(1, 5, 3, 4);
 
-JsonPatch patch = JsonPatch.diff(source, target);
-Object result = patch.apply(new ArrayList<>(source));
+// Default: indexed array comparison
+JsonPatch indexed = Patches.diff(source, target);
+
+// Explicit: bounded Myers array comparison
+JsonPatch myers = Patches.diff(source, target, DiffStrategy.MYERS);
+
+Object result = myers.apply(new ArrayList<>(source));
 // [1, 5, 3, 4]
 ```
 
-The generated operations, shown without unused fields, are:
+`DiffStrategy.INDEXED` compares corresponding array indexes, then appends or removes the tail. `DiffStrategy.MYERS` aligns semantically equal elements and recursively compares paired elements in unmatched runs before emitting insertions and removals.
 
-```json
-[
-  {"op":"replace","path":"/1","value":5},
-  {"op":"add","path":"/-","value":4}
-]
-```
+Myers uses a bounded search. A single array comparison falls back to Indexed when it exceeds 65,536 total elements, edit distance 64, or 262,144 equality comparisons. Myers does not infer `move` or `copy`, and it does not promise a globally minimal patch.
 
-Objects are compared by member name and arrays by index. Array growth produces append operations; shrinkage produces removals from the end. The diff is not a minimal edit script and does not infer moves or element identities. Root transitions to and from null are supported. Use `Patches.diff(source, target)` when only the operation list is needed. Payloads can share references with the target graph; applying the patch requires a target model that supports every generated mutation.
+Diff uses OBNT equality, including numeric equivalence, Optional values, and property-specific codecs. It does not actively write either input graph. However, operation payloads reference physical values from the target graph; the generated patch is not a detached snapshot. Use `copyApply()` when applying it must not share those payloads with the target.
+
+Java arrays with different lengths are replaced as a whole. Sets are compared in encounter order but replaced as a whole rather than addressed by index. Applying a generated patch still requires a target representation that supports the emitted mutations and accepts the replacement values.
 
 ## JSON Merge Patch (RFC 7396) {#json-merge-patch-rfc-7386}
 
-### Partial object updates
-
-Merge Patch uses the structure of the patch document instead of paths. Use it to update selected object members while preserving the others.
+JSON Merge Patch describes changes using an object-shaped patch document rather than explicit paths. Use `Patches.merge()` for partial object updates:
 
 ```java
 JsonObject user = JsonObject.of(
@@ -265,7 +168,7 @@ JsonObject changes = JsonObject.of(
         "profile", JsonObject.of("age", 20),
         "tags", JsonArray.of("x"));
 
-Object result = Patches.mergePatch(user, changes);
+Object result = Patches.merge(user, changes);
 ```
 
 Result:
@@ -277,38 +180,23 @@ Result:
 }
 ```
 
-| Patch member | Behavior |
+| Patch value | Behavior |
 | --- | --- |
-| Missing | Leave the target member unchanged |
-| Object | Recursively merge, creating an object if necessary |
+| Member omitted | Leave the target member unchanged |
+| Object | Recursively merge; create an object if necessary |
 | Array | Replace the entire member value |
 | Scalar | Assign the supplied value |
 | Null | Remove the member if it exists |
 
-A null patch member cannot express an explicit null assignment. Use JSON Patch `replace` / `add` or Indexed Merge for that purpose. Removing a missing member is a no-op. Removing a declared POJO property is unsupported; it fails instead of assigning null.
+A null patch member means removal, not assignment of an explicit null. Use JSON Patch `add` / `replace` or Indexed Merge when you need to assign null.
 
-### Root and shape changes
+If the patch is not an object, it replaces the root and is returned as-is. If the patch is an object but the target is not, merging starts from a new `JsonObject`. An existing object target is updated in place. Always capture the return value.
 
-A non-object patch replaces the root as-is. When the patch is an object but the target is not, the merge starts with a new empty `JsonObject`. An object patch applied to an existing object mutates it in place.
-
-```java
-Object root = Patches.mergePatch(42, JsonObject.of("name", "Alice"));
-// {"name":"Alice"}
-
-root = Patches.mergePatch(root, JsonArray.of(1, 2));
-// [1,2]
-
-root = Patches.mergePatch(root, null);
-// null
-```
-
-Replacement values, including arrays, are assigned by reference rather than copied. Always use the return value, even if most updates preserve the root.
+Removal requires a removable object container such as `JsonObject`, `Map`, or a supported mutable backend tree. Declared POJO properties cannot be removed; attempting to remove an existing property fails rather than setting it to null. Replacement values are assigned by reference, not copied.
 
 ## Indexed Merge {#indexed-merge}
 
-### Merging objects and arrays
-
-Indexed Merge is an SJF4J extension. Objects merge by member name and arrays by index. Matching container shapes are merged recursively; otherwise values are assigned according to the overwrite policy.
+Indexed Merge is an SJF4J extension for recursive updates where object members merge by key and array elements merge by index. Unlike RFC 7396, it can update selected array positions without replacing the entire array.
 
 ```java
 JsonObject state = JsonObject.of(
@@ -319,192 +207,90 @@ JsonObject changes = JsonObject.of(
         "items", JsonArray.of(null, 25, null),
         "config", JsonObject.of("b", 2));
 
-Patches.indexedMerge(state, changes, true, false);
+Patches.mergeIndexed(state, changes, true, false);
+
+// {
+//   "items": [10, 25],
+//   "config": {"a": 1, "b": 2}
+// }
 ```
 
-Result:
+The method mutates the target and returns `void`; it never replaces the root. A null root or patch, scalar roots, and mismatched root container shapes are no-ops. `JsonObject` and `JsonArray` also expose `mergeIndexed(patch, overwrite, deepCopy)`.
 
-```json
-{
-  "items": [10, 25],
-  "config": {"a": 1, "b": 2}
-}
-```
-
-The method returns void and cannot replace the root. A null root or patch, or roots that are not matching object/object or array/array shapes, cause no update. SJF4J containers expose the same operation as `state.indexedMerge(changes, true, false)`.
-
-### Overwrite and defaults
+### Overwrite and copying
 
 | Parameter | Behavior |
 | --- | --- |
 | `overwrite = true` | Assign patch values over existing values |
-| `overwrite = false` | Fill missing or null values; preserve existing non-null values |
+| `overwrite = false` | Fill missing or null target values; preserve existing non-null values |
 | `deepCopy = true` | Deep-copy assigned composite values |
 | `deepCopy = false` | Share assigned composite values by reference |
 
-Both flags are explicit arguments; there is no implicit default. Matching containers recurse with either overwrite setting, so `false` can fill nested defaults without replacing an existing object.
+Matching object and array containers recurse with either overwrite setting. Therefore, `overwrite = false` can fill nested defaults without replacing an existing object. Existing same-shaped containers are merged in place even when `deepCopy = true`; the flag applies to newly assigned composite values, not to the existing target graph.
 
-```java
-JsonObject config = JsonObject.of(
-        "port", 8080,
-        "host", null,
-        "tls", JsonObject.of("enabled", true));
-
-JsonObject defaults = JsonObject.of(
-        "port", 80,
-        "host", "localhost",
-        "tls", JsonObject.of("enabled", false, "verify", true));
-
-Patches.indexedMerge(config, defaults, false, true);
-// {"port":8080,"host":"localhost","tls":{"enabled":true,"verify":true}}
-```
-
-When child shapes differ, assignment follows `overwrite`. Object null is a normal assigned value: with overwrite enabled it can clear a member's value without deleting the member.
+Object null is a normal assigned value. It does not remove the member.
 
 ### Array updates and truncation
 
-Unlike Merge Patch, Indexed Merge updates existing indexes and can append consecutive new elements. An empty patch array is a no-op. Null elements are special only during array merging: non-final null skips an index; final null truncates the target to the preceding length.
+For array-to-array merges, null has positional meaning:
 
-For the original array `[10, 20, 30, 40]` and `overwrite = true`:
+- A non-final null skips that index.
+- A final null truncates the target to the preceding length.
+- Truncation is independent of `overwrite`.
+- An empty patch array is a no-op.
+- Consecutive new indexes can be appended, but skipped indexes do not create holes.
+
+For an initial array `[10, 20, 30, 40]` and `overwrite = true`:
 
 | Patch | Result | Meaning |
 | --- | --- | --- |
-| `[1]` | `[1,20,30,40]` | Replace index 0, keep the tail |
+| `[1]` | `[1,20,30,40]` | Replace index 0; keep the tail |
 | `[null,25,35]` | `[10,25,35,40]` | Skip index 0 |
-| `[null,25,null]` | `[10,25]` | Skip, update, truncate |
-| `[null]` | `[]` | Clear |
+| `[null,25,null]` | `[10,25]` | Skip, update, then truncate |
+| `[null]` | `[]` | Clear the array |
 | `[]` | `[10,20,30,40]` | No change |
 | `[1,2,3,4,5]` | `[1,2,3,4,5]` | Replace and append |
 
-Truncation is independent of the overwrite flag. Do not use a final null to represent a skipped last index. Indexed Merge does not create sparse arrays, and Java arrays cannot grow or shrink.
+Do not use a final null to represent a skipped last index. If an array patch is assigned into a non-array target slot, its final null truncation sentinel is removed before assignment; other null elements are retained.
 
-```java
-JsonArray items = JsonArray.of(10, 20, 30);
-Patches.indexedMerge(items, JsonArray.of(99, null), false, false);
-// [10]
-```
+A Java `Set` is not an indexed array and is rejected for positional array merges. Fixed-size Java arrays cannot be truncated and fail when truncation is requested.
 
-When a patch array is assigned into a non-array slot rather than merged into an existing array, its final null sentinel is removed before assignment. Other null elements are preserved in that assigned array.
+## Patching Java Models {#patching-java-models}
 
-```java
-JsonObject config = JsonObject.of("items", "old");
-JsonObject changes = JsonObject.of("items", JsonArray.of(1, null, 3, null));
-
-Patches.indexedMerge(config, changes, true, false);
-// {"items":[1,null,3]}
-```
-
-## Patching Java Models
-
-Patching uses JSON-facing property names, including `@NodeProperty` names and the configured naming strategy. The target's actual Java representation controls which writes are possible.
-
-```java
-public class User {
-    @NodeProperty("display_name")
-    public String name;
-    public int age;
-    public List<String> tags = new ArrayList<>();
-}
-
-User user = new User();
-user.name = "Bob";
-
-JsonPatch.fromJson("""
-        [
-          {"op": "replace", "path": "/display_name", "value": "Alice"},
-          {"op": "add", "path": "/tags/-", "value": "admin"}
-        ]
-        """)
-        .apply(user);
-
-Patches.mergePatch(user, JsonObject.of("age", 30));
-```
+Patch paths use JSON-facing property names, including names from `@NodeProperty` and the configured naming strategy. The target's actual Java representation determines which writes are supported.
 
 | Representation | Mutation rules |
 | --- | --- |
-| Mutable Map / JsonObject | Add, replace and remove members |
+| Mutable `Map` / `JsonObject` | Add, replace, and remove members |
 | Ordinary POJO | Write settable declared properties; no arbitrary new or removed properties |
-| JOJO | Write settable declared properties and add/remove dynamic members; declared members cannot be removed |
-| Mutable List / JsonArray | Replace, insert, append and remove elements as supported |
-| Java array | Replace existing elements only |
-| Set | Do not rely on positional insertion, replacement or removal |
-| Record / immutable container | Cannot assume writable members; mutable descendants may still be updated |
+| JOJO | Write declared properties and add/remove dynamic members; declared members cannot be removed |
+| Mutable `List` / `JsonArray` | Replace, insert, append, and remove elements as supported |
+| Java array | Replace existing elements only; cannot resize |
+| `Set` | No positional insertion, replacement, or removal |
+| Record / immutable container | Do not assume members are writable; mutable descendants may still be updated |
 
-Patch writes are structural node operations, not a general-purpose mapping or binding API. Use values compatible with the target Java property types. Use [Mapping](/docs/mapping) when conversion or construction of a different Java model is required.
+Patch writes are structural node operations, not a general-purpose conversion API. Supply values compatible with the target property types. Use [Object Mapping](/docs/mapping) when conversion or construction of another Java model is required.
 
-Runtime Patching traverses [Optional](/docs/modeling#optional) contents directly. `test` uses JSON equality; `copy` preserves wrappers. Replacement and removal remain subject to the target Java representation.
+Optional wrappers are traversed transparently. JSON Patch `test` uses JSON equality rather than Java reference identity; `copy` preserves supported wrapper structure.
 
-## Mutation and Copying
+## Mutation and failure semantics {#mutation-and-copying}
 
-### Reference sharing
+Patch operations are not transactions. If an operation fails after earlier operations have mutated the target, those earlier changes remain. The same partial-update rule applies to Merge Patch and Indexed Merge.
 
-Patches modify the supplied target where possible. New composite values are generally assigned by reference; the patch document and the updated object may share mutable children.
-
-```java
-JsonObject payload = JsonObject.of("name", "Alice");
-JsonPatch patch = new JsonPatch();
-patch.add(new PatchOperation(PatchOperation.STD_ADD,
-        JsonPointer.parse("/profile"), payload, null));
-
-JsonObject user = new JsonObject();
-patch.apply(user);
-
-user.getJsonObject("profile").put("name", "Bob");
-// payload.name is also "Bob"
-```
-
-| Operation | Copy behavior |
+| Operation | Value ownership |
 | --- | --- |
-| JSON Patch `add` / `replace` / `ensurePut` | Share the supplied payload |
-| JSON Patch `copy` | Deep-copy supported source structures |
-| JSON Patch `move` | Transfer the source value |
-| `diff()` | Retain payload references from the target |
-| Merge Patch | Share replacement values |
-| Indexed Merge | Copy assigned composite values if `deepCopy = true` |
+| JSON Patch `add` / `replace` / `ensurePut` | Retain the supplied payload by reference |
+| JSON Patch `copy` | Deep-copy the selected source value |
+| JSON Patch `move` | Transfer the original source value |
+| `Patches.diff()` | Retain payload references from the target graph |
+| `Patches.merge()` | Assign replacement values by reference |
+| `Patches.mergeIndexed()` | Copy assigned composite values only when `deepCopy = true` |
 
-When reusing a patch across multiple targets, do not assume its payloads are independent of earlier results. Deep-copy the payloads or patch as appropriate. Indexed Merge's `deepCopy` option does not clone the existing target graph.
-
-### Errors and isolated updates
-
-A failing JSON Patch operation throws `NodeException` and stops execution. JSON Patch handler errors include the operation and pointer, with the original exception as the cause. Parsing failures are binding errors. **Patches are not transactions**: earlier writes can remain when a later operation fails, including during a merge. Merge operations may propagate mutation errors from the underlying Java container. A failed move attempts to restore its source if destination insertion fails, but that is not a general rollback guarantee.
-
-```java
-JsonObject original = JsonObject.of("name", "Alice", "version", 1);
-JsonPatch patch = JsonPatch.fromJson("""
-        [
-          {"op": "replace", "path": "/name", "value": "Bob"},
-          {"op": "test", "path": "/version", "value": 2}
-        ]
-        """);
-
-try {
-    patch.apply(original);
-} catch (NodeException e) {
-    System.out.println(e.getMessage());
-}
-// original.name is now "Bob"
-```
-
-To preserve the original graph on failure, apply the patch to an independent copy and publish the resulting root only after success. For example, use a JSON-oriented working copy and a freshly parsed patch document:
-
-```java
-JsonObject current = JsonObject.of("name", "Alice");
-String patchJson = """
-        [
-          {"op": "replace", "path": "/name", "value": "Bob"}
-        ]
-        """;
-
-Object working = Sjf4j.global().deepCopy(current);
-Object updated = JsonPatch.fromJson(patchJson).apply(working);
-// Publish updated only after apply() succeeds.
-```
-
-A copy-based update protects the original supported structure, not external side effects from getters or custom handlers. For application-level atomicity, coordinate publication and concurrent access separately.
+Use `copyApply()` when the original supported target and built-in operation payloads must remain unchanged if application fails. Its isolation follows SJF4J deep-copy behavior; unsupported values, custom handlers, and codecs must satisfy their own contracts.
 
 ## Custom Patch Operations {#advanced-usage}
 
-Use `OperationRegistry.register(name, handler)` to extend JSON Patch with application-specific operations. An `OperationHandler` receives the target root and a `PatchOperation`, and returns void. For example, define an operation that appends text to an existing string member:
+Register an application-specific operation with `OperationRegistry.register()`. A handler receives the current root and a `PatchOperation`, then returns the resulting root. It can mutate the existing root or return a replacement.
 
 ```java
 OperationRegistry.register("appAppendText", (target, operation) -> {
@@ -520,18 +306,41 @@ OperationRegistry.register("appAppendText", (target, operation) -> {
     }
 
     path.replace(target, (String) current + (String) suffix);
+    return target;
 });
-
-JsonObject state = JsonObject.of("name", "Alice");
-JsonPatch.fromJson("""
-        [
-          {"op": "appAppendText", "path": "/name", "value": " Smith"}
-        ]
-        """)
-        .apply(state);
-// {"name":"Alice Smith"}
 ```
 
-Register custom operations during application startup. Registration is global and replaces any existing handler with the same name; choose distinct application names instead of overriding standard operations. Use `OperationRegistry.exists(name)` or `get(name)` to inspect the registry. Unknown operations fail when applied. Custom handlers can mutate the supplied root but cannot return a replacement root, and must handle or reject root paths explicitly. Standard root operations are handled by SJF4J itself. Custom operations are not interoperable with ordinary RFC 6902 implementations.
+Register custom operations during application startup. Registration is global and insert-only: an existing name cannot be registered again, including standard operation names. Choose a distinct application-specific name. Custom handlers may implement `validate(PatchOperation)` for target-independent structural checks; validation should be repeatable and side-effect-free.
 
-**API Reference (latest release):** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
+**API Reference (latest release):** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [DiffStrategy](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/DiffStrategy.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
+
+## Performance
+
+The following results use the deterministic Fabien Users fixture at 100 KB. The Full run used Temurin JDK 25.0.5.1, three independent forks, and Best 2 Mean latency. Parsing, fixture construction, and patch serialization are outside the timed methods. Lower latency and allocation are better; allocation is the JMH GC `B/op` measurement.
+
+### Apply — 100 KB, in-place round-trip
+
+One invocation applies the 11-operation forward patch and its inverse (21 operations total). This is a round-trip measurement, not the cost of one individual operation.
+
+| Implementation | Input | Latency (ns/op) | Allocation (B/op) | Speedup |
+| --- | --- | ---: | ---: | ---: |
+| zjsonpatch | Jackson2 JsonNode | 30,839.6 | 70,296.2 | 1.000× |
+| SJF4J | Jackson2 JsonNode | 3,882.3 | 1,512.0 | **7.944×** |
+| SJF4J | Map/List | 2,209.9 | 1,536.0 | — |
+
+The speedup is calculated only for the like-for-like Jackson2 JsonNode comparison. zjsonpatch has no Map/List API, so the Map/List result is shown without a cross-representation ratio.
+
+### Diff — 100 KB
+
+Diff measures patch generation only. zjsonpatch Default uses LCS with Move/Copy normalization; No Move/Copy uses the same LCS without that post-processing. The implementations use different input representations and array algorithms; ratios are therefore reported only between variants within the same library and representation. Patch byte sizes are produced by each implementation's serializer and are not a normalized cross-library format.
+
+| Implementation | Input | Latency (ns/op) | Allocation (B/op) | Operations | Patch size (UTF-8 bytes) | Within-model speedup |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| zjsonpatch Default | Jackson2 JsonNode | 561,546.1 | 821,388.0 | 123 | 10,393 | 1.000× |
+| zjsonpatch No Move/Copy | Jackson2 JsonNode | 354,396.6 | 315,962.5 | 133 | 13,187 | 1.585× |
+| SJF4J Indexed | Map/List | 273,457.9 | 699,569.9 | 4,417 | 373,352 | 1.000× |
+| SJF4J Myers | Map/List | 111,089.9 | 105,856.8 | 133 | 12,779 | **2.462×** |
+
+SJF4J Myers is 2.462× faster than SJF4J Indexed in this Map/List workload and emits 133 operations instead of 4,417. The zjsonpatch variants use Jackson2 JsonNode and are shown for context; their latency must not be used to claim a cross-library Diff speedup against SJF4J Map/List.
+
+These are workload-specific measurements, not universal performance guarantees. See the [Patch benchmark summary](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md) for methodology and reproduction commands, and the [full 10/100 KB report](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch/2026-12-14-fabien-users-full.md) for all cases, including Copy Apply and raw measurement details.
