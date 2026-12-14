@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
-description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "31fb4deeb177d4ebe7ec3068cd1068cd368fa05e"
+description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
+translationSourceSha: "e0a03a23047217ae34699785e58cdae568314119"
 ---
 
 # 性能基准 {#benchmarks}
@@ -182,9 +182,27 @@ JSON Schema 可以直接校验 Java 对象，无须先构建中间 JSON 树。�
 
 [JDBC 结果映射完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/jdbc-mapping-benchmark.md)
 
+## JSON Patch {#json-patch}
+
+SJF4J 可直接在 Java 对象图上生成和应用 RFC 6902 补丁。**100KB Fabien Users** 基准使用预解析的输入，测量原地 Apply 和 Diff。Apply 在相同的 Jackson2 JsonNode 表示上比较 SJF4J 与 zjsonpatch；Diff 则在 Map/List 输入上比较 SJF4J 的 Indexed 和 Myers 策略。
+
+<BenchmarkBars
+  comparison="zjsonpatch / SJF4J Apply · SJF4J Indexed / Myers Diff · 100KB"
+  :items="[
+    { label: 'Apply · JsonNode', speedup: 7.94 },
+    { label: 'Diff · Map/List', speedup: 2.46 }
+  ]"
+/>
+
+在原地 Apply 测试中，SJF4J 的分配量约为 **1.5 KB/op**，而 zjsonpatch 为 **70.3 KB/op**。单独的 Map/List Apply 测试耗时 **2.21 µs/op**；zjsonpatch 没有对应的 Map/List API。在这组包含数组编辑的 Diff 测试中，Myers 生成 **133 个操作**，而 Indexed 生成 4,417 个操作。Diff 不计算跨库加速比：本次测量中 zjsonpatch 使用 JsonNode，SJF4J 使用 Map/List。
+
+<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · 2026 年 12 月 14 日。3 个独立 fork，取最快两个的均值；托管 Runner 探索性结果（提交 d1f743ede2a0）。Apply 测量共 21 个操作的正向与逆向往返执行；Diff 仅测量补丁生成。两组测试使用不同 CPU，不包含解析及补丁序列化。</small>
+
+[JSON Patch 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md)
+
 ## 第三方基准与兼容性测试 {#independent-benchmarks}
 
-主仓库是基准配置、完整延迟和内存分配表、原始 JMH 结果及可复现说明的权威来源。上面的六个**完整基准报告**链接直接指向这些数据。
+主仓库是基准配置、完整延迟和内存分配表、原始 JMH 结果及可复现说明的权威来源。上面的七个**完整基准报告**链接直接指向这些数据。
 
 以下则是**独立的第三方比较或规范兼容性项目**，不是本页加速比数据的来源：
 

@@ -146,7 +146,8 @@ export const zh: SiteMessages = {
         navigation: { label: 'JSONPath 导航', comparison: '对比 Jayway JsonPath · 100KB Map/List 直接查询' },
         validation: { label: 'JSON Schema 校验', comparison: '对比 SJF4J Runtime · Creek POJO 校验' },
         mapping: { label: '对象映射', comparison: '对比 MapStruct · 100KB 扩展 Order' },
-        jdbc: { label: 'JDBC 结果映射', comparison: '对比 Spring JDBC · 1,000 行 POJO' }
+        jdbc: { label: 'JDBC 结果映射', comparison: '对比 Spring JDBC · 1,000 行 POJO' },
+        patch: { label: 'JSON Patch', comparison: '对比 zjsonpatch · 100KB JsonNode 原地应用' }
       },
       caption: '以上为特定测试场景下的性能比值，并非跨类别排名。各项测试的对比基准不同，详情请参阅图表与原始报告。'
     },

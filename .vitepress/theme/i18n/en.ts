@@ -157,7 +157,8 @@ export const en: SiteMessages = {
         navigation: { label: 'JSONPath Navigation', comparison: 'vs. Jayway JsonPath · 100KB Map/List direct lookup' },
         validation: { label: 'JSON Schema Validation', comparison: 'vs. SJF4J Runtime · Creek POJO validation' },
         mapping: { label: 'Object Mapping', comparison: 'vs. MapStruct · extended Order, 100KB' },
-        jdbc: { label: 'JDBC Result Mapping', comparison: 'vs. Spring JDBC · 1,000 POJO rows' }
+        jdbc: { label: 'JDBC Result Mapping', comparison: 'vs. Spring JDBC · 1,000 POJO rows' },
+        patch: { label: 'JSON Patch', comparison: 'vs. zjsonpatch · 100KB JsonNode in-place apply' }
       },
       caption: 'Selected, workload-specific speedups, not a cross-category ranking. The comparison baseline is different in each case; see the charts and linked reports for details.'
     },
