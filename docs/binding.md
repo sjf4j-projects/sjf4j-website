@@ -123,6 +123,8 @@ Page<User> page = sjf.fromJson(
 // page.items.get(0) is a User
 ```
 
+Use `Object` or explicit JSON containers for data whose shape is not known ahead of time.
+
 ## Object Binding
 
 ### Property discovery {#property-rules}
@@ -619,7 +621,7 @@ See [Backend Configuration](/docs/backends#backend-configuration) for provider f
 
 **SJF4J has its own binding contract**, even when using a native library's streaming backend. It is **not a drop-in replacement** for Jackson Databind or other object mappers.
 
-For existing models, SJF4J recognizes a limited set of third-party annotations. The following forms work in both Runtime and Compiled Binding:
+For existing models, SJF4J recognizes a limited set of third-party annotations:
 
 | Annotation | Supported meaning |
 | --- | --- |
