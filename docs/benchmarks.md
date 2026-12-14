@@ -1,6 +1,6 @@
 ---
 title: "Benchmarks"
-description: "Measured SJF4J performance across data binding, navigation, schema validation, object mapping, JDBC mapping, and GraalVM Native Image."
+description: "Measured SJF4J performance across data binding, navigation, schema validation, object mapping, JDBC mapping, JSON Patch, and GraalVM Native Image."
 ---
 
 # Benchmarks
@@ -220,11 +220,38 @@ that result is specific to `DataClassRowMapper` on this fixture.
 
 [JDBC Result Mapping Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/jdbc-mapping-benchmark.md)
 
+## JSON Patch
+
+SJF4J generates and applies RFC 6902 patches directly on Java object graphs.
+The **100KB Fabien Users** benchmark measures in-place Apply and Diff on
+pre-parsed inputs. Apply compares SJF4J with zjsonpatch on the same
+Jackson2 JsonNode representation; Diff compares SJF4J's Indexed and Myers
+strategies on Map/List inputs.
+
+<BenchmarkBars
+  comparison="zjsonpatch / SJF4J Apply · SJF4J Indexed / Myers Diff · 100KB"
+  :items="[
+    { label: 'Apply · JsonNode', speedup: 7.94 },
+    { label: 'Diff · Map/List', speedup: 2.46 }
+  ]"
+/>
+
+For in-place Apply, SJF4J allocates about **1.5 KB/op** compared with
+**70.3 KB/op** for zjsonpatch. The separate Map/List Apply workload takes
+**2.21 µs/op**; zjsonpatch has no equivalent Map/List API.
+For Diff, Myers generates **133 operations** instead of Indexed's 4,417
+on this array-edit workload. No cross-library Diff speedup is claimed:
+zjsonpatch uses JsonNode, while SJF4J uses Map/List in these measurements.
+
+<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 14, 2026. Best 2 Mean of 3 independent forks; exploratory hosted-runner results (commit d1f743ede2a0). Apply measures a 21-operation forward/inverse round-trip; Diff measures patch generation only. Apply and Diff ran on different CPUs. Parsing and patch serialization are excluded.</small>
+
+[JSON Patch Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md)
+
 ## Independent Benchmarks
 
 The main repository is the source of truth for benchmark configuration,
 complete latency and allocation tables, raw JMH results, and reproducibility
-notes. The six **Benchmarks** links above lead directly to those reports.
+notes. The seven **Benchmarks** links above lead directly to those reports.
 
 For additional context, the following are **separate third-party comparison
 and compliance projects**, not the sources of the speedup figures on this page:
