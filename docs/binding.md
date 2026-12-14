@@ -662,7 +662,7 @@ Every abstract binding method must declare exactly one of `@Read` and `@Write`.
 | Write to text or bytes | One value parameter; returns `String` or `byte[]` |
 | Write to a stream | Value first, `Writer` or `OutputStream` second; returns `void` |
 
-Read inputs are `String`, `byte[]`, `Reader` or `InputStream`. Generic container types may appear in method signatures.
+Read inputs are `String`, `byte[]`, `Reader` or `InputStream`.
 
 ### Use the generated implementation
 
@@ -714,8 +714,6 @@ Generated code accesses selected properties and creators directly. They must be 
 ### Binding options {#compiled-binding-options}
 
 Configure null handling on the binder interface:
-
-Configure Compiled Binding on the interface:
 
 ```java
 @CompiledBinder(includeNulls = false)
