@@ -293,12 +293,6 @@ Use `copyApply()` when the original supported target and built-in operation payl
 Register an application-specific operation with `OperationRegistry.register()`. A handler receives the current root and a `PatchOperation`, then returns the resulting root. It can mutate the existing root or return a replacement.
 
 ```java
-import org.sjf4j.JsonObject;
-import org.sjf4j.exception.PatchException;
-import org.sjf4j.patch.JsonPatch;
-import org.sjf4j.patch.OperationRegistry;
-import org.sjf4j.path.JsonPointer;
-
 // Register the custom operation once during application startup.
 OperationRegistry.register("appAppendText", (target, operation) -> {
     JsonPointer path = operation.getPath();
