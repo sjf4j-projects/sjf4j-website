@@ -273,6 +273,12 @@ Patch writes are structural node operations, not a general-purpose conversion AP
 
 Optional wrappers are traversed transparently. JSON Patch `test` uses JSON equality rather than Java reference identity; `copy` preserves supported wrapper structure.
 
+### Compile-time updates {#compile-time-updates}
+
+Patch application is currently available through Runtime APIs; SJF4J does not provide a dedicated compiled JSON Patch or Merge Patch executor. When paths and write operations are known at build time, use [`@CompiledNavigator`](/docs/navigating#compiled-navigation) for generated path-based writes, such as `@PutByPath`, `@PutIfParentPresentByPath`, `@EnsurePutByPath`, and `@EnsurePutIfAbsentByPath`.
+
+This is not a replacement for JSON Patch: Compiled Navigation does not provide RFC 6902 operations, patch generation, or Merge Patch semantics.
+
 ## Mutation and failure semantics {#mutation-and-copying}
 
 Patch operations are not transactions. If an operation fails after earlier operations have mutated the target, those earlier changes remain. The same partial-update rule applies to Merge Patch and Indexed Merge.
