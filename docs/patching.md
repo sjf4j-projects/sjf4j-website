@@ -330,10 +330,10 @@ Object result = patch.apply(user);
 
 Register custom operations during application startup, before parsing or validating documents that use them. Registration is global and insert-only: an existing name cannot be registered again, including standard operation names. Choose a distinct application-specific name. Custom handlers may implement `validate(PatchOperation)` for target-independent structural checks; validation should be repeatable and side-effect-free. Custom operation names are SJF4J extensions, so every consumer of such a patch must register a handler with the same semantics.
 
-**API Reference (latest release):** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [DiffStrategy](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/DiffStrategy.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
-
 ## Performance
 
 Patch performance depends on the target representation, operation mix, and whether updates are applied in place or to a copy. SJF4J applies patches directly to supported OBNT structures without requiring an intermediate JSON tree.
 
 See the [Patch benchmark summary](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md) for comparison scope and methodology, and the [full benchmark report](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch/2026-12-14-fabien-users-full.md) for measured cases and raw results.
+
+**API Reference (latest release):** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [DiffStrategy](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/DiffStrategy.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
