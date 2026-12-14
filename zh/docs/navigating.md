@@ -1,7 +1,7 @@
 ---
 title: "对象导航"
 description: "使用 JSONPath、JSON Pointer、NodeStream 和 Compiled Navigation 查询、修改 Java 对象。"
-translationSourceSha: "29d69620fd42b800af14cce1e8ed75496d85c240"
+translationSourceSha: "5153900dbd441a882286ce75dd850a6d19330638"
 ---
 
 # 对象导航 {#navigating}
