@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "ccab1545f86b783c4c1025a69b194bef49301d47"
+translationSourceSha: "4b50d0ea16419b8f6dfa36e0bcca0ef2f732436f"
 ---
 
 # 数据绑定 {#binding}
@@ -123,6 +123,8 @@ Page<User> page = sjf.fromJson(
         new TypeReference<Page<User>>() {});
 // page.items.get(0) is a User
 ```
+
+对于事先不知道结构的数据，使用 `Object` 或显式 JSON 容器。
 
 ## Java 对象绑定 {#object-binding}
 
@@ -620,7 +622,7 @@ Provider Factory 与配置示例参阅 [Backend Configuration](/docs/backends#ba
 
 **SJF4J 有自己的绑定契约。** 即使使用第三方库的流式后端，也不是 Jackson Databind 或其他对象映射器的直接替代品。
 
-对于已有模型，SJF4J 识别有限范围的第三方注解。以下用法同时适用于 Runtime 和 Compiled Binding：
+对于已有模型，SJF4J 识别有限范围的第三方注解：
 
 | 注解 | 支持的含义 |
 | --- | --- |
