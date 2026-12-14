@@ -1,29 +1,31 @@
 ---
 title: "对象补丁"
-description: "直接对 Java 对象应用基于路径的 JSON Patch、JSON Merge Patch 和按索引深度合并。"
-translationSourceSha: "a6573d89ab82290efbb32782185deec1d182d598"
+description: "直接对 Java 对象图应用和生成 JSON Patch、JSON Merge Patch 与按索引深度合并。"
+translationSourceSha: "7b1bce5bc599f7466cef6438e9251ccad72c4316"
 ---
 
 # 对象补丁 {#patching}
 
-SJF4J 直接对 Java 对象图应用补丁，无须序列化。根据更新需求选择机制：
+SJF4J 直接对受支持的 Java 对象图执行结构更新，无须先序列化为中间 JSON 树。根据更新语义选择：
 
-| 机制 | 适用场景 | API |
-| --- | --- | --- |
-| [JSON Patch (RFC 6902)](https://www.rfc-editor.org/rfc/rfc6902) | 按顺序执行精确路径更新和断言 | `JsonPatch` |
-| [JSON Merge Patch (RFC 7396)](https://www.rfc-editor.org/rfc/rfc7396) | 对象局部更新与成员删除 | `Patches.mergePatch()` |
-| Indexed Merge | 对象和数组的递归更新及默认值填充 | `Patches.indexedMerge()` |
+| 机制 | 标准 | 语义 | API |
+| --- | --- | --- | --- |
+| [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) | RFC 6902 | 使用 JSON Pointer 定位的有序操作 | `JsonPatch` |
+| [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396) | RFC 7396 | 递归更新对象；`null` 删除成员 | `Patches.merge()` |
+| Indexed Merge | SJF4J 扩展 | 对象按键、数组按索引递归合并 | `Patches.mergeIndexed()` |
 
-三种机制均适用于受支持的 [OBNT 模型](/docs/modeling)，具体修改能力取决于目标对象。
+三种机制均可操作受支持的 [OBNT 模型](/docs/modeling)，具体修改能力取决于目标的 Java 表示。
 
 ## JSON Patch (RFC 6902) {#json-patch-rfc-6902}
 
+JSON Patch 将更新表示为有序操作数组。每个操作通过 [JSON Pointer](/docs/navigating#json-pointer) 定位目标；后续操作会看到前序操作产生的修改。
+
 ### 应用补丁 {#applying-a-patch}
 
-JSON Patch 文档是按顺序排列的操作数组。使用 `JsonPatch.fromJson()` 解析文档并应用到目标：
-
 ```java
-JsonObject user = JsonObject.of("name", "Bob", "age", 20);
+JsonObject user = JsonObject.of(
+        "name", "Bob",
+        "age", 20);
 
 JsonPatch patch = JsonPatch.fromJson("""
         [
@@ -37,11 +39,26 @@ Object result = patch.apply(user);
 // {"name":"Alice","city":"Paris"}
 ```
 
-每个操作都基于前一操作的结果。非根更新修改被寻址的容器；根操作可以替换文档。始终接收返回的根对象。`JsonObject` 和 `JsonArray` 也提供行为相同的 `target.apply(patch)`。
+操作按文档顺序执行。非根操作会修改目标容器；根操作可以替换或删除文档，因此必须使用返回值。删除根节点返回 Java `null`。`JsonObject` 和 `JsonArray` 也提供 `apply(patch)` 便捷方法。如果根是字面量 Java `null`，请调用 `patch.apply((Object) null)` 选择根操作重载。
+
+### 操作 {#operations}
+
+| 操作 | 必需字段 | 行为 |
+| --- | --- | --- |
+| `add` | `path`、`value` | 添加或替换 Object 成员；向 Array 插入元素 |
+| `remove` | `path` | 删除已有成员或数组元素 |
+| `replace` | `path`、`value` | 替换已有成员或数组元素 |
+| `move` | `from`、`path` | 删除源位置并添加到目标位置 |
+| `copy` | `from`、`path` | 深复制源值到目标位置 |
+| `test` | `path`、`value` | 断言目标存在且值相等 |
+| `exist` | `path` | 断言路径存在，包括值为 null 的情况 |
+| `ensurePut` | `path`、`value` | 创建缺失的中间容器并写入值 |
+
+前六种操作由 RFC 6902 定义。`exist` 和 `ensurePut` 是 SJF4J 扩展；需要跨实现互操作时，只使用六种标准操作。Array 的 `add` 会插入元素并移动后续元素；`replace` 只更新已有索引。`add` 支持追加 Token `-`。`copy` 深复制受支持结构，`move` 转移原始值。不能将值移动到自身后代路径；同一数组内移动时，会在删除源元素后计算目标索引。
 
 ### Pointer 路径 {#pointer-paths}
 
-`path` 与 `from` 均使用 [JSON Pointer (RFC 6901)](https://www.rfc-editor.org/rfc/rfc6901)，而非 JSONPath 表达式。
+`path` 和 `from` 均使用 JSON Pointer (RFC 6901)，而不是 JSONPath。
 
 | Pointer | 位置 |
 | --- | --- |
@@ -49,104 +66,15 @@ Object result = patch.apply(user);
 | `/profile/name` | 嵌套 Object 成员 |
 | `/items/0` | 第一个 Array 元素 |
 | `/items/-` | Array 追加位置 |
-| `/a~1b` | 名称为 `a/b` 的 Object 成员 |
-| `/a~0b` | 名称为 `a~b` 的 Object 成员 |
-| `/` | 名称为空字符串的 Object 成员 |
+| `/a~1b` | 名称为 `a/b` 的成员 |
+| `/a~0b` | 名称为 `a~b` 的成员 |
+| `/` | 名称为空字符串的成员 |
 
-Array 索引从零开始，不允许负数或前导零。父容器为 Object 时，数字 Token 与 `-` 均为字面成员名称。标准操作要求中间父容器已存在，不会自动创建缺失容器。Pointer 语法与访问规则参阅 [Navigating](/docs/navigating)。
-
-### 支持的操作 {#operations}
-
-| 操作 | 必需字段 | 非根路径行为 |
-| --- | --- | --- |
-| `add` | `path`、`value` | 添加或替换 Object 成员；向 Array 插入 |
-| `remove` | `path` | 删除已存在的成员或元素 |
-| `replace` | `path`、`value` | 替换已存在的成员或元素 |
-| `move` | `path`、`from` | 删除源位置，并将值添加到目标位置 |
-| `copy` | `path`、`from` | 深复制源值并添加到目标位置 |
-| `test` | `path`、`value` | 断言位置存在且结构相等 |
-
-每个操作还必须包含 `op` 名称。需要 `value` 时应显式提供，包括 JSON null。SJF4J 扩展操作 `exist` 与 `ensurePut` 在下文介绍。
-
-#### 添加、替换与删除 {#add-replace-and-remove}
-
-Object 的 `add` 可以新增或覆盖成员。Array 的 `add` 插入新元素并移动后续元素；只更新元素而不改变长度时使用 `replace`。
-
-```java
-JsonArray items = JsonArray.of("a", "b", "c");
-
-JsonPatch.fromJson("""
-        [
-          {"op": "add", "path": "/1", "value": "x"},
-          {"op": "replace", "path": "/2", "value": "y"},
-          {"op": "remove", "path": "/0"},
-          {"op": "add", "path": "/-", "value": "z"}
-        ]
-        """)
-        .apply(items);
-// ["x","y","c","z"]
-```
-
-Array 插入允许从零到当前长度的索引，或追加 Token `-`。替换和删除必须指向已存在索引。缺失成员、越界索引以及不受支持的修改都会失败。对于固定长度 Java 数组，只能使用范围内替换。
-
-#### 移动与复制 {#move-and-copy}
-
-```java
-JsonObject source = JsonObject.of(
-        "profile", JsonObject.of("name", "Alice"));
-
-JsonPatch.fromJson("""
-        [
-          {"op": "copy", "from": "/profile", "path": "/backup"},
-          {"op": "move", "from": "/profile", "path": "/current"}
-        ]
-        """)
-        .apply(source);
-
-source.getJsonObject("current").put("name", "Bob");
-// backup.name is still "Alice"
-```
-
-`copy` 对受支持结构使用深复制语义。`move` 移动原始值，不进行深复制。不能将值移动到自身后代路径；源与目标 Pointer 相同时不执行修改。同一 Array 内的移动在删除源元素后确定目标索引。
-
-```java
-JsonArray items = JsonArray.of("a", "b", "c");
-JsonPatch.fromJson(
-        "[{\"op\":\"move\",\"from\":\"/0\",\"path\":\"/2\"}]")
-        .apply(items);
-// ["b","c","a"]
-```
-
-#### 断言与显式 null {#test-and-explicit-null}
-
-`test` 是只读操作，使用 JSON 结构相等语义，而不是 Java 引用同一性。Object 成员顺序无关，Array 元素顺序有意义。`1` 与 `1L` 等数值相等的值会判定为相等。存在的 null 成员与缺失成员并不等价。
-
-```java
-JsonObject state = JsonObject.of("version", 1, "note", null);
-
-JsonPatch.fromJson("""
-        [
-          {"op": "test", "path": "/version", "value": 1},
-          {"op": "test", "path": "/note", "value": null},
-          {"op": "replace", "path": "/version", "value": 2}
-        ]
-        """)
-        .apply(state);
-
-// Fails: /missing does not exist, even though the expected value is null.
-JsonPatch.fromJson("""
-        [
-          {"op": "test", "path": "/missing", "value": null}
-        ]
-        """)
-        .apply(state);
-```
-
-可在依赖该条件的写入之前使用 `test` 作为前置条件。断言失败会停止补丁，但不会提供同步或事务隔离。
+Array 索引从零开始，不允许负数或前导零。父容器为 Object 时，数字 Token 是字面成员名称。完整语法参阅 [Navigating](/docs/navigating)。
 
 ### SJF4J 扩展 {#sjf4j-extensions}
 
-使用 `exist` 断言位置存在而不检查值，使用 `ensurePut` 创建缺失或为 null 的中间容器并写入最终值。这两个操作名称不属于 RFC 6902。
+`exist` 检查路径是否存在，不比较值；值为 null 的已有成员也满足断言。`ensurePut` 会在写入最终值前创建缺失或为 null 的中间容器：
 
 ```java
 JsonObject settings = JsonObject.of("enabled", null);
@@ -156,104 +84,67 @@ JsonPatch.fromJson("""
           {"op": "exist", "path": "/enabled"},
           {"op": "ensurePut", "path": "/server/host", "value": "localhost"}
         ]
-        """)
-        .apply(settings);
+        """).apply(settings);
+
 // {"enabled":null,"server":{"host":"localhost"}}
 ```
 
-`ensurePut` 使用 put 语义：更新已有 Array 元素或在末尾追加，而非插入。它不会创建稀疏数组、覆盖不兼容的非 null 中间值，也不会绕过 POJO 构造与写入限制。根必须是合适的非 null 容器；如需替换整个文档，使用根路径的 `add` 或 `replace`。需要跨库兼容的 JSON Patch 文档时，仅使用六种标准操作。
+在数组位置，`ensurePut` 更新已有元素或在末尾追加，不会插入并移动后续元素。它不会创建稀疏数组，也不会覆盖不兼容的非 null 中间值。非根写入要求根是合适的容器。
 
-### 根操作 {#root-operations}
+### 校验 {#validation}
 
-空 Pointer `""` 指向根。必须接收返回值，因为 Java 无法通过修改旧对象来替换调用方变量。
+`JsonPatch.fromJson()` 返回前会解析并校验文档，拒绝未知操作、缺少必需字段、无效 Pointer 和不合法的操作结构。必需的 `value` 可以显式指定 JSON null；省略字段则不同。
 
-```java
-Object root = JsonObject.of("old", true);
-
-root = JsonPatch.fromJson("""
-        [
-          {"op": "replace", "path": "", "value": {"name": "Alice"}},
-          {"op": "add", "path": "/age", "value": 18}
-        ]
-        """)
-        .apply(root);
-// {"name":"Alice","age":18}
-
-root = JsonPatch.fromJson("[{\"op\":\"remove\",\"path\":\"\"}]")
-        .apply(root);
-// null
-```
-
-| 根操作 | 结果 |
-| --- | --- |
-| `add` / `replace` | 返回指定值，包括 null |
-| `remove` | 返回 Java null |
-| `copy` | 返回选中源值的深复制 |
-| `move` | 返回选中源值，需要时从旧根中删除该值 |
-| `test` | 比较整个根，包括 null |
-| `exist` | 根路径始终存在，即使根为 null |
-
-null 根不能作为非根操作的目标。同一补丁中的后续操作使用新的根。
-
-### 构造补丁 {#constructing-a-patch}
-
-如果在 Java 中构建补丁，而不是从 JSON 解析，可以使用 `PatchOperation`。构造器参数依次为操作名称、目标 Pointer、值及源 Pointer。
+通过其他方式创建或绑定补丁时，显式调用 `validate()`：
 
 ```java
-JsonPatch patch = new JsonPatch();
-patch.add(new PatchOperation(PatchOperation.STD_ADD,
-        JsonPointer.parse("/name"), "Alice", null));
-patch.add(new PatchOperation(PatchOperation.STD_COPY,
-        JsonPointer.parse("/alias"), null, JsonPointer.parse("/name")));
-
-JsonObject target = new JsonObject();
-Object result = patch.apply(target);
-
-String json = patch.toJson();
-JsonPatch restored = JsonPatch.fromJson(json);
+JsonPatch patch = runtime.fromJson(json, JsonPatch.class);
+patch.validate();
 ```
 
-也可以直接执行单个操作。`getOp()`、`getPath()`、`getValue()` 和 `getFrom()` 提供操作字段。
+校验只检查操作结构，不检查目标；它不能保证路径存在、目标可变或 Payload 与 Java 属性兼容，这些条件会在执行时检查。
+
+### Copy Apply {#copy-apply}
+
+需要隔离原始目标和补丁 Payload 时，使用 `copyApply()`：
 
 ```java
-PatchOperation change = new PatchOperation(
-        PatchOperation.STD_REPLACE,
-        JsonPointer.parse("/name"), "Bob", null);
+Object updated = patch.copyApply(user);
 
-Object result = change.apply(target);
+// user is unchanged
 ```
 
-未使用的构造器参数传入 null。`new JsonPatch(List<PatchOperation>)` 以传入 List 为底层列表，对该 List 的修改仍会反映到补丁中。操作值按引用保留。
+`copyApply()` 深复制目标，并在执行前分别复制每个操作所需的值，返回最终根对象（包括根替换或删除）。不可变值可以共享；复制不保留对象图身份关系，每个操作获得独立的 Payload 副本。自定义 Handler 和 Codec 仍需遵守各自的复制契约。普通 `apply()` 会尽可能原地修改目标；`add`、`replace` 和 `ensurePut` 的值按引用保留。
 
-### 生成补丁 {#generating-a-patch}
+## 生成补丁 {#generating-a-patch}
 
-`JsonPatch.diff(source, target)` 创建将一个结构转换为另一个结构的补丁，不主动修改任一输入。
+`Patches.diff(source, target)` 生成将源对象图转换为目标对象图的 `JsonPatch`。数组比较默认使用 `INDEXED`；需要对齐相等元素时，可显式选择 `MYERS`。
 
 ```java
 List<Integer> source = Arrays.asList(1, 2, 3);
 List<Integer> target = Arrays.asList(1, 5, 3, 4);
 
-JsonPatch patch = JsonPatch.diff(source, target);
-Object result = patch.apply(new ArrayList<>(source));
+// Default: indexed array comparison
+JsonPatch indexed = Patches.diff(source, target);
+
+// Explicit: bounded Myers array comparison
+JsonPatch myers = Patches.diff(source, target, DiffStrategy.MYERS);
+
+Object result = myers.apply(new ArrayList<>(source));
 // [1, 5, 3, 4]
 ```
 
-此例生成的操作如下（省略未使用字段）：
+`DiffStrategy.INDEXED` 按索引比较数组元素，再追加或删除尾部。`DiffStrategy.MYERS` 对齐语义相等的元素，并递归比较未匹配区间中的配对元素，再生成插入和删除操作。
 
-```json
-[
-  {"op":"replace","path":"/1","value":5},
-  {"op":"add","path":"/-","value":4}
-]
-```
+Myers 使用有界搜索。单个数组比较超过 65,536 个总元素、编辑距离 64 或 262,144 次相等性比较时，回退到 Indexed。Myers 不推断 `move` / `copy`，也不保证全局最小补丁。
 
-Object 按成员名称比较，Array 按索引比较。Array 增长时生成追加操作，缩短时从末尾生成删除操作。Diff 不保证最少编辑操作，也不会推断移动或元素标识。支持根与 null 之间的转换。仅需要操作列表时使用 `Patches.diff(source, target)`。Payload 可能与目标对象图共享引用；应用补丁时，目标模型必须支持生成的全部修改。
+Diff 使用 OBNT 相等性，包括数值等价、Optional 和属性级 Codec。它不会主动写入输入对象图，但操作 Payload 引用目标图中的物理值；生成的补丁不是独立快照。需要隔离这些 Payload 时使用 `copyApply()`。
+
+长度不同的 Java 数组会整体替换。Set 按遍历顺序比较，但整体替换，不按索引寻址。应用生成的补丁时，目标仍须支持生成的修改并接受替换值。
 
 ## JSON Merge Patch (RFC 7396) {#json-merge-patch-rfc-7386}
 
-### 对象局部更新 {#partial-object-updates}
-
-Merge Patch 使用补丁文档自身的结构，而不是路径。适用于更新指定 Object 成员，同时保留其他成员。
+JSON Merge Patch 使用补丁文档的对象结构描述更新，而不是显式路径。使用 `Patches.merge()` 执行对象局部更新：
 
 ```java
 JsonObject user = JsonObject.of(
@@ -266,7 +157,7 @@ JsonObject changes = JsonObject.of(
         "profile", JsonObject.of("age", 20),
         "tags", JsonArray.of("x"));
 
-Object result = Patches.mergePatch(user, changes);
+Object result = Patches.merge(user, changes);
 ```
 
 结果：
@@ -278,38 +169,23 @@ Object result = Patches.mergePatch(user, changes);
 }
 ```
 
-| 补丁成员 | 行为 |
+| 补丁值 | 行为 |
 | --- | --- |
-| 缺失 | 保持目标成员不变 |
-| Object | 递归合并，必要时创建 Object |
+| 成员缺失 | 保持目标成员不变 |
+| Object | 递归合并；必要时创建 Object |
 | Array | 替换整个成员值 |
 | 标量 | 赋予指定值 |
 | Null | 如果成员存在则删除 |
 
-null 补丁成员无法表达显式 null 赋值。此时应使用 JSON Patch 的 `replace` / `add` 或 Indexed Merge。删除缺失成员不执行修改。POJO 声明属性不支持删除，会直接失败而不是赋值 null。
+null 补丁成员表示删除，不是显式赋值 null。需要赋值 null 时，使用 JSON Patch 的 `add` / `replace` 或 Indexed Merge。
 
-### 根与形态变化 {#root-and-shape-changes}
+非 Object 补丁会直接替换根并返回该值。Object 补丁应用于非 Object 目标时，从新的 `JsonObject` 开始合并；目标本身是 Object 时会原地更新。始终使用返回值。
 
-非 Object 补丁直接替换根。如果补丁为 Object、目标不是 Object，则以新的空 `JsonObject` 开始合并。Object 补丁应用于已有 Object 时会原地修改。
-
-```java
-Object root = Patches.mergePatch(42, JsonObject.of("name", "Alice"));
-// {"name":"Alice"}
-
-root = Patches.mergePatch(root, JsonArray.of(1, 2));
-// [1,2]
-
-root = Patches.mergePatch(root, null);
-// null
-```
-
-替换值（包括 Array）按引用赋值，而不是复制。即使大多数更新保留根，也应始终使用返回值。
+删除要求对象容器支持移除成员，例如 `JsonObject`、`Map` 或受支持的可变后端树。POJO 声明属性不能删除；尝试删除已有属性会失败，而不是设为 null。替换值按引用赋值，不会复制。
 
 ## Indexed Merge {#indexed-merge}
 
-### 合并对象与数组 {#merging-objects-and-arrays}
-
-Indexed Merge 是 SJF4J 扩展。Object 按成员名称合并，Array 按索引合并。形态相同的容器递归合并，否则根据覆盖策略赋值。
+Indexed Merge 是 SJF4J 扩展：Object 按成员名称合并，Array 按索引合并。与 RFC 7396 不同，它可以更新指定数组位置，而不必替换整个数组。
 
 ```java
 JsonObject state = JsonObject.of(
@@ -320,192 +196,84 @@ JsonObject changes = JsonObject.of(
         "items", JsonArray.of(null, 25, null),
         "config", JsonObject.of("b", 2));
 
-Patches.indexedMerge(state, changes, true, false);
+Patches.mergeIndexed(state, changes, true, false);
+
+// {
+//   "items": [10, 25],
+//   "config": {"a": 1, "b": 2}
+// }
 ```
 
-结果：
+该方法原地修改目标，返回 `void`，不会替换根。根或补丁为 null、根为标量或根容器形态不匹配时，不执行更新。`JsonObject` 和 `JsonArray` 也提供 `mergeIndexed(patch, overwrite, deepCopy)`。
 
-```json
-{
-  "items": [10, 25],
-  "config": {"a": 1, "b": 2}
-}
-```
-
-方法返回 void，不能替换根。根或补丁为 null，或根不是匹配的 Object/Object 或 Array/Array 形态时，不执行更新。SJF4J 容器也提供等价的 `state.indexedMerge(changes, true, false)`。
-
-### 覆盖与默认值 {#overwrite-and-defaults}
+### 覆盖与复制
 
 | 参数 | 行为 |
 | --- | --- |
 | `overwrite = true` | 使用补丁值覆盖已有值 |
 | `overwrite = false` | 填充缺失或 null 值，保留已有非 null 值 |
-| `deepCopy = true` | 深复制被赋值的复合结构 |
-| `deepCopy = false` | 被赋值的复合结构按引用共享 |
+| `deepCopy = true` | 深复制新赋值的复合值 |
+| `deepCopy = false` | 新赋值的复合值按引用共享 |
 
-两个标志均为显式参数，不存在隐式默认值。相同形态的容器在两种覆盖设置下均递归合并，因此 `false` 可以填充嵌套默认值，而不替换已有对象。
+相同形态的 Object 和 Array 在两种覆盖策略下都会递归合并。因此，`overwrite = false` 可以填充嵌套默认值而不替换已有对象。即使 `deepCopy = true`，已有同形态容器仍原地合并；该标志只作用于新赋值的复合值，不复制已有目标图。Object 中的 null 是普通赋值，不会删除成员。
 
-```java
-JsonObject config = JsonObject.of(
-        "port", 8080,
-        "host", null,
-        "tls", JsonObject.of("enabled", true));
+### Array 更新与截断
 
-JsonObject defaults = JsonObject.of(
-        "port", 80,
-        "host", "localhost",
-        "tls", JsonObject.of("enabled", false, "verify", true));
+Array-to-Array 合并中的 null 具有位置语义：
 
-Patches.indexedMerge(config, defaults, false, true);
-// {"port":8080,"host":"localhost","tls":{"enabled":true,"verify":true}}
-```
+- 非末尾 null 跳过对应索引。
+- 末尾 null 将目标截断到此前长度。
+- 截断不受 `overwrite` 影响。
+- 空补丁 Array 不执行修改。
+- 可以连续追加新索引，但跳过的索引不会创建空洞。
 
-子节点形态不同时，赋值遵循 `overwrite`。Object null 是普通赋值：启用覆盖后可将成员值清空为 null，而不删除成员。
-
-### Array 更新与截断 {#array-updates-and-truncation}
-
-与 Merge Patch 不同，Indexed Merge 更新已有索引，也可连续追加新元素。空补丁 Array 不执行修改。null 元素仅在 Array 合并时具有特殊语义：非末尾 null 跳过索引，最后一个 null 将目标截断到此前长度。
-
-对于原始 Array `[10, 20, 30, 40]` 和 `overwrite = true`：
+对于初始数组 `[10, 20, 30, 40]` 且 `overwrite = true`：
 
 | 补丁 | 结果 | 含义 |
 | --- | --- | --- |
 | `[1]` | `[1,20,30,40]` | 替换索引 0，保留尾部 |
 | `[null,25,35]` | `[10,25,35,40]` | 跳过索引 0 |
 | `[null,25,null]` | `[10,25]` | 跳过、更新、截断 |
-| `[null]` | `[]` | 清空 |
+| `[null]` | `[]` | 清空数组 |
 | `[]` | `[10,20,30,40]` | 不修改 |
 | `[1,2,3,4,5]` | `[1,2,3,4,5]` | 替换并追加 |
 
-截断独立于 overwrite 标志。不要用末尾 null 表达跳过最后一个索引。Indexed Merge 不会创建稀疏数组，Java 数组不能增长或缩短。
-
-```java
-JsonArray items = JsonArray.of(10, 20, 30);
-Patches.indexedMerge(items, JsonArray.of(99, null), false, false);
-// [10]
-```
-
-当补丁 Array 被赋给非 Array 位置，而不是合并到已有 Array 时，末尾 null 标记会在赋值前移除；被赋值 Array 中其他 null 元素保持原样。
-
-```java
-JsonObject config = JsonObject.of("items", "old");
-JsonObject changes = JsonObject.of("items", JsonArray.of(1, null, 3, null));
-
-Patches.indexedMerge(config, changes, true, false);
-// {"items":[1,null,3]}
-```
+不要用末尾 null 表示跳过最后一个索引。数组补丁被赋值到非数组位置时，末尾 null 截断标记会在赋值前移除，其他 null 保留。Java `Set` 不能用于位置数组合并；固定长度 Java 数组不能截断。
 
 ## Java 模型补丁 {#patching-java-models}
 
-补丁使用 JSON 属性名称，包括 `@NodeProperty` 名称与配置的命名策略。具体写入能力由目标实际 Java 表示决定。
-
-```java
-public class User {
-    @NodeProperty("display_name")
-    public String name;
-    public int age;
-    public List<String> tags = new ArrayList<>();
-}
-
-User user = new User();
-user.name = "Bob";
-
-JsonPatch.fromJson("""
-        [
-          {"op": "replace", "path": "/display_name", "value": "Alice"},
-          {"op": "add", "path": "/tags/-", "value": "admin"}
-        ]
-        """)
-        .apply(user);
-
-Patches.mergePatch(user, JsonObject.of("age", 30));
-```
+补丁路径使用 JSON 属性名称，包括 `@NodeProperty` 名称和配置的命名策略。具体写入能力由目标 Java 表示决定。
 
 | 表示 | 修改规则 |
 | --- | --- |
-| 可变 Map / JsonObject | 添加、替换与删除成员 |
+| 可变 `Map` / `JsonObject` | 添加、替换和删除成员 |
 | 普通 POJO | 写入可设置的声明属性；不能任意新增或删除属性 |
-| JOJO | 写入可设置的声明属性，增删动态成员；声明成员不可删除 |
-| 可变 List / JsonArray | 根据实际支持能力替换、插入、追加和删除元素 |
-| Java 数组 | 仅替换已有元素 |
-| Set | 不应依赖基于位置的插入、替换或删除 |
-| Record / 不可变容器 | 不能假设成员可写；可变后代仍可能允许更新 |
+| JOJO | 写入声明属性并增删动态成员；声明成员不可删除 |
+| 可变 `List` / `JsonArray` | 根据容器能力替换、插入、追加和删除元素 |
+| Java 数组 | 仅替换已有元素，不能调整长度 |
+| `Set` | 不支持基于位置的插入、替换或删除 |
+| Record / 不可变容器 | 不应假设成员可写；仍可能更新其中的可变后代 |
 
-补丁写入是结构节点操作，而非通用映射或绑定 API。应提供与目标 Java 属性类型兼容的值。需要转换或构造其他 Java 模型时，使用 [Mapping](/docs/mapping)。
+补丁写入是结构节点操作，而不是通用转换 API。需要转换或构造其他 Java 模型时，请使用 [Object Mapping](/docs/mapping)。Optional 包装会被透明遍历；`test` 使用 JSON 相等性，`copy` 保留受支持的包装结构。
 
-Runtime Patching 直接遍历 [Optional](/docs/modeling#optional) 内部值。`test` 遵循 JSON 相等性，`copy` 保留包装；替换与删除仍受目标 Java 表示约束。
+## 修改与失败语义 {#mutation-and-copying}
 
-## 修改与复制 {#mutation-and-copying}
+补丁操作不是事务。某个操作在此前操作已修改目标后失败，之前的修改仍会保留；Merge Patch 和 Indexed Merge 也遵循相同的部分更新规则。
 
-### 引用共享 {#reference-sharing}
-
-补丁尽可能修改传入的目标。新的复合值通常按引用赋值；补丁文档与更新后的对象可能共享可变子节点。
-
-```java
-JsonObject payload = JsonObject.of("name", "Alice");
-JsonPatch patch = new JsonPatch();
-patch.add(new PatchOperation(PatchOperation.STD_ADD,
-        JsonPointer.parse("/profile"), payload, null));
-
-JsonObject user = new JsonObject();
-patch.apply(user);
-
-user.getJsonObject("profile").put("name", "Bob");
-// payload.name is also "Bob"
-```
-
-| 操作 | 复制行为 |
+| 操作 | 值的所有权 |
 | --- | --- |
-| JSON Patch `add` / `replace` / `ensurePut` | 共享传入的 Payload |
-| JSON Patch `copy` | 深复制受支持的源结构 |
-| JSON Patch `move` | 转移源值 |
-| `diff()` | 保留来自目标的 Payload 引用 |
-| Merge Patch | 共享替换值 |
-| Indexed Merge | `deepCopy = true` 时复制被赋值的复合值 |
+| JSON Patch `add` / `replace` / `ensurePut` | 按引用保留传入 Payload |
+| JSON Patch `copy` | 深复制选中的源值 |
+| JSON Patch `move` | 转移原始源值 |
+| `Patches.diff()` | 保留来自目标对象图的 Payload 引用 |
+| `Patches.merge()` | 替换值按引用赋值 |
+| `Patches.mergeIndexed()` | 仅在 `deepCopy = true` 时复制新赋值的复合值 |
 
-将补丁复用于多个目标时，不要假设其 Payload 独立于此前的结果。应按需要深复制 Payload 或补丁。Indexed Merge 的 `deepCopy` 不会克隆已有目标对象图。
-
-### 错误与隔离更新 {#errors-and-isolated-updates}
-
-JSON Patch 操作失败会抛出 `NodeException` 并停止执行。JSON Patch Handler 错误包含操作及 Pointer，并保留原始异常作为 Cause。解析失败属于绑定错误。**补丁不具备事务性**：后续操作失败时，此前的修改可能保留，Merge 也一样。Merge 操作也可能直接传播底层 Java 容器的修改异常。移动操作在目标插入失败时尝试恢复源位置，但这并不是通用回滚保证。
-
-```java
-JsonObject original = JsonObject.of("name", "Alice", "version", 1);
-JsonPatch patch = JsonPatch.fromJson("""
-        [
-          {"op": "replace", "path": "/name", "value": "Bob"},
-          {"op": "test", "path": "/version", "value": 2}
-        ]
-        """);
-
-try {
-    patch.apply(original);
-} catch (NodeException e) {
-    System.out.println(e.getMessage());
-}
-// original.name is now "Bob"
-```
-
-如果失败时需要保留原对象图，应将补丁应用到独立副本，仅在成功后发布结果根。例如使用独立的 JSON 风格工作副本和新解析的补丁文档：
-
-```java
-JsonObject current = JsonObject.of("name", "Alice");
-String patchJson = """
-        [
-          {"op": "replace", "path": "/name", "value": "Bob"}
-        ]
-        """;
-
-Object working = Sjf4j.global().deepCopy(current);
-Object updated = JsonPatch.fromJson(patchJson).apply(working);
-// Publish updated only after apply() succeeds.
-```
-
-基于副本的更新可以保护受支持的原始结构，但不能消除 Getter 或自定义 Handler 的外部副作用。应用级原子性仍需单独协调发布及并发访问。
+如果失败时也必须保持原始受支持目标和内置操作 Payload 不变，请使用 `copyApply()`。隔离能力遵循 SJF4J 深复制语义；不受支持的值、自定义 Handler 和 Codec 仍需满足各自契约。
 
 ## 自定义补丁操作 {#advanced-usage}
 
-使用 `OperationRegistry.register(name, handler)` 扩展 JSON Patch，提供应用特定操作。`OperationHandler` 接收目标根及 `PatchOperation`，返回 void。例如定义向已有字符串成员追加文本的操作：
+使用 `OperationRegistry.register()` 注册应用特定操作。Handler 接收当前根对象和 `PatchOperation`，并返回执行后的根对象；它可以修改现有根，也可以返回替换后的根。
 
 ```java
 OperationRegistry.register("appAppendText", (target, operation) -> {
@@ -521,18 +289,41 @@ OperationRegistry.register("appAppendText", (target, operation) -> {
     }
 
     path.replace(target, (String) current + (String) suffix);
+    return target;
 });
-
-JsonObject state = JsonObject.of("name", "Alice");
-JsonPatch.fromJson("""
-        [
-          {"op": "appAppendText", "path": "/name", "value": " Smith"}
-        ]
-        """)
-        .apply(state);
-// {"name":"Alice Smith"}
 ```
 
-自定义操作应在应用启动时注册。注册是全局性的，会替换同名 Handler；应使用独立应用名称，不要覆盖标准操作。使用 `OperationRegistry.exists(name)` 或 `get(name)` 检查 Registry。未知操作在应用时失败。自定义 Handler 可修改传入根，但不能返回替换根，必须显式处理或拒绝根路径。标准根操作由 SJF4J 自身处理。自定义操作与普通 RFC 6902 实现不具备互操作性。
+自定义操作应在应用启动时注册。注册是全局且仅允许插入：已有名称不能再次注册，包括标准操作名称。请使用独立的应用级名称。自定义 Handler 可以实现 `validate(PatchOperation)` 执行与目标无关的结构校验；校验应可重复且无副作用。
 
-**API 参考（最新发布版本）：** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
+**API 参考（最新发布版本）：** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [DiffStrategy](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/DiffStrategy.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
+
+## 性能
+
+以下结果来自确定性 Fabien Users 测试数据，规模为 100 KB。Full 测试使用 Temurin JDK 25.0.5.1、三个独立 Fork，并以 Best 2 Mean 计算延迟。JSON 解析、测试数据构造和补丁序列化不在计时范围内。延迟和分配量越低越好；分配量使用 JMH GC 的 `B/op` 指标。
+
+### Apply — 100 KB，原地往返
+
+一次调用会应用 11 个操作的正向补丁及其逆向补丁，总计 21 个操作。这是完整往返测量，不是单个操作的耗时。
+
+| 实现 | 输入 | 延迟 (ns/op) | 分配 (B/op) | 加速比 |
+| --- | --- | ---: | ---: | ---: |
+| zjsonpatch | Jackson2 JsonNode | 30,839.6 | 70,296.2 | 1.000× |
+| SJF4J | Jackson2 JsonNode | 3,882.3 | 1,512.0 | **7.944×** |
+| SJF4J | Map/List | 2,209.9 | 1,536.0 | — |
+
+加速比仅用于输入表示一致的 Jackson2 JsonNode 对比。zjsonpatch 没有 Map/List API，因此 Map/List 结果只展示原始数据，不计算跨表示加速比。
+
+### Diff — 100 KB
+
+Diff 只测量补丁生成。各实现使用不同的输入表示和数组算法，因此只报告同一库、同一数据表示下不同变体之间的加速比。
+
+| 实现 | 输入 | 延迟 (ns/op) | 分配 (B/op) | 操作数 | 补丁大小 (UTF-8 字节) | 同模型加速比 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| zjsonpatch Default | Jackson2 JsonNode | 561,546.1 | 821,388.0 | 123 | 10,393 | 1.000× |
+| zjsonpatch No Move/Copy | Jackson2 JsonNode | 354,396.6 | 315,962.5 | 133 | 13,187 | 1.585× |
+| SJF4J Indexed | Map/List | 273,457.9 | 699,569.9 | 4,417 | 373,352 | 1.000× |
+| SJF4J Myers | Map/List | 111,089.9 | 105,856.8 | 133 | 12,779 | **2.462×** |
+
+在这组 Map/List 测试中，SJF4J Myers 相比 SJF4J Indexed 快 2.462 倍，生成的操作数从 4,417 降至 133。zjsonpatch 使用 Jackson2 JsonNode，表中数据仅供参考；不能据此宣称 SJF4J Map/List 对 zjsonpatch JsonNode 的跨库 Diff 加速比。
+
+这些结果仅代表特定工作负载，不构成普遍性能保证。测试方法和复现命令参阅 [Patch 基准摘要](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md)；所有测试规模（10/100 KB）、Copy Apply 和原始测量细节参阅[完整报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch/2026-12-14-fabien-users-full.md)。
