@@ -1,7 +1,7 @@
 ---
 title: "对象补丁"
 description: "直接对 Java 对象图应用和生成 JSON Patch、JSON Merge Patch 与按索引深度合并。"
-translationSourceSha: "92f413bd925170d43afb77a3487ed5521f48fc58"
+translationSourceSha: "613f710a1576d940718e0b1dbd3a1190dad39649"
 ---
 
 # 对象补丁 {#patching}
@@ -276,12 +276,6 @@ Array-to-Array 合并中的 null 具有位置语义：
 使用 `OperationRegistry.register()` 注册应用特定操作。Handler 接收当前根对象和 `PatchOperation`，并返回执行后的根对象。它可以修改现有根，也可以返回替换后的根。
 
 ```java
-import org.sjf4j.JsonObject;
-import org.sjf4j.exception.PatchException;
-import org.sjf4j.patch.JsonPatch;
-import org.sjf4j.patch.OperationRegistry;
-import org.sjf4j.path.JsonPointer;
-
 // Register the custom operation once during application startup.
 OperationRegistry.register("appAppendText", (target, operation) -> {
     JsonPointer path = operation.getPath();
