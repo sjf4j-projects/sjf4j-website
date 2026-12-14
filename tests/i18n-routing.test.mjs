@@ -554,13 +554,15 @@ test('Benchmarks translation preserves all plotted numbers and display component
   const chartValues = page => [...page.matchAll(/speedup:\s*([\d.]+)/g)]
     .map(match => Number(match[1]))
   assert.deepEqual(chartValues(translated), chartValues(source))
-  assert.equal((translated.match(/<BenchmarkBars\b/g) || []).length, 9)
+  assert.equal((translated.match(/<BenchmarkBars\b/g) || []).length, 10)
   assert.ok(translated.includes('<BenchmarkHighlights />'))
+  assert.equal(highlights.length, 7)
+  assert.ok(highlights.some(item => item.id === 'patch' && item.speedup === '7.94×'))
   assert.equal((translated.match(/<div class="benchmark-bars-pair">/g) || []).length, 3)
   for (const anchor of ['performance-at-a-glance', 'data-binding-on-the-jvm',
     'binding-on-graalvm-native-image', 'jsonpath-navigation',
     'json-schema-validation', 'object-mapping', 'jdbc-result-mapping',
-    'independent-benchmarks']) {
+    'json-patch', 'independent-benchmarks']) {
     assert.ok(translated.includes('{#' + anchor + '}'),
       'Missing stable benchmark anchor: ' + anchor)
   }
