@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "5017f423600dd72e580fdea8797f597b952e323f"
+translationSourceSha: "ccab1545f86b783c4c1025a69b194bef49301d47"
 ---
 
 # 数据绑定 {#binding}
@@ -105,7 +105,7 @@ public interface UserBinder {
 | 写入文本或字节 | 一个值参数，返回 `String` 或 `byte[]` |
 | 写入流 | 第一个参数为值，第二个参数为 `Writer` 或 `OutputStream`，返回 `void` |
 
-读取输入支持 `String`、`byte[]`、`Reader` 和 `InputStream`。方法签名可以包含泛型容器，但 Binder 接口本身不能是泛型接口；继承的抽象方法必须解析为具体类型。
+读取输入支持 `String`、`byte[]`、`Reader` 和 `InputStream`。
 
 ### 使用生成的实现 {#use-the-generated-implementation}
 
@@ -478,7 +478,7 @@ String json = compact.toJsonString(explicit);
 // Null theme and timeout members are omitted; retries remains 3.
 ```
 
-Compiled Binding 在接口上配置：
+在 Binder 接口上配置 null 写入策略：
 
 ```java
 @CompiledBinder(includeNulls = false)
