@@ -1,7 +1,7 @@
 ---
 title: "对象补丁"
 description: "直接对 Java 对象图应用和生成 JSON Patch、JSON Merge Patch 与按索引深度合并。"
-translationSourceSha: "5e0223803b224423b76ee90a5fff4b4e22fdd06f"
+translationSourceSha: "92f413bd925170d43afb77a3487ed5521f48fc58"
 ---
 
 # 对象补丁 {#patching}
@@ -314,10 +314,10 @@ Object result = patch.apply(user);
 应在应用启动时注册自定义操作，并且必须先于解析或校验使用该操作的补丁文档。注册是全局且仅允许插入：已有名称不能再次注册，包括标准操作名称。请使用独立的应用级名称。自定义 Handler 可以实现 `validate(PatchOperation)`，执行与目标无关的结构校验；校验应可重复且无副作用。自定义操作名称属于 SJF4J 扩展，所有消费此类补丁的程序都必须注册语义一致的 Handler。
 
 
-**API 参考（最新发布版本）：** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [DiffStrategy](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/DiffStrategy.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
-
 ## 性能
 
 补丁性能取决于目标表示、操作组合，以及更新是原地执行还是应用到副本。SJF4J 直接操作受支持的 OBNT 结构，无须先构造中间 JSON 树。
 
 比较范围和测试方法参阅 [Patch 基准摘要](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md)；具体测试场景和原始结果参阅[完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch/2026-12-14-fabien-users-full.md)。
+
+**API 参考（最新发布版本）：** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [DiffStrategy](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/DiffStrategy.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
