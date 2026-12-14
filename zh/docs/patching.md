@@ -1,7 +1,7 @@
 ---
 title: "对象补丁"
 description: "直接对 Java 对象图应用和生成 JSON Patch、JSON Merge Patch 与按索引深度合并。"
-translationSourceSha: "7b1bce5bc599f7466cef6438e9251ccad72c4316"
+translationSourceSha: "5e0223803b224423b76ee90a5fff4b4e22fdd06f"
 ---
 
 # 对象补丁 {#patching}
@@ -273,57 +273,51 @@ Array-to-Array 合并中的 null 具有位置语义：
 
 ## 自定义补丁操作 {#advanced-usage}
 
-使用 `OperationRegistry.register()` 注册应用特定操作。Handler 接收当前根对象和 `PatchOperation`，并返回执行后的根对象；它可以修改现有根，也可以返回替换后的根。
+使用 `OperationRegistry.register()` 注册应用特定操作。Handler 接收当前根对象和 `PatchOperation`，并返回执行后的根对象。它可以修改现有根，也可以返回替换后的根。
 
 ```java
+import org.sjf4j.JsonObject;
+import org.sjf4j.exception.PatchException;
+import org.sjf4j.patch.JsonPatch;
+import org.sjf4j.patch.OperationRegistry;
+import org.sjf4j.path.JsonPointer;
+
+// Register the custom operation once during application startup.
 OperationRegistry.register("appAppendText", (target, operation) -> {
     JsonPointer path = operation.getPath();
     if (path.length() == 1 || !path.contains(target)) {
-        throw new NodeException("Expected an existing non-root path");
+        throw new PatchException("Expected an existing non-root path");
     }
 
     Object current = path.getNode(target);
     Object suffix = operation.getValue();
     if (!(current instanceof String) || !(suffix instanceof String)) {
-        throw new NodeException("Expected string values");
+        throw new PatchException("Expected string values");
     }
 
     path.replace(target, (String) current + (String) suffix);
     return target;
 });
+
+// Register before parsing: fromJson() validates operation names.
+JsonObject user = JsonObject.of("name", "Alice");
+JsonPatch patch = JsonPatch.fromJson("""
+        [
+          {"op": "appAppendText", "path": "/name", "value": " Smith"}
+        ]
+        """);
+
+Object result = patch.apply(user);
+// result: {"name":"Alice Smith"}
 ```
 
-自定义操作应在应用启动时注册。注册是全局且仅允许插入：已有名称不能再次注册，包括标准操作名称。请使用独立的应用级名称。自定义 Handler 可以实现 `validate(PatchOperation)` 执行与目标无关的结构校验；校验应可重复且无副作用。
+应在应用启动时注册自定义操作，并且必须先于解析或校验使用该操作的补丁文档。注册是全局且仅允许插入：已有名称不能再次注册，包括标准操作名称。请使用独立的应用级名称。自定义 Handler 可以实现 `validate(PatchOperation)`，执行与目标无关的结构校验；校验应可重复且无副作用。自定义操作名称属于 SJF4J 扩展，所有消费此类补丁的程序都必须注册语义一致的 Handler。
+
 
 **API 参考（最新发布版本）：** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [DiffStrategy](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/DiffStrategy.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
 
 ## 性能
 
-以下结果来自确定性 Fabien Users 测试数据，规模为 100 KB。Full 测试使用 Temurin JDK 25.0.5.1、三个独立 Fork，并以 Best 2 Mean 计算延迟。JSON 解析、测试数据构造和补丁序列化不在计时范围内。延迟和分配量越低越好；分配量使用 JMH GC 的 `B/op` 指标。
+补丁性能取决于目标表示、操作组合，以及更新是原地执行还是应用到副本。SJF4J 直接操作受支持的 OBNT 结构，无须先构造中间 JSON 树。
 
-### Apply — 100 KB，原地往返
-
-一次调用会应用 11 个操作的正向补丁及其逆向补丁，总计 21 个操作。这是完整往返测量，不是单个操作的耗时。
-
-| 实现 | 输入 | 延迟 (ns/op) | 分配 (B/op) | 加速比 |
-| --- | --- | ---: | ---: | ---: |
-| zjsonpatch | Jackson2 JsonNode | 30,839.6 | 70,296.2 | 1.000× |
-| SJF4J | Jackson2 JsonNode | 3,882.3 | 1,512.0 | **7.944×** |
-| SJF4J | Map/List | 2,209.9 | 1,536.0 | — |
-
-加速比仅用于输入表示一致的 Jackson2 JsonNode 对比。zjsonpatch 没有 Map/List API，因此 Map/List 结果只展示原始数据，不计算跨表示加速比。
-
-### Diff — 100 KB
-
-Diff 只测量补丁生成。各实现使用不同的输入表示和数组算法，因此只报告同一库、同一数据表示下不同变体之间的加速比。
-
-| 实现 | 输入 | 延迟 (ns/op) | 分配 (B/op) | 操作数 | 补丁大小 (UTF-8 字节) | 同模型加速比 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| zjsonpatch Default | Jackson2 JsonNode | 561,546.1 | 821,388.0 | 123 | 10,393 | 1.000× |
-| zjsonpatch No Move/Copy | Jackson2 JsonNode | 354,396.6 | 315,962.5 | 133 | 13,187 | 1.585× |
-| SJF4J Indexed | Map/List | 273,457.9 | 699,569.9 | 4,417 | 373,352 | 1.000× |
-| SJF4J Myers | Map/List | 111,089.9 | 105,856.8 | 133 | 12,779 | **2.462×** |
-
-在这组 Map/List 测试中，SJF4J Myers 相比 SJF4J Indexed 快 2.462 倍，生成的操作数从 4,417 降至 133。zjsonpatch 使用 Jackson2 JsonNode，表中数据仅供参考；不能据此宣称 SJF4J Map/List 对 zjsonpatch JsonNode 的跨库 Diff 加速比。
-
-这些结果仅代表特定工作负载，不构成普遍性能保证。测试方法和复现命令参阅 [Patch 基准摘要](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md)；所有测试规模（10/100 KB）、Copy Apply 和原始测量细节参阅[完整报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch/2026-12-14-fabien-users-full.md)。
+比较范围和测试方法参阅 [Patch 基准摘要](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md)；具体测试场景和原始结果参阅[完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch/2026-12-14-fabien-users-full.md)。
