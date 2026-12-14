@@ -316,7 +316,7 @@ Register custom operations during application startup. Registration is global an
 
 ## Performance
 
-The following results use the deterministic Fabien Users fixture at 100 KB. The Full run used Temurin JDK 25.0.5.1, three independent forks, and Best 2 Mean latency. Parsing, fixture construction, and patch serialization are outside the timed methods.
+The following results use the deterministic Fabien Users fixture at 100 KB. The Full run used Temurin JDK 25.0.5.1, three independent forks, and Best 2 Mean latency. Parsing, fixture construction, and patch serialization are outside the timed methods. Lower latency and allocation are better; allocation is the JMH GC `B/op` measurement.
 
 ### Apply — 100 KB, in-place round-trip
 
@@ -332,7 +332,7 @@ The speedup is calculated only for the like-for-like Jackson2 JsonNode compariso
 
 ### Diff — 100 KB
 
-Diff measures patch generation only. The implementations use different input representations and array algorithms; ratios are therefore reported only between variants within the same library and representation.
+Diff measures patch generation only. zjsonpatch Default uses LCS with Move/Copy normalization; No Move/Copy uses the same LCS without that post-processing. The implementations use different input representations and array algorithms; ratios are therefore reported only between variants within the same library and representation. Patch byte sizes are produced by each implementation's serializer and are not a normalized cross-library format.
 
 | Implementation | Input | Latency (ns/op) | Allocation (B/op) | Operations | Patch size (UTF-8 bytes) | Within-model speedup |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
