@@ -74,79 +74,6 @@ Untyped Properties reads produce string leaves, even for numbers and booleans; a
 
 Properties is not a lossless JSON representation: the root must be an object, null object members and empty containers are omitted, and null or empty array elements cannot be represented. Sparse indexes and conflicting paths fail with `BindingException`. Properties binding is Runtime-only.
 
-## Compiled Binding
-
-`@CompiledBinder` generates a Java implementation during annotation processing. See [Installation](/docs/installation) for setup.
-
-### Define a binder
-
-```java
-@CompiledBinder
-public interface UserBinder {
-    @Read User read(String json);
-    @Read User readBytes(byte[] json);
-    @Read User readReader(Reader input);
-    @Read User readStream(InputStream input);
-    @Read List<User> readList(String json);
-
-    @Write String write(User user);
-    @Write byte[] writeBytes(User user);
-    @Write void writeWriter(User user, Writer output);
-    @Write void writeStream(User user, OutputStream output);
-}
-```
-
-Every abstract binding method must declare exactly one of `@Read` and `@Write`.
-
-| Operation | Method signature |
-| --- | --- |
-| Read | One input parameter; non-void return type |
-| Write to text or bytes | One value parameter; returns `String` or `byte[]` |
-| Write to a stream | Value first, `Writer` or `OutputStream` second; returns `void` |
-
-Read inputs are `String`, `byte[]`, `Reader` or `InputStream`. Generic container types may appear in signatures, but the binder interface itself cannot be generic; inherited abstract methods must resolve to concrete types.
-
-### Use the generated implementation
-
-```java
-UserBinder binder = CompiledInstances.create(UserBinder.class);
-
-User user = binder.read("{\"name\":\"Alice\",\"age\":30}");
-byte[] bytes = binder.writeBytes(user);
-```
-
-The generated implementation is named `UserBinder_Impl`. Create it once and reuse it. Format, backend and binding policies are fixed per interface:
-
-| Annotation attribute | Default | Purpose |
-| --- | --- | --- |
-| `format` | `Format.JSON` | JSON or YAML |
-| `backend` | `Backend.AUTO` | Backend selected at compile time |
-| `includeNulls` | `true` | Include null-valued object members on writes |
-| `exactNumbers` | `false` | Preserve generic decimal/exponent numbers on reads |
-
-For JSON, add the desired `sjf4j-backend-*` module as a dependency. With a single optional JSON adapter, `Backend.AUTO` selects it at compile time; with none, it uses Simple. With multiple adapters, specify the backend or rely on the [default priority order](/docs/backends#backend-selection). For YAML, add `sjf4j-backend-snake` and use `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)`. Java Properties is Runtime-only.
-
-### Bind YAML
-
-Declare a separate interface for another format:
-
-```java
-@CompiledBinder(format = Format.YAML)
-public interface UserYaml {
-    @Read User read(String yaml);
-    @Write String write(User user);
-}
-
-UserYaml yamlBinder = CompiledInstances.create(UserYaml.class);
-User user = yamlBinder.read("""
-        name: Alice
-        age: 30
-        """);
-String yaml = yamlBinder.write(user);
-```
-
-Use the same object annotations for Runtime and Compiled Binding. Invalid static declarations can be rejected during annotation processing. Generated methods may use Runtime support where needed; see [Compiled APIs](/docs/compiled#compilation-limits-and-fallback) for the general execution and extension rules.
-
 ## Generic Types and Containers {#generic-types-and-streams}
 
 Use `Class<T>` for a non-generic target, and `TypeReference<T>` to retain generic arguments at runtime:
@@ -166,7 +93,7 @@ User[] array = sjf.fromJson(
 Object raw = sjf.fromJson("{\"names\":[\"Alice\",\"Bob\"]}");
 ```
 
-An untyped read uses the structural Java model (Map/List/scalars/null). A typed read recursively binds the declared element or value type; using `List.class` alone does not construct User elements. Compiled method signatures already carry the declared generic type.
+An untyped read uses the structural Java model (Map/List/scalars/null). A typed read recursively binds the declared element or value type; using `List.class` alone does not construct User elements.
 
 | Java model | Binding behavior |
 | --- | --- |
@@ -178,7 +105,7 @@ An untyped read uses the structural Java model (Map/List/scalars/null). A typed 
 | JAJO (`JsonArray` subtype) | Runtime binding; can constrain element type |
 | Enum, logical value | Scalar or codec-defined representation |
 
-Use supported constructible collections and string map keys. Sets have Java set semantics, not ordered-list semantics. JAJO is currently rejected as a declared Compiled Binder read/write type; plain `JsonArray` is supported. See [Modeling (OBNT)](/docs/modeling) for the shared structural model.
+Use supported constructible collections and string map keys. Sets have Java set semantics, not ordered-list semantics. See [Modeling (OBNT)](/docs/modeling) for the shared structural model.
 
 ### Nested generic types
 
@@ -196,7 +123,7 @@ Page<User> page = sjf.fromJson(
 // page.items.get(0) is a User
 ```
 
-For compiled operations, declare a concrete signature such as `@Read Page<User> readPage(String json);`. Use `Object` or explicit JSON containers for data whose shape is not known ahead of time.
+Use `Object` or explicit JSON containers for data whose shape is not known ahead of time.
 
 ## Object Binding
 
@@ -218,7 +145,7 @@ public class FieldAccount {
 }
 ```
 
-Unknown members are skipped for an ordinary POJO. Compiled Binding requires the selected accessors and creators to be accessible to generated Java code; do not assume reflective Runtime access is available in compiled code.
+Unknown members are skipped for an ordinary POJO.
 
 ### Read-only and write-only properties
 
@@ -243,7 +170,7 @@ Access access = sjf.fromJson(
 String json = sjf.toJsonString(access); // {"status":"active"}
 ```
 
-The input `status` is ignored because it has no setter or creator argument. The input `secret` is passed to its setter but is not serialized. Public inherited fields and bean accessors also participate in property discovery; static members are not instance properties. Prefer accessible fields and accessors for models shared by Runtime and Compiled Binding.
+The input `status` is ignored because it has no setter or creator argument. The input `secret` is passed to its setter but is not serialized. Public inherited fields and bean accessors also participate in property discovery; static members are not instance properties.
 
 ### Naming and aliases
 
@@ -477,17 +404,6 @@ String json = compact.toJsonString(explicit);
 // Null theme and timeout members are omitted; retries remains 3.
 ```
 
-Configure Compiled Binding on the interface:
-
-```java
-@CompiledBinder(includeNulls = false)
-public interface CompactBinder {
-    @Write String write(Settings settings);
-}
-```
-
-The policy applies to object members, including Map entries and dynamic members, not root nulls or null array elements. `@Write` is a marker annotation; separate binder interfaces can define different policies.
-
 ## Numeric Precision
 
 By default, generic decimal and exponent literals are usually read as floating-point numbers. Enable `exactNumbers` to preserve them as `BigDecimal` when the target is `Object`, `Number` or an untyped container member.
@@ -502,16 +418,6 @@ BigDecimal typed = sjf.fromJson("0.123456789123456789", BigDecimal.class);
 ```
 
 Integral literals retain the backend's integral types. Explicit numeric target types such as `double`, `long` or `BigDecimal` are not changed by this setting. Choose an explicit `BigDecimal` target for known decimal fields; enable exact numbers when unknown or nested numeric values must retain their decimal precision.
-
-```java
-@CompiledBinder(exactNumbers = true)
-public interface ExactBinder {
-    @Read Object read(String json);
-    @Read Map<String, Number> readMap(String json);
-}
-```
-
-The compiled annotation controls all reads, including Runtime fallback, independently of an injected backend's node configuration. The default is `false` in both API styles. Exact decimal parsing may increase allocation and parsing cost.
 
 ## Polymorphic Binding
 
@@ -629,27 +535,6 @@ OptionalValue result = sjf.fromJson(
 
 An explicit JSON null is read as Java null without subtype selection. `RETURN_NULL` is a selection policy, not a way to suppress errors while binding a matched subtype.
 
-### Compiled OneOf support
-
-The same models can be used in a compiled binder:
-
-```java
-@CompiledBinder
-public interface EventBinder {
-    @Read Event read(String json);
-    @Read Envelope readEnvelope(String json);
-    @Read Message readMessage(String json);
-    @Read ValueHolder readValue(String json);
-    @Write String write(Event event);
-}
-
-EventBinder events = CompiledInstances.create(EventBinder.class);
-Event event = events.read("{\"type\":\"login\",\"user\":\"Alice\"}");
-String json = events.write(event);
-```
-
-No backend-specific declarations are necessary. Invalid static declarations, such as duplicate discriminator values or incompatible candidate types, are compilation errors. Runtime support may be used for a polymorphic value or its containing object; see [Compiled APIs](/docs/compiled#compilation-limits-and-fallback) for extension scope and fallback.
-
 On writes, the actual Java type determines the serialized properties. Read cases do not restrict which actual types can be written. For round trips, ensure the discriminator is present at the expected location. A path discriminator requires the corresponding nested data to be preserved by the model; a PARENT discriminator belongs to the containing object.
 
 ## Value Codecs
@@ -679,11 +564,11 @@ Instant time = timestamps.fromJson("0", Instant.class);
 String raw = timestamps.toJsonString(time); // 0
 ```
 
-Define domain-specific values with `@NodeValue` on the value class or a custom `ValueCodec<V, R>`. Runtime codecs are registered during application startup. Compiled binders can declare codec fields directly on the interface or inherit them from a superinterface. These declarations are local; [Runtime fallback](/docs/compiled#compilation-limits-and-fallback) uses Runtime registrations. See [Value Codecs](/docs/value-codecs) for format selection and custom codec examples.
+Define domain-specific values with `@NodeValue` on the value class or a custom `ValueCodec<V, R>`. Runtime codecs are registered during application startup. See [Value Codecs](/docs/value-codecs) for format selection and custom codec examples.
 
 ## Stream Binding
 
-Runtime and Compiled Binding handle one structured document per operation. Use streams to avoid an intermediate String or byte array when reading or writing files and network content.
+Each binding operation handles one structured document. Use streams to avoid an intermediate String or byte array when reading or writing files and network content.
 
 ```java
 User loaded;
@@ -693,7 +578,6 @@ try (InputStream input = Files.newInputStream(Paths.get("user.json"))) {
 
 try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
     sjf.toJson(output, loaded);
-    // Alternatively: binder.writeStream(loaded, output);
 }
 ```
 
@@ -703,7 +587,7 @@ try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
 | YAML | String, Reader | String, byte[], Writer |
 | Properties | Properties | Properties |
 
-Caller-supplied streams and readers/writers remain owned by the caller. Binding completes the document and flushes output as required by the backend; close resources yourself, for example with try-with-resources. Byte streams use UTF-8 unless the backend overrides the corresponding factory. Binding and I/O failures are reported as unchecked `BindingException` for JSON/YAML Runtime and Compiled operations. File opening or closing by application code can still throw `IOException`.
+Caller-supplied streams and readers/writers remain owned by the caller. Binding completes the document and flushes output as required by the backend; close resources yourself, for example with try-with-resources. Byte streams use UTF-8 unless the backend overrides the corresponding factory. JSON/YAML binding and I/O failures are reported as unchecked `BindingException`. File opening or closing by application code can still throw `IOException`.
 
 ### Binding errors
 
@@ -727,22 +611,17 @@ SJF4J's binding semantics are independent of the underlying JSON/YAML library. B
 
 See [Backends & Formats](/docs/backends) for supported libraries, selection rules, and the [complete backend integration guide](/docs/backends#adding-a-backend).
 
-
 ### Configure a runtime backend
 
 Use `Sjf4j.builder().jsonProvider(...)` or `yamlProvider(...)` to configure the native parser and generator independently of SJF4J binding settings. `Sjf4j.builder(existing)` retains an existing instance's providers and settings while allowing selected changes. This does not modify `Sjf4j.global()`.
 
 See [Backend Configuration](/docs/backends#backend-configuration) for provider factories and configuration examples.
 
-### Configure a compiled backend
-
-Pass a concrete, matching backend Binder to `CompiledInstances.create(type, backendBinder)` to customize native parser and generator settings. Compiled options such as `includeNulls` and `exactNumbers` remain fixed by the interface annotation. See the [Compiled backend configuration example](/docs/backends#configure-a-compiled-backend).
-
 ## Binding Compatibility
 
 **SJF4J has its own binding contract**, even when using a native library's streaming backend. It is **not a drop-in replacement** for Jackson Databind or other object mappers.
 
-For existing models, SJF4J recognizes a limited set of third-party annotations. The following forms work in both Runtime and Compiled Binding:
+For existing models, SJF4J recognizes a limited set of third-party annotations:
 
 | Annotation | Supported meaning |
 | --- | --- |
@@ -754,6 +633,139 @@ For existing models, SJF4J recognizes a limited set of third-party annotations. 
 Jackson 2 and Jackson 3 use the shared `com.fasterxml.jackson.annotation` package. For Fastjson2 aliases (`alternateNames`) and `@JSONCreator`, Runtime also recognizes the native annotation; use `@NodeProperty(aliases = ...)` and `@NodeCreator` for portable declarations. Prefer SJF4J annotations for new models; explicit SJF4J property names and aliases take precedence.
 
 Other annotations (such as `@JsonIgnore`, `@JsonInclude`, `@JsonTypeInfo`), `ObjectMapper` modules, and custom Jackson serializers are not applied. Before replacing an existing mapper, check property names, null handling, polymorphism, value formats, and round-trip results.
+
+## Compiled Binding
+
+`@CompiledBinder` generates a Java implementation during annotation processing. See [Installation](/docs/installation) for setup.
+
+### Define a binder
+
+```java
+@CompiledBinder
+public interface UserBinder {
+    @Read User read(String json);
+    @Read User readBytes(byte[] json);
+    @Read User readReader(Reader input);
+    @Read User readStream(InputStream input);
+    @Read List<User> readList(String json);
+
+    @Write String write(User user);
+    @Write byte[] writeBytes(User user);
+    @Write void writeWriter(User user, Writer output);
+    @Write void writeStream(User user, OutputStream output);
+}
+```
+
+Every abstract binding method must declare exactly one of `@Read` and `@Write`.
+
+| Operation | Method signature |
+| --- | --- |
+| Read | One input parameter; non-void return type |
+| Write to text or bytes | One value parameter; returns `String` or `byte[]` |
+| Write to a stream | Value first, `Writer` or `OutputStream` second; returns `void` |
+
+Read inputs are `String`, `byte[]`, `Reader` or `InputStream`.
+
+### Use the generated implementation
+
+```java
+UserBinder binder = CompiledInstances.create(UserBinder.class);
+
+User user = binder.read("{\"name\":\"Alice\",\"age\":30}");
+byte[] bytes = binder.writeBytes(user);
+```
+
+The generated implementation is named `UserBinder_Impl`. Create it once and reuse it. Format, backend and binding policies are fixed per interface:
+
+| Annotation attribute | Default | Purpose |
+| --- | --- | --- |
+| `format` | `Format.JSON` | JSON or YAML |
+| `backend` | `Backend.AUTO` | Backend selected at compile time |
+| `includeNulls` | `true` | Include null-valued object members on writes |
+| `exactNumbers` | `false` | Preserve generic decimal/exponent numbers on reads |
+
+For JSON, add the desired `sjf4j-backend-*` module as a dependency. With a single optional JSON adapter, `Backend.AUTO` selects it at compile time; with none, it uses Simple. With multiple adapters, specify the backend or rely on the [default priority order](/docs/backends#backend-selection). For YAML, add `sjf4j-backend-snake` and use `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)`. Java Properties is Runtime-only.
+
+### Bind YAML
+
+Declare a separate interface for another format:
+
+```java
+@CompiledBinder(format = Format.YAML)
+public interface UserYaml {
+    @Read User read(String yaml);
+    @Write String write(User user);
+}
+
+UserYaml yamlBinder = CompiledInstances.create(UserYaml.class);
+User user = yamlBinder.read("""
+        name: Alice
+        age: 30
+        """);
+String yaml = yamlBinder.write(user);
+```
+
+Use the same object annotations for Runtime and Compiled Binding. Invalid static declarations can be rejected during annotation processing. Generated methods may use Runtime support where needed; see [Compiled APIs](/docs/compiled#compilation-limits-and-fallback) for the general execution and extension rules.
+
+### Type constraints and access {#compiled-type-constraints}
+
+Method signatures may use concrete generic types, for example `@Read Page<User> readPage(String json);`. The binder interface itself cannot be generic; inherited abstract methods must resolve to concrete types. JAJO is not supported as a declared Compiled Binder read/write type; plain `JsonArray` is supported.
+
+Generated code accesses selected properties and creators directly. They must be accessible to generated Java code; do not assume reflective Runtime access is available.
+
+### Binding options {#compiled-binding-options}
+
+Configure null handling on the binder interface:
+
+```java
+@CompiledBinder(includeNulls = false)
+public interface CompactBinder {
+    @Write String write(Settings settings);
+}
+```
+
+The policy applies to object members, including Map entries and dynamic members, not root nulls or null array elements. `@Write` is a marker annotation; separate binder interfaces can define different policies.
+
+Enable exact numeric reads on the binder interface:
+
+```java
+@CompiledBinder(exactNumbers = true)
+public interface ExactBinder {
+    @Read Object read(String json);
+    @Read Map<String, Number> readMap(String json);
+}
+```
+
+The compiled annotation controls all reads, including Runtime fallback, independently of an injected backend's node configuration. The default is `false` in both API styles. Exact decimal parsing may increase allocation and parsing cost.
+
+### Custom value codecs {#compiled-value-codecs}
+
+Compiled binders can declare codec fields directly on the interface or inherit them from a superinterface. These declarations are local; Runtime fallback uses Runtime registrations.
+
+### Compiled OneOf support
+
+The same models can be used in a compiled binder:
+
+```java
+@CompiledBinder
+public interface EventBinder {
+    @Read Event read(String json);
+    @Read Envelope readEnvelope(String json);
+    @Read Message readMessage(String json);
+    @Read ValueHolder readValue(String json);
+    @Write String write(Event event);
+}
+
+EventBinder events = CompiledInstances.create(EventBinder.class);
+Event event = events.read("{\"type\":\"login\",\"user\":\"Alice\"}");
+String json = events.write(event);
+```
+
+No backend-specific declarations are necessary. Invalid static declarations, such as duplicate discriminator values or incompatible candidate types, are compilation errors. Runtime support may be used for a polymorphic value or its containing object; see [Compiled APIs](/docs/compiled#compilation-limits-and-fallback) for extension scope and fallback.
+
+### Configure a compiled backend {#configure-a-compiled-backend}
+
+Pass a concrete, matching backend Binder to `CompiledInstances.create(type, backendBinder)` to customize native parser and generator settings. Compiled options such as `includeNulls` and `exactNumbers` remain fixed by the interface annotation. See the [Compiled backend configuration example](/docs/backends#configure-a-compiled-backend).
 
 ## Performance
 

@@ -23,83 +23,6 @@ String city3 = path.get(jsonObject, String.class);
 
 `JsonPath.parse()` accepts JSONPath expressions and slash-prefixed JSON Pointers. Use `JsonPointer.parse()` for exact Pointer syntax without trimming whitespace. Parse stable expressions once and reuse the resulting path across root objects.
 
-## Compiled Navigation
-
-For paths known at build time, `@CompiledNavigator` generates specialized Java implementations. Direct property accesses and supported traversals can avoid repeated expression interpretation.
-
-Define an interface over your model. Here, `User` has a `name`, `List<Friend> friends`, `Settings settings`, and `Map<String, String> labels`; `Friend` has a `name` and `age`, and `Settings` has a writable `theme`.
-
-```java
-@CompiledNavigator
-interface UserNavigator {
-
-    @GetByPath("$.name")
-    String name(User user);
-
-    @GetByPath("$.friends[{index}].name")
-    String friendName(User user, int index);
-
-    @GetByPath("$.labels[{key}]")
-    String label(User user, String key);
-
-    @PutByPath("$.friends[{index}].name")
-    void renameFriend(User user, int index, String value);
-
-    @FindByPath("$.friends[*].name")
-    List<String> friendNames(User user);
-
-    @FindByPath("$.friends[?@.age >= 18].name")
-    List<String> adultNames(User user);
-
-    @EnsurePutByPath("$.settings.theme")
-    void setTheme(User user, String value);
-}
-```
-
-Create and reuse the generated implementation:
-
-```java
-UserNavigator nav = CompiledInstances.create(UserNavigator.class);
-
-String name = nav.name(user);
-String friend = nav.friendName(user, 0);
-List<String> adults = nav.adultNames(user);
-
-nav.renameFriend(user, 0, "Alice");
-nav.setTheme(user, "dark");
-```
-
-### Supported Operations
-
-| Annotation | Behavior |
-| --- | --- |
-| `@GetByPath` | Single-target read |
-| `@FindByPath` | Multi-target query returning `List<T>` |
-| `@PutByPath` | Write when parent exists |
-| `@PutIfParentPresentByPath` | Skip writes when parent is missing |
-| `@EnsurePutByPath` | Create missing intermediate containers and write |
-| `@EnsurePutIfAbsentByPath` | Create parents as needed and write only when target is missing or null |
-
-### Path parameters {#path-parameters}
-
-The root object is the first method parameter. In a single-location get or write method, path placeholders refer to method parameters by name, such as `{index}` or `{key}` in the example above. Use an int parameter for an array index and a String parameter for an object key. Write methods take the new value as the final parameter. Every path parameter must match a method parameter, and extra unused parameters are rejected.
-
-The path itself is fixed at compilation. `@FindByPath` takes only the root object and does not support path placeholders. Placeholders are not general-purpose Runtime JSONPath variables.
-
-### Reads and writes {#compiled-reads-and-writes}
-
-`@GetByPath` and write annotations require non-root single-location paths. `@FindByPath` supports wildcard, slice, union, descendant and filter selection, including supported nested combinations. Generated getters return null for missing paths with reference return types; primitive return types cannot represent a missing value.
-
-Write methods may return void. A value-returning write returns the previous value when available; append writes return null. `@PutIfParentPresentByPath` skips missing parents, and `@EnsurePutIfAbsentByPath` returns the existing non-null value when it skips a write. Use reference or void return types for operations that may return null. Ensure operations cannot create the root object or extend a fixed-size Java array. See [Mutating](#mutating) for the shared path update rules.
-
-### Compilation and Fallback
-
-Compiled navigation **does not delegate the entire path to the runtime evaluator**. Supported property, index, wildcard, slice, union, and recursive-descendant traversals are generated as Java code.
-
-The default is `fallback = false`. Setting `@CompiledNavigator(fallback = true)` permits unsupported `@FindByPath` filter predicates to use Runtime evaluation while the surrounding traversal remains generated. This is not a whole-path fallback. Unsupported path operations and invalid declarations still fail at compilation.
-
-Declare custom ValueCodec, ExternalNode and RegexEngine fields on the interface. See [Compiled APIs](/docs/compiled#extension-scope) for extension scope and fallback rules, and [Installation](/docs/installation) for annotation processing setup.
-
 ## Querying
 
 ### Get, Find, and Eval
@@ -448,6 +371,21 @@ String converted = JsonPath.parse("$.users[0].name").toPointerExpr();
 
 `JsonPath.parse()` recognizes slash-prefixed input as Pointer syntax. `JsonPath.toExpr()` produces JSONPath syntax; `JsonPointer.toExpr()` produces Pointer syntax. `toPointerExpr()` is limited to representable single-location paths. Wildcards, filters, unions, slices and descendants cannot be represented as a JSON Pointer. Remember that a numeric Pointer token can address an object key as well as an array index, whereas an ordinary JSONPath index selector addresses an array; converting syntax does not establish equivalence across every model.
 
+## Regex Safety {#regex-safety}
+
+JSONPath's `=~`, `match()` and `search()` use `RegexEngine.DEFAULT`, with `RegexGuard.DEFAULT` enabled. Security rejections throw `RegexRejectedException`. For invalid or unsupported patterns, `=~` throws `RegexCompileException`, while `match()` and `search()` return `false`.
+
+For Runtime paths, constant patterns are compiled once during parsing. Dynamic patterns are checked and compiled during evaluation.
+
+A custom engine can be selected for a Runtime path:
+
+```java
+RegexEngine engine = RegexEngine.JDK_ENGINE; // Unguarded; trusted patterns only
+JsonPath path = JsonPath.parse("$.users[?@.name =~ /^A/i]", engine);
+```
+
+See [Regex Safety](./validating#regex-safety) for guard rules and limitations, and [Custom Regex Engines](./validating#custom-regex-engines) for the RE2/J example.
+
 ## NodeStream
 
 `NodeStream` combines navigation over OBNT values with Java Stream-style processing. Path-based operations can read one value per item or flatten multiple matches.
@@ -470,20 +408,82 @@ List<String> names = NodeStream.of(user)
 
 Each `NodeStream` wraps a single-use Java stream. Its terminal operation consumes the stream. `NodeStream.of(list)` streams the elements of a List, while `NodeStream.of((Object) list)` treats the entire List as one root. Single-location operations preserve one result per input (including null for missing paths); `findByPath()` flattens matches and preserves present-null values. `evalByPath()` flattens List results and skips null evaluation results.
 
-## Regex Safety {#regex-safety}
+## Compiled Navigation
 
-JSONPath's `=~`, `match()` and `search()` use `RegexEngine.DEFAULT`, with `RegexGuard.DEFAULT` enabled. Security rejections throw `RegexRejectedException`. For invalid or unsupported patterns, `=~` throws `RegexCompileException`, while `match()` and `search()` return `false`.
+For paths known at build time, `@CompiledNavigator` generates specialized Java implementations. Direct property accesses and supported traversals can avoid repeated expression interpretation.
 
-Constant patterns are compiled once during parsing or generated-class initialization. Dynamic patterns are checked and compiled during evaluation.
-
-A custom engine can be selected for a Runtime path:
+Define an interface over your model. Here, `User` has a `name`, `List<Friend> friends`, `Settings settings`, and `Map<String, String> labels`; `Friend` has a `name` and `age`, and `Settings` has a writable `theme`.
 
 ```java
-RegexEngine engine = RegexEngine.JDK_ENGINE; // Unguarded; trusted patterns only
-JsonPath path = JsonPath.parse("$.users[?@.name =~ /^A/i]", engine);
+@CompiledNavigator
+interface UserNavigator {
+
+    @GetByPath("$.name")
+    String name(User user);
+
+    @GetByPath("$.friends[{index}].name")
+    String friendName(User user, int index);
+
+    @GetByPath("$.labels[{key}]")
+    String label(User user, String key);
+
+    @PutByPath("$.friends[{index}].name")
+    void renameFriend(User user, int index, String value);
+
+    @FindByPath("$.friends[*].name")
+    List<String> friendNames(User user);
+
+    @FindByPath("$.friends[?@.age >= 18].name")
+    List<String> adultNames(User user);
+
+    @EnsurePutByPath("$.settings.theme")
+    void setTheme(User user, String value);
+}
 ```
 
-For Compiled navigation, declare one static engine field on the interface:
+Create and reuse the generated implementation:
+
+```java
+UserNavigator nav = CompiledInstances.create(UserNavigator.class);
+
+String name = nav.name(user);
+String friend = nav.friendName(user, 0);
+List<String> adults = nav.adultNames(user);
+
+nav.renameFriend(user, 0, "Alice");
+nav.setTheme(user, "dark");
+```
+
+### Supported Operations
+
+| Annotation | Behavior |
+| --- | --- |
+| `@GetByPath` | Single-target read |
+| `@FindByPath` | Multi-target query returning `List<T>` |
+| `@PutByPath` | Write when parent exists |
+| `@PutIfParentPresentByPath` | Skip writes when parent is missing |
+| `@EnsurePutByPath` | Create missing intermediate containers and write |
+| `@EnsurePutIfAbsentByPath` | Create parents as needed and write only when target is missing or null |
+
+### Path parameters {#path-parameters}
+
+The root object is the first method parameter. In a single-location get or write method, path placeholders refer to method parameters by name, such as `{index}` or `{key}` in the example above. Use an int parameter for an array index and a String parameter for an object key. Write methods take the new value as the final parameter. Every path parameter must match a method parameter, and extra unused parameters are rejected.
+
+The path itself is fixed at compilation. `@FindByPath` takes only the root object and does not support path placeholders. Placeholders are not general-purpose Runtime JSONPath variables.
+
+### Reads and writes {#compiled-reads-and-writes}
+
+`@GetByPath` and write annotations require non-root single-location paths. `@FindByPath` supports wildcard, slice, union, descendant and filter selection, including supported nested combinations. Generated getters return null for missing paths with reference return types; primitive return types cannot represent a missing value.
+
+Write methods may return void. A value-returning write returns the previous value when available; append writes return null. `@PutIfParentPresentByPath` skips missing parents, and `@EnsurePutIfAbsentByPath` returns the existing non-null value when it skips a write. Use reference or void return types for operations that may return null. Ensure operations cannot create the root object or extend a fixed-size Java array. See [Mutating](#mutating) for the shared path update rules.
+
+### Compilation and Fallback
+
+Compiled navigation **does not delegate the entire path to the runtime evaluator**. Supported property, index, wildcard, slice, union, and recursive-descendant traversals are generated as Java code.
+
+The default is `fallback = false`. Setting `@CompiledNavigator(fallback = true)` permits unsupported `@FindByPath` filter predicates to use Runtime evaluation while the surrounding traversal remains generated. This is not a whole-path fallback. Unsupported path operations and invalid declarations still fail at compilation.
+
+Declare custom ValueCodec, ExternalNode and RegexEngine fields on the interface. For example, select RE2/J for path regex matching:
 
 ```java
 @CompiledNavigator
@@ -495,7 +495,7 @@ public interface UserNavigator {
 }
 ```
 
-See [Regex Safety](./validating#regex-safety) for guard rules and limitations, and [Custom Regex Engines](./validating#custom-regex-engines) for the RE2/J example.
+See [Compiled APIs](/docs/compiled#extension-scope) for extension scope and fallback rules, and [Installation](/docs/installation) for annotation processing setup.
 
 ## Performance
 

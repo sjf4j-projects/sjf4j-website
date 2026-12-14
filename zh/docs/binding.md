@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "5017f423600dd72e580fdea8797f597b952e323f"
+translationSourceSha: "4b50d0ea16419b8f6dfa36e0bcca0ef2f732436f"
 ---
 
 # 数据绑定 {#binding}
@@ -75,79 +75,6 @@ Properties flattened = sjf.toProperties(config);
 
 Properties 不是无损的 JSON 表示：根必须为 Object，null Object 成员及空容器会被省略，null 或空 Array 元素无法表示。稀疏索引及冲突路径会抛出 `BindingException`。Properties 仅支持 Runtime Binding。
 
-## Compiled Binding {#compiled-binding}
-
-`@CompiledBinder` 在注解处理阶段生成 Java 实现。配置方式参阅 [Installation](/docs/installation)。
-
-### 定义 Binder {#define-a-binder}
-
-```java
-@CompiledBinder
-public interface UserBinder {
-    @Read User read(String json);
-    @Read User readBytes(byte[] json);
-    @Read User readReader(Reader input);
-    @Read User readStream(InputStream input);
-    @Read List<User> readList(String json);
-
-    @Write String write(User user);
-    @Write byte[] writeBytes(User user);
-    @Write void writeWriter(User user, Writer output);
-    @Write void writeStream(User user, OutputStream output);
-}
-```
-
-每个抽象绑定方法必须声明且仅声明 `@Read` 或 `@Write` 之一。
-
-| 操作 | 方法签名 |
-| --- | --- |
-| 读取 | 一个输入参数，返回类型不能为 void |
-| 写入文本或字节 | 一个值参数，返回 `String` 或 `byte[]` |
-| 写入流 | 第一个参数为值，第二个参数为 `Writer` 或 `OutputStream`，返回 `void` |
-
-读取输入支持 `String`、`byte[]`、`Reader` 和 `InputStream`。方法签名可以包含泛型容器，但 Binder 接口本身不能是泛型接口；继承的抽象方法必须解析为具体类型。
-
-### 使用生成的实现 {#use-the-generated-implementation}
-
-```java
-UserBinder binder = CompiledInstances.create(UserBinder.class);
-
-User user = binder.read("{\"name\":\"Alice\",\"age\":30}");
-byte[] bytes = binder.writeBytes(user);
-```
-
-生成类名为 `UserBinder_Impl`。创建后即可复用。格式、后端及绑定策略在接口级别固定：
-
-| 注解属性 | 默认值 | 用途 |
-| --- | --- | --- |
-| `format` | `Format.JSON` | JSON 或 YAML |
-| `backend` | `Backend.AUTO` | 编译期选择后端 |
-| `includeNulls` | `true` | 写入值为 null 的 Object 成员 |
-| `exactNumbers` | `false` | 读取时保留动态数值的小数及指数精度 |
-
-对于 JSON，引入所需的 `sjf4j-backend-*` 模块。只有一个可选 JSON Adapter 时，`Backend.AUTO` 在编译期选择该后端；没有时使用 Simple。存在多个 Adapter 时，可以显式指定后端，或采用[默认优先级](/docs/backends#backend-selection)。使用 YAML 时，引入 `sjf4j-backend-snake` 并使用 `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)`。Java Properties 仅支持 Runtime Binding。
-
-### 绑定 YAML {#bind-yaml}
-
-其他格式使用独立的接口：
-
-```java
-@CompiledBinder(format = Format.YAML)
-public interface UserYaml {
-    @Read User read(String yaml);
-    @Write String write(User user);
-}
-
-UserYaml yamlBinder = CompiledInstances.create(UserYaml.class);
-User user = yamlBinder.read("""
-        name: Alice
-        age: 30
-        """);
-String yaml = yamlBinder.write(user);
-```
-
-Runtime 和 Compiled Binding 使用相同的对象注解。无效的静态声明可能在注解处理阶段被拒绝。生成方法可以在需要时使用 Runtime 支持；通用执行规则及扩展契约参阅 [Compiled APIs](/docs/compiled#compilation-limits-and-fallback)。
-
 ## 泛型与容器 {#generic-types-and-streams}
 
 非泛型目标使用 `Class<T>`，Runtime 泛型目标使用 `TypeReference<T>` 保留类型参数：
@@ -167,7 +94,7 @@ User[] array = sjf.fromJson(
 Object raw = sjf.fromJson("{\"names\":[\"Alice\",\"Bob\"]}");
 ```
 
-非类型化读取使用默认结构模型（Map、List、标量和 null）。类型化读取递归绑定声明的元素或值类型；仅使用 `List.class` 不会构造 User 元素。Compiled 方法签名本身就包含声明的泛型信息。
+非类型化读取使用默认结构模型（Map、List、标量和 null）。类型化读取递归绑定声明的元素或值类型；仅使用 `List.class` 不会构造 User 元素。
 
 | Java 模型 | 绑定行为 |
 | --- | --- |
@@ -179,7 +106,7 @@ Object raw = sjf.fromJson("{\"names\":[\"Alice\",\"Bob\"]}");
 | JAJO（`JsonArray` 子类型） | Runtime Binding，可限制元素类型 |
 | Enum、逻辑值 | 标量或 Codec 定义的表示 |
 
-使用受支持且可构造的集合类型以及字符串 Map 键。Set 遵循 Java 集合语义，而非有序 List 语义。JAJO 目前不支持直接声明为 Compiled Binder 的读写类型，普通 `JsonArray` 则支持。通用对象模型参阅 [Modeling (OBNT)](/docs/modeling)。
+使用受支持且可构造的集合类型以及字符串 Map 键。Set 遵循 Java 集合语义，而非有序 List 语义。通用对象模型参阅 [Modeling (OBNT)](/docs/modeling)。
 
 ### 嵌套泛型类型 {#nested-generic-types}
 
@@ -197,7 +124,7 @@ Page<User> page = sjf.fromJson(
 // page.items.get(0) is a User
 ```
 
-对于 Compiled 操作，声明具体方法签名，例如 `@Read Page<User> readPage(String json);`。对于事先不知道结构的数据，使用 `Object` 或显式 JSON 容器。
+对于事先不知道结构的数据，使用 `Object` 或显式 JSON 容器。
 
 ## Java 对象绑定 {#object-binding}
 
@@ -219,7 +146,7 @@ public class FieldAccount {
 }
 ```
 
-普通 POJO 会跳过未声明的输入成员。Compiled Binding 要求选中的访问器和 Creator 可由生成的 Java 代码直接访问，不能假定 Runtime 的反射访问能力在 Compiled 中同样可用。
+普通 POJO 会跳过未声明的输入成员。
 
 ### 只读和只写属性 {#read-only-and-write-only-properties}
 
@@ -244,7 +171,7 @@ Access access = sjf.fromJson(
 String json = sjf.toJsonString(access); // {"status":"active"}
 ```
 
-输入中的 `status` 没有 Setter 或 Creator 参数，因此被忽略。`secret` 会传入 Setter，但不会被序列化。继承的公开字段和 JavaBean 访问器也参与属性发现；静态成员不是实例属性。Runtime 和 Compiled Binding 共用的模型应优先使用可访问的字段和访问器。
+输入中的 `status` 没有 Setter 或 Creator 参数，因此被忽略。`secret` 会传入 Setter，但不会被序列化。继承的公开字段和 JavaBean 访问器也参与属性发现；静态成员不是实例属性。
 
 ### 命名与别名 {#naming-and-aliases}
 
@@ -478,17 +405,6 @@ String json = compact.toJsonString(explicit);
 // Null theme and timeout members are omitted; retries remains 3.
 ```
 
-Compiled Binding 在接口上配置：
-
-```java
-@CompiledBinder(includeNulls = false)
-public interface CompactBinder {
-    @Write String write(Settings settings);
-}
-```
-
-该策略作用于 Object 成员，包括 Map 条目与动态成员，而不影响根 null 或 Array 中的 null 元素。`@Write` 是标记注解；不同 Binder 接口可以声明不同策略。
-
 ## 数值精度 {#numeric-precision}
 
 默认情况下，动态的小数及指数形式数值通常读取为浮点数。启用 `exactNumbers` 后，当目标为 `Object`、`Number` 或非类型化容器成员时，将这些数值保留为 `BigDecimal`。
@@ -503,16 +419,6 @@ BigDecimal typed = sjf.fromJson("0.123456789123456789", BigDecimal.class);
 ```
 
 整数仍使用后端的整数类型。`double`、`long`、`BigDecimal` 等显式数值目标类型不受该配置影响。已知的十进制字段可直接使用 `BigDecimal`；当未知或嵌套数值也必须保留十进制精度时，启用 exactNumbers。
-
-```java
-@CompiledBinder(exactNumbers = true)
-public interface ExactBinder {
-    @Read Object read(String json);
-    @Read Map<String, Number> readMap(String json);
-}
-```
-
-Compiled 注解控制所有读取路径（包括 Runtime fallback），不受注入后端的 NodeConfig 影响。两种 API 的默认值均为 `false`。精确十进制解析可能增加内存分配及解析成本。
 
 ## 多态绑定 {#polymorphic-binding}
 
@@ -630,27 +536,6 @@ OptionalValue result = sjf.fromJson(
 
 显式 JSON null 直接读取为 Java null，不进行子类型选择。`RETURN_NULL` 是选择策略，不会忽略匹配到子类型后发生的绑定错误。
 
-### Compiled OneOf 用法 {#compiled-oneof-support}
-
-相同的模型可以用于 Compiled Binder：
-
-```java
-@CompiledBinder
-public interface EventBinder {
-    @Read Event read(String json);
-    @Read Envelope readEnvelope(String json);
-    @Read Message readMessage(String json);
-    @Read ValueHolder readValue(String json);
-    @Write String write(Event event);
-}
-
-EventBinder events = CompiledInstances.create(EventBinder.class);
-Event event = events.read("{\"type\":\"login\",\"user\":\"Alice\"}");
-String json = events.write(event);
-```
-
-不需要后端专属声明。重复判别值、不兼容的候选类型等无效静态声明会导致编译错误。多态值或包含它的对象可能使用 Runtime 支持；扩展作用域及 fallback 参阅 [Compiled APIs](/docs/compiled#compilation-limits-and-fallback)。
-
 写入时，实际 Java 类型决定序列化的属性。读取的候选类型不会限制实际可写入的类型。进行往返绑定时，应确保判别信息出现在预期位置。路径判别需要模型保留对应的嵌套数据，PARENT 判别字段则属于包含对象。
 
 ## ValueCodec {#value-codecs}
@@ -680,11 +565,11 @@ Instant time = timestamps.fromJson("0", Instant.class);
 String raw = timestamps.toJsonString(time); // 0
 ```
 
-使用 `@NodeValue` 或自定义 `ValueCodec<V, R>` 定义业务值类型。Runtime Codec 在应用启动时注册。Compiled Binder 可以直接在接口上声明 Codec 字段，也可以从父接口继承。局部声明不进行全局注册，[Runtime fallback](/docs/compiled#compilation-limits-and-fallback) 使用 Runtime 注册的扩展。格式选择和自定义 Codec 示例参阅 [Value Codecs](/docs/value-codecs)。
+使用 `@NodeValue` 或自定义 `ValueCodec<V, R>` 定义业务值类型。Runtime Codec 在应用启动时注册。格式选择和自定义 Codec 示例参阅 [Value Codecs](/docs/value-codecs)。
 
 ## 流式绑定 {#stream-binding}
 
-Runtime 和 Compiled Binding 每次操作处理一个结构化文档。处理文件或网络内容时，可以直接读写流，无须生成中间 String 或字节数组。
+每次 Binding 操作处理一个结构化文档。处理文件或网络内容时，可以直接读写流，无须生成中间 String 或字节数组。
 
 ```java
 User loaded;
@@ -694,7 +579,6 @@ try (InputStream input = Files.newInputStream(Paths.get("user.json"))) {
 
 try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
     sjf.toJson(output, loaded);
-    // Alternatively: binder.writeStream(loaded, output);
 }
 ```
 
@@ -704,7 +588,7 @@ try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
 | YAML | String、Reader | String、byte[]、Writer |
 | Properties | Properties | Properties |
 
-调用方提供的流及 Reader/Writer 由调用方负责关闭。Binding 会完成文档写入，并按后端要求 flush；可通过 try-with-resources 管理资源。字节流默认使用 UTF-8，除非后端覆盖相应工厂方法。JSON/YAML 的 Runtime 和 Compiled 绑定失败及 I/O 错误以非受检 `BindingException` 报告。应用代码自行打开或关闭文件仍可能抛出 `IOException`。
+调用方提供的流及 Reader/Writer 由调用方负责关闭。Binding 会完成文档写入，并按后端要求 flush；可通过 try-with-resources 管理资源。字节流默认使用 UTF-8，除非后端覆盖相应工厂方法。JSON/YAML 绑定失败及 I/O 错误以非受检 `BindingException` 报告。应用代码自行打开或关闭文件仍可能抛出 `IOException`。
 
 ### 绑定异常 {#binding-errors}
 
@@ -734,15 +618,11 @@ SJF4J 的绑定语义独立于底层 JSON/YAML 库。后端提供流式 Parser �
 
 Provider Factory 与配置示例参阅 [Backend Configuration](/docs/backends#backend-configuration)。
 
-### 配置 Compiled 后端 {#configure-a-compiled-backend}
-
-向 `CompiledInstances.create(type, backendBinder)` 传入匹配的具体后端 Binder，即可定制原生 Parser 和 Generator 配置。`includeNulls`、`exactNumbers` 等 Compiled 选项仍由接口注解确定。参阅 [Compiled 后端配置示例](/docs/backends#configure-a-compiled-backend)。
-
 ## 绑定兼容性 {#binding-compatibility}
 
 **SJF4J 有自己的绑定契约。** 即使使用第三方库的流式后端，也不是 Jackson Databind 或其他对象映射器的直接替代品。
 
-对于已有模型，SJF4J 识别有限范围的第三方注解。以下用法同时适用于 Runtime 和 Compiled Binding：
+对于已有模型，SJF4J 识别有限范围的第三方注解：
 
 | 注解 | 支持的含义 |
 | --- | --- |
@@ -754,6 +634,139 @@ Provider Factory 与配置示例参阅 [Backend Configuration](/docs/backends#ba
 Jackson 2 和 Jackson 3 使用共享的 `com.fasterxml.jackson.annotation` 包。Fastjson2 的别名（`alternateNames`）及 `@JSONCreator` 也可在 Runtime 中识别；如需通用声明，使用 `@NodeProperty(aliases = ...)` 和 `@NodeCreator`。新模型优先使用 SJF4J 注解，显式声明的 SJF4J 属性名称和别名优先。
 
 其他注解（如 `@JsonIgnore`、`@JsonInclude`、`@JsonTypeInfo`）、`ObjectMapper` 模块及自定义 Jackson 序列化器不会被应用。替换已有 Mapper 之前，需要检查属性命名、null 处理、多态、值格式及序列化往返结果。
+
+## Compiled Binding {#compiled-binding}
+
+`@CompiledBinder` 在注解处理阶段生成 Java 实现。配置方式参阅 [Installation](/docs/installation)。
+
+### 定义 Binder {#define-a-binder}
+
+```java
+@CompiledBinder
+public interface UserBinder {
+    @Read User read(String json);
+    @Read User readBytes(byte[] json);
+    @Read User readReader(Reader input);
+    @Read User readStream(InputStream input);
+    @Read List<User> readList(String json);
+
+    @Write String write(User user);
+    @Write byte[] writeBytes(User user);
+    @Write void writeWriter(User user, Writer output);
+    @Write void writeStream(User user, OutputStream output);
+}
+```
+
+每个抽象绑定方法必须声明且仅声明 `@Read` 或 `@Write` 之一。
+
+| 操作 | 方法签名 |
+| --- | --- |
+| 读取 | 一个输入参数，返回类型不能为 void |
+| 写入文本或字节 | 一个值参数，返回 `String` 或 `byte[]` |
+| 写入流 | 第一个参数为值，第二个参数为 `Writer` 或 `OutputStream`，返回 `void` |
+
+读取输入支持 `String`、`byte[]`、`Reader` 和 `InputStream`。
+
+### 使用生成的实现 {#use-the-generated-implementation}
+
+```java
+UserBinder binder = CompiledInstances.create(UserBinder.class);
+
+User user = binder.read("{\"name\":\"Alice\",\"age\":30}");
+byte[] bytes = binder.writeBytes(user);
+```
+
+生成类名为 `UserBinder_Impl`。创建后即可复用。格式、后端及绑定策略在接口级别固定：
+
+| 注解属性 | 默认值 | 用途 |
+| --- | --- | --- |
+| `format` | `Format.JSON` | JSON 或 YAML |
+| `backend` | `Backend.AUTO` | 编译期选择后端 |
+| `includeNulls` | `true` | 写入值为 null 的 Object 成员 |
+| `exactNumbers` | `false` | 读取时保留动态数值的小数及指数精度 |
+
+对于 JSON，引入所需的 `sjf4j-backend-*` 模块。只有一个可选 JSON Adapter 时，`Backend.AUTO` 在编译期选择该后端；没有时使用 Simple。存在多个 Adapter 时，可以显式指定后端，或采用[默认优先级](/docs/backends#backend-selection)。使用 YAML 时，引入 `sjf4j-backend-snake` 并使用 `@CompiledBinder(format = Format.YAML, backend = Backend.SNAKE)`。Java Properties 仅支持 Runtime Binding。
+
+### 绑定 YAML {#bind-yaml}
+
+其他格式使用独立的接口：
+
+```java
+@CompiledBinder(format = Format.YAML)
+public interface UserYaml {
+    @Read User read(String yaml);
+    @Write String write(User user);
+}
+
+UserYaml yamlBinder = CompiledInstances.create(UserYaml.class);
+User user = yamlBinder.read("""
+        name: Alice
+        age: 30
+        """);
+String yaml = yamlBinder.write(user);
+```
+
+Runtime 和 Compiled Binding 使用相同的对象注解。无效的静态声明可能在注解处理阶段被拒绝。生成方法可以在需要时使用 Runtime 支持；通用执行规则及扩展契约参阅 [Compiled APIs](/docs/compiled#compilation-limits-and-fallback)。
+
+### 类型与访问限制 {#compiled-type-constraints}
+
+方法签名可以使用具体泛型类型，例如 `@Read Page<User> readPage(String json);`。Binder 接口本身不能是泛型接口；继承的抽象方法必须解析为具体类型。JAJO 目前不支持直接声明为 Compiled Binder 的读写类型，普通 `JsonArray` 则支持。
+
+生成代码会直接访问选中的属性和 Creator，因此这些成员必须能够被生成的 Java 代码访问；不能假定 Runtime 的反射访问能力在 Compiled 中同样可用。
+
+### 绑定选项 {#compiled-binding-options}
+
+在 Binder 接口上配置 null 写入策略：
+
+```java
+@CompiledBinder(includeNulls = false)
+public interface CompactBinder {
+    @Write String write(Settings settings);
+}
+```
+
+该策略作用于 Object 成员，包括 Map 条目与动态成员，而不影响根 null 或 Array 中的 null 元素。`@Write` 是标记注解；不同 Binder 接口可以声明不同策略。
+
+在 Binder 接口上启用精确动态数值读取：
+
+```java
+@CompiledBinder(exactNumbers = true)
+public interface ExactBinder {
+    @Read Object read(String json);
+    @Read Map<String, Number> readMap(String json);
+}
+```
+
+Compiled 注解控制所有读取路径（包括 Runtime fallback），不受注入后端的 NodeConfig 影响。两种 API 的默认值均为 `false`。精确十进制解析可能增加内存分配及解析成本。
+
+### 自定义 ValueCodec {#compiled-value-codecs}
+
+Compiled Binder 可以直接在接口上声明 Codec 字段，也可以从父接口继承。这些声明仅作用于当前接口；Runtime fallback 使用 Runtime 注册的扩展。
+
+### Compiled OneOf 用法 {#compiled-oneof-support}
+
+相同的模型可以用于 Compiled Binder：
+
+```java
+@CompiledBinder
+public interface EventBinder {
+    @Read Event read(String json);
+    @Read Envelope readEnvelope(String json);
+    @Read Message readMessage(String json);
+    @Read ValueHolder readValue(String json);
+    @Write String write(Event event);
+}
+
+EventBinder events = CompiledInstances.create(EventBinder.class);
+Event event = events.read("{\"type\":\"login\",\"user\":\"Alice\"}");
+String json = events.write(event);
+```
+
+不需要后端专属声明。重复判别值、不兼容的候选类型等无效静态声明会导致编译错误。多态值或包含它的对象可能使用 Runtime 支持；扩展作用域及 fallback 参阅 [Compiled APIs](/docs/compiled#compilation-limits-and-fallback)。
+
+### 配置 Compiled 后端 {#configure-a-compiled-backend}
+
+向 `CompiledInstances.create(type, backendBinder)` 传入匹配的具体后端 Binder，即可定制原生 Parser 和 Generator 配置。`includeNulls`、`exactNumbers` 等 Compiled 选项仍由接口注解确定。参阅 [Compiled 后端配置示例](/docs/backends#configure-a-compiled-backend)。
 
 ## 性能 {#performance}
 
