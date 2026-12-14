@@ -1,7 +1,7 @@
 ---
 title: "对象补丁"
 description: "直接对 Java 对象图应用和生成 JSON Patch、JSON Merge Patch 与按索引深度合并。"
-translationSourceSha: "3d86c4c587cd27bd559cde97438a0c8b5b878075"
+translationSourceSha: "d2ad191ab505550d4cff4e14b244b9b13d3ed7ec"
 ---
 
 # 对象补丁 {#patching}
@@ -255,6 +255,12 @@ Array-to-Array 合并中的 null 具有位置语义：
 | Record / 不可变容器 | 不应假设成员可写；仍可能更新其中的可变后代 |
 
 补丁写入是结构节点操作，而不是通用转换 API。需要转换或构造其他 Java 模型时，请使用 [Object Mapping](/docs/mapping)。Optional 包装会被透明遍历；`test` 使用 JSON 相等性，`copy` 保留受支持的包装结构。
+
+### 编译期修改 {#compile-time-updates}
+
+补丁应用目前通过 Runtime API 提供；SJF4J 没有专门的编译式 JSON Patch 或 Merge Patch 执行器。如果路径和写入操作在构建时已知，可以使用 [`@CompiledNavigator`](/docs/navigating#compiled-navigation) 生成路径写入代码，例如 `@PutByPath`、`@PutIfParentPresentByPath`、`@EnsurePutByPath` 和 `@EnsurePutIfAbsentByPath`。
+
+这不能替代 JSON Patch：Compiled Navigation 不提供 RFC 6902 操作、补丁生成或 Merge Patch 语义。
 
 ## 修改与失败语义 {#mutation-and-copying}
 
