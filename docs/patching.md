@@ -63,7 +63,7 @@ For arrays, `add` inserts and shifts following elements. Use `replace` to update
 
 `copy` uses deep-copy semantics for supported structures. `move` transfers the original value. A move cannot place a value inside its own descendant; a move within one array evaluates the destination after removing the source element.
 
-### Pointer paths
+### Pointer paths {#pointer-paths}
 
 Both `path` and `from` use JSON Pointer (RFC 6901), not JSONPath expressions.
 
@@ -79,7 +79,7 @@ Both `path` and `from` use JSON Pointer (RFC 6901), not JSONPath expressions.
 
 Array indexes are zero-based and do not allow negative numbers or leading zeros. Numeric tokens are literal member names when their parent is an object. See [Navigating](/docs/navigating) for the full Pointer syntax and access rules.
 
-### SJF4J extensions
+### SJF4J extensions {#sjf4j-extensions}
 
 `exist` checks path presence without comparing a value. An existing member whose value is null satisfies the assertion.
 
@@ -153,7 +153,7 @@ Diff uses OBNT equality, including numeric equivalence, Optional values, and pro
 
 Java arrays with different lengths are replaced as a whole. Sets are compared in encounter order but replaced as a whole rather than addressed by index. Applying a generated patch still requires a target representation that supports the emitted mutations and accepts the replacement values.
 
-## JSON Merge Patch (RFC 7396) {#json-merge-patch-rfc-7396}
+## JSON Merge Patch (RFC 7396) {#json-merge-patch-rfc-7386}
 
 JSON Merge Patch describes changes using an object-shaped patch document rather than explicit paths. Use `Patches.merge()` for partial object updates:
 
@@ -255,7 +255,7 @@ Do not use a final null to represent a skipped last index. If an array patch is 
 
 A Java `Set` is not an indexed array and is rejected for positional array merges. Fixed-size Java arrays cannot be truncated and fail when truncation is requested.
 
-## Patching Java Models
+## Patching Java Models {#patching-java-models}
 
 Patch paths use JSON-facing property names, including names from `@NodeProperty` and the configured naming strategy. The target's actual Java representation determines which writes are supported.
 
@@ -273,7 +273,7 @@ Patch writes are structural node operations, not a general-purpose conversion AP
 
 Optional wrappers are traversed transparently. JSON Patch `test` uses JSON equality rather than Java reference identity; `copy` preserves supported wrapper structure.
 
-## Mutation and failure semantics
+## Mutation and failure semantics {#mutation-and-copying}
 
 Patch operations are not transactions. If an operation fails after earlier operations have mutated the target, those earlier changes remain. The same partial-update rule applies to Merge Patch and Indexed Merge.
 
