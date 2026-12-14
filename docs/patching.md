@@ -293,54 +293,47 @@ Use `copyApply()` when the original supported target and built-in operation payl
 Register an application-specific operation with `OperationRegistry.register()`. A handler receives the current root and a `PatchOperation`, then returns the resulting root. It can mutate the existing root or return a replacement.
 
 ```java
+import org.sjf4j.JsonObject;
+import org.sjf4j.exception.PatchException;
+import org.sjf4j.patch.JsonPatch;
+import org.sjf4j.patch.OperationRegistry;
+import org.sjf4j.path.JsonPointer;
+
+// Register the custom operation once during application startup.
 OperationRegistry.register("appAppendText", (target, operation) -> {
     JsonPointer path = operation.getPath();
     if (path.length() == 1 || !path.contains(target)) {
-        throw new NodeException("Expected an existing non-root path");
+        throw new PatchException("Expected an existing non-root path");
     }
 
     Object current = path.getNode(target);
     Object suffix = operation.getValue();
     if (!(current instanceof String) || !(suffix instanceof String)) {
-        throw new NodeException("Expected string values");
+        throw new PatchException("Expected string values");
     }
 
     path.replace(target, (String) current + (String) suffix);
     return target;
 });
+
+// Register before parsing: fromJson() validates operation names.
+JsonObject user = JsonObject.of("name", "Alice");
+JsonPatch patch = JsonPatch.fromJson("""
+        [
+          {"op": "appAppendText", "path": "/name", "value": " Smith"}
+        ]
+        """);
+
+Object result = patch.apply(user);
+// result: {"name":"Alice Smith"}
 ```
 
-Register custom operations during application startup. Registration is global and insert-only: an existing name cannot be registered again, including standard operation names. Choose a distinct application-specific name. Custom handlers may implement `validate(PatchOperation)` for target-independent structural checks; validation should be repeatable and side-effect-free.
-
-**API Reference (latest release):** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [DiffStrategy](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/DiffStrategy.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
+Register custom operations during application startup, before parsing or validating documents that use them. Registration is global and insert-only: an existing name cannot be registered again, including standard operation names. Choose a distinct application-specific name. Custom handlers may implement `validate(PatchOperation)` for target-independent structural checks; validation should be repeatable and side-effect-free. Custom operation names are SJF4J extensions, so every consumer of such a patch must register a handler with the same semantics.
 
 ## Performance
 
-The following results use the deterministic Fabien Users fixture at 100 KB. The Full run used Temurin JDK 25.0.5.1, three independent forks, and Best 2 Mean latency. Parsing, fixture construction, and patch serialization are outside the timed methods. Lower latency and allocation are better; allocation is the JMH GC `B/op` measurement.
+Patch performance depends on the target representation, operation mix, and whether updates are applied in place or to a copy. SJF4J applies patches directly to supported OBNT structures without requiring an intermediate JSON tree.
 
-### Apply — 100 KB, in-place round-trip
+See the [Patch benchmark summary](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md) for comparison scope and methodology, and the [full benchmark report](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch/2026-12-14-fabien-users-full.md) for measured cases and raw results.
 
-One invocation applies the 11-operation forward patch and its inverse (21 operations total). This is a round-trip measurement, not the cost of one individual operation.
-
-| Implementation | Input | Latency (ns/op) | Allocation (B/op) | Speedup |
-| --- | --- | ---: | ---: | ---: |
-| zjsonpatch | Jackson2 JsonNode | 30,839.6 | 70,296.2 | 1.000× |
-| SJF4J | Jackson2 JsonNode | 3,882.3 | 1,512.0 | **7.944×** |
-| SJF4J | Map/List | 2,209.9 | 1,536.0 | — |
-
-The speedup is calculated only for the like-for-like Jackson2 JsonNode comparison. zjsonpatch has no Map/List API, so the Map/List result is shown without a cross-representation ratio.
-
-### Diff — 100 KB
-
-Diff measures patch generation only. zjsonpatch Default uses LCS with Move/Copy normalization; No Move/Copy uses the same LCS without that post-processing. The implementations use different input representations and array algorithms; ratios are therefore reported only between variants within the same library and representation. Patch byte sizes are produced by each implementation's serializer and are not a normalized cross-library format.
-
-| Implementation | Input | Latency (ns/op) | Allocation (B/op) | Operations | Patch size (UTF-8 bytes) | Within-model speedup |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| zjsonpatch Default | Jackson2 JsonNode | 561,546.1 | 821,388.0 | 123 | 10,393 | 1.000× |
-| zjsonpatch No Move/Copy | Jackson2 JsonNode | 354,396.6 | 315,962.5 | 133 | 13,187 | 1.585× |
-| SJF4J Indexed | Map/List | 273,457.9 | 699,569.9 | 4,417 | 373,352 | 1.000× |
-| SJF4J Myers | Map/List | 111,089.9 | 105,856.8 | 133 | 12,779 | **2.462×** |
-
-SJF4J Myers is 2.462× faster than SJF4J Indexed in this Map/List workload and emits 133 operations instead of 4,417. The zjsonpatch variants use Jackson2 JsonNode and are shown for context; their latency must not be used to claim a cross-library Diff speedup against SJF4J Map/List.
-
-These are workload-specific measurements, not universal performance guarantees. See the [Patch benchmark summary](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md) for methodology and reproduction commands, and the [full 10/100 KB report](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch/2026-12-14-fabien-users-full.md) for all cases, including Copy Apply and raw measurement details.
+**API Reference (latest release):** [JsonPatch](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/JsonPatch.html) · [Patches](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/Patches.html) · [PatchOperation](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/PatchOperation.html) · [DiffStrategy](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/DiffStrategy.html) · [OperationRegistry](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/patch/OperationRegistry.html)
