@@ -1,7 +1,7 @@
 ---
 title: "安装指南"
 description: "使用 Gradle 或 Maven 安装 SJF4J，选择所需模块和后端，并启用 Compiled API。"
-translationSourceSha: "6c0b8f82b5722e10763e33952b8a4dcdb37ed903"
+translationSourceSha: "e0a1c2a94c42acec528eb23cd6cf8d6dad2404f2"
 ---
 
 # 安装指南 {#installation}
@@ -70,6 +70,7 @@ dependencies {
 | `sjf4j-core` | 结构化 API、数据绑定、导航、映射和补丁 | — |
 | `sjf4j-schema` | JSON Schema 校验 | Core |
 | `sjf4j-processor` | 编译时代码生成 | Core、Schema |
+| `sjf4j-dynamic-compiler` | [面向测试和评测的运行时代码生成](/docs/compiled#dynamic-compiler)（可选工具） | Schema、Processor |
 | `sjf4j-spring` | 将Compiled 接口注册为 Spring Bean（Java 17+） | Core、Spring Framework |
 | `sjf4j-spring-boot-starter` | Compiled API 的 Spring Boot 自动配置（Java 17+） | Spring、Spring Boot |
 | `sjf4j-backend-*` | JSON/YAML 后端适配器 | Core、对应的第三方库 |

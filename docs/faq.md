@@ -112,6 +112,12 @@ Generated implementations use the `_Impl` suffix. Their source files appear in t
 
 See [Installation](/docs/installation) and [Compiled APIs](/docs/compiled).
 
+### Can SJF4J generate implementations at runtime? {#can-sjf4j-generate-implementations-at-runtime}
+
+Yes. The optional `sjf4j-dynamic-compiler` module enables runtime code generation, primarily for testing and evaluation. Dynamic compilation incurs significant preparation costs and requires a Java compiler. Ordinary applications should prefer Runtime APIs or build-time Compiled APIs.
+
+See [Dynamic Compiler](/docs/compiled#dynamic-compiler).
+
 ### What if an operation cannot be compiled?
 
 Support depends on the annotation and operation. The processor can reject unsupported cases at compile time; some APIs allow **explicit runtime fallback** where configured. Do not assume that every dynamic JSONPath expression, mapper conversion, or schema keyword can be fully compiled.

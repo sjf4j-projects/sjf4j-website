@@ -1,7 +1,7 @@
 ---
 title: "常见问题"
 description: "解答关于 SJF4J、Java 对象模型、后端、Compiled API、标准及性能的常见问题。"
-translationSourceSha: "7019974e0793b1a41c2bd3882082ef369f964266"
+translationSourceSha: "c3736a9f05f1bd88d8d414dedb3c0827b2e429e2"
 ---
 
 # 常见问题 {#faq}
@@ -112,6 +112,12 @@ Compiled API 可以减少运行时解释和通用分派的开销，但**并非�
 生成类以 `_Impl` 结尾，源码位于标准的注解处理输出目录。例如，Gradle 为 `build/generated/sources/annotationProcessor/java/main`，Maven 为 `target/generated-sources/annotations`。这些文件可以直接阅读和调试。
 
 参阅 [Installation](/docs/installation) 和 [Compiled APIs](/docs/compiled)。
+
+### SJF4J 可以在运行时生成实现吗？ {#can-sjf4j-generate-implementations-at-runtime}
+
+可以。可选模块 `sjf4j-dynamic-compiler` 支持运行时代码生成，主要用于测试和评测。动态编译的准备成本较高，且需要 Java 编译器。普通应用应优先使用 Runtime API 或构建期 Compiled API。
+
+参阅 [Dynamic Compiler](/docs/compiled#dynamic-compiler)。
 
 ### 如果某个操作无法编译怎么办？ {#what-if-an-operation-cannot-be-compiled}
 
