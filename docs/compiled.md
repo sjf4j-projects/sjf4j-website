@@ -214,6 +214,42 @@ General Runtime delegation uses Runtime metadata, as described in [Extension sco
 
 Full [Optional](/docs/modeling#optional) support is currently limited to Runtime APIs.
 
+## Dynamic Compiler {#dynamic-compiler}
+
+`sjf4j-dynamic-compiler` is an optional tool that brings the same compile-time code generation to runtime, when operation definitions are not known in advance. It invokes the existing annotation processor and javac in memory, then loads the generated implementation.
+
+Its primary purpose is testing and evaluation, including benchmarking Compiled APIs against external workloads. Ordinary applications do not need this module.
+
+For example, `DynamicValidator` compiles a JSON Schema supplied at runtime:
+
+```java
+DynamicValidator validator = SchemaCompiler.compile(schema);
+boolean valid = validator.isValid(node);
+```
+
+### Cost and benefit {#dynamic-compilation-cost}
+
+The trade-off is a substantial one-time compilation cost in exchange for specialized execution. For a simple object schema, a [JMH Quick run](https://github.com/sjf4j-projects/sjf4j/actions/runs/48864558850) on JDK 25 measured:
+
+| | Runtime | Compiled (APT) | Dynamic |
+| --- | ---: | ---: | ---: |
+| Preparation time | 0.47 ms | Build time | 135 ms |
+| Preparation allocation | 13.5 KB | Build time | 28.1 MB |
+| Validation time | 231 ns/op | 152 ns/op | 153 ns/op |
+| Validation allocation | 200 B/op | 32 B/op | 32 B/op |
+
+Preparation includes parsing and planning for Runtime, and generation, compilation and class loading for Dynamic. Validation measures repeated checks of the same pre-parsed valid input. Allocation is cumulative heap allocation, not peak or retained memory. These warm-JVM diagnostic results illustrate the trade-off, not a performance guarantee.
+
+Dynamic compilation is useful when generated execution is needed for definitions supplied at runtime. Compile once and reuse; prefer ordinary Runtime APIs for frequently changing definitions and build-time Compiled APIs for stable ones.
+
+### Requirements and limitations {#dynamic-compiler-requirements}
+
+- Requires a JDK (Java 8+) or a runtime image containing javac and the required JAR filesystem provider.
+- Supports normal classpaths and file-based URL class loaders; nested executable JARs, module-path-only dependencies and Native Image dynamic compilation are not supported.
+- Compilation is synchronous with no automatic caching. Each compilation uses its own class loader; generated classes are eligible for unloading when no longer reachable.
+
+See the [Dynamic Compiler module](https://github.com/sjf4j-projects/sjf4j/tree/main/sjf4j-dynamic-compiler) for details.
+
 ## Performance
 
 Compiled APIs generate specialized Java code to reduce repeated interpretation, type resolution and generic dispatch. Prefer concrete property and element types, stable declarations, and reusable instances when practical. Dynamic portions of a model remain useful; a Compiled operation does not have to be entirely direct to benefit from specialization. Results vary by workload; see [Benchmarks](/docs/benchmarks) for measurements and methodology.

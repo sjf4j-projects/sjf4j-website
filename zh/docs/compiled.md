@@ -1,7 +1,7 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "feb348c170b170f18360061893ab366368f74450"
+translationSourceSha: "8300cfac365750ad56e81f376f870341e158e0a1"
 ---
 
 # Compiled APIs {#compiled-apis}
@@ -214,6 +214,42 @@ Navigator 和 Validator 的 `fallback` 默认为 false。无效声明与超出�
 通用 Runtime 委托使用 Runtime 元数据，详见[扩展作用域](#extension-scope)。RegexEngine 的选择与对应谓词或校验 Fallback 共享。支持的方法签名、操作及限制参阅对应功能指南。
 
 完整的 [Optional](/docs/modeling#optional) 支持目前仅限 Runtime API。
+
+## Dynamic Compiler {#dynamic-compiler}
+
+`sjf4j-dynamic-compiler` 是可选的动态编译工具，将原本在构建期完成的代码生成扩展到运行时，用于操作定义无法预先确定的场景。它在内存中调用现有 Annotation Processor 和 javac，再加载生成的实现。
+
+主要用于测试和评测，例如针对外部工作负载评测 Compiled API。普通应用无须引入该模块。
+
+以 `DynamicValidator` 为例，可以编译运行时提供的 JSON Schema：
+
+```java
+DynamicValidator validator = SchemaCompiler.compile(schema);
+boolean valid = validator.isValid(node);
+```
+
+### 成本与收益 {#dynamic-compilation-cost}
+
+动态编译以较高的一次性编译成本换取专用化执行。以简单对象 Schema 为例，JDK 25 下的一次 [JMH Quick 评测](https://github.com/sjf4j-projects/sjf4j/actions/runs/48864558850) 得到：
+
+| | Runtime | Compiled (APT) | Dynamic |
+| --- | ---: | ---: | ---: |
+| 准备耗时 | 0.47 ms | 构建期 | 135 ms |
+| 准备内存分配量 | 13.5 KB | 构建期 | 28.1 MB |
+| 校验耗时 | 231 ns/op | 152 ns/op | 153 ns/op |
+| 校验内存分配量 | 200 B/op | 32 B/op | 32 B/op |
+
+Runtime 准备包含解析与 Plan 构建，Dynamic 准备包含代码生成、编译与类加载。校验针对同一个预解析的有效输入反复执行。内存分配量是累计堆内存分配，并非峰值或保留内存。以上是预热后 JVM 的诊断数据，用于说明成本与收益，并非性能承诺。
+
+当运行时提供的操作定义需要专用化执行时，动态编译才有价值。应一次编译、多次使用；定义频繁变化时优先使用 Runtime API，定义稳定时优先使用构建期 Compiled API。
+
+### 要求与限制 {#dynamic-compiler-requirements}
+
+- 需要 JDK（Java 8+），或包含 javac 及所需 JAR 文件系统 Provider 的运行镜像。
+- 支持普通 Classpath 和基于文件的 URLClassLoader；不支持嵌套可执行 JAR、仅通过 Module Path 提供的依赖，以及 Native Image 中的动态编译。
+- 编译为同步操作，无自动缓存。每次编译使用独立的 ClassLoader；相关引用释放后，生成类才具备被 JVM 卸载的条件。
+
+更多细节参阅 [Dynamic Compiler 模块](https://github.com/sjf4j-projects/sjf4j/tree/main/sjf4j-dynamic-compiler)。
 
 ## 性能 {#performance}
 
