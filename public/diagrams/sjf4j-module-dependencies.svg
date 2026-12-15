@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 682" role="img" aria-labelledby="title description">
   <title id="title">SJF4J published module dependency graph</title>
-  <desc id="description">The optional dynamic compiler depends on the processor and schema. The processor depends on core and schema; schema and each backend adapter depend on core. Backend adapters expose their third-party libraries as API dependencies, with Parsson as a runtime dependency of JSON-P. The Spring module depends on core and Spring; the Spring Boot starter depends on the Spring module and Spring Boot.</desc>
+  <desc id="description">The optional dynamic compiler depends on the processor. The processor depends on core and schema; schema and each backend adapter depend on core. Backend adapters expose their third-party libraries as API dependencies, with Parsson as a runtime dependency of JSON-P. The Spring module depends on core and Spring; the Spring Boot starter depends on the Spring module and Spring Boot.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M1 1 L9 5 L1 9 Z" fill="#55738f"/>
@@ -10,12 +10,11 @@
   <text x="42" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="#1d344c">Published modules and their dependencies</text>
   <g fill="none" stroke="#55738f" stroke-width="2.5" stroke-linejoin="round">
     <path d="M215 167 V191" marker-end="url(#arrow)"/>
-    <path d="M50 121 H30 V391 H50" marker-end="url(#arrow)"/>
   </g>
   <rect x="50" y="75" width="330" height="92" rx="12" fill="#faf7fd" stroke="#aa83c7" stroke-width="1.5" stroke-dasharray="6 4"/>
   <text x="72" y="108" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" fill="#51336b">sjf4j-dynamic-compiler</text>
   <text x="72" y="132" font-family="system-ui, -apple-system, sans-serif" font-size="15" fill="#71568c">Optional tool for testing and evaluation</text>
-  <text x="72" y="154" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#7c6694">Depends on processor + schema</text>
+  <text x="72" y="154" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#7c6694">Depends on processor</text>
   <g transform="translate(0 116)">
   <g fill="none" stroke="#55738f" stroke-width="2.5" stroke-linejoin="round">
     <path d="M215 167 V230" marker-end="url(#arrow)"/>

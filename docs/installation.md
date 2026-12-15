@@ -69,7 +69,7 @@ dependencies {
 | `sjf4j-core` | Structural APIs, binding, navigation, mapping and patching | — |
 | `sjf4j-schema` | JSON Schema validation | Core |
 | `sjf4j-processor` | Compile-time code generation | Core, Schema |
-| `sjf4j-dynamic-compiler` | Runtime code generation for testing and evaluation (optional tool) | Schema, Processor |
+| `sjf4j-dynamic-compiler` | Runtime code generation for testing and evaluation (optional tool) | Processor |
 | `sjf4j-spring` | Register compiled interfaces as Spring Beans (Java 17+) | Core, Spring Framework |
 | `sjf4j-spring-boot-starter` | Spring Boot auto-configuration for compiled APIs (Java 17+) | Spring, Spring Boot |
 | `sjf4j-backend-*` | JSON/YAML backend adapters | Core, corresponding third-party library |
