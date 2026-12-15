@@ -1,7 +1,7 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "feb348c170b170f18360061893ab366368f74450"
+translationSourceSha: "b0cc01ce52dec8d7fdd7f70659b94ddc28c298aa"
 ---
 
 # Compiled APIs {#compiled-apis}
@@ -218,5 +218,40 @@ Navigator 和 Validator 的 `fallback` 默认为 false。无效声明与超出�
 ## 性能 {#performance}
 
 Compiled API 生成专用 Java 代码，减少重复解释、类型解析和通用分派。尽可能使用具体属性及元素类型、稳定声明和可复用实例。模型的动态部分仍有价值；Compiled 操作无须全部直接执行即可从专用化中获益。收益随工作负载变化；性能数据与测试方法参阅 [Benchmarks](/docs/benchmarks)。
+
+## Dynamic Compiler {#dynamic-compiler}
+
+`sjf4j-dynamic-compiler` 是在运行时生成并编译 Java 实现的可选工具，主要用于测试、性能评测和效果验证。Runtime API 和通过注解处理生成的普通 Compiled API 均不依赖该模块，一般应用无须引入。
+
+目前它提供动态 JSON Schema 校验能力。`SchemaCompiler` 接收运行时才能确定的 Schema，调用与 `@CompiledValidator` 相同的注解处理器，通过 javac 在内存中编译生成的 Java 代码，再由独立的 ClassLoader 加载实现。
+
+```java
+DynamicValidator validator =
+        SchemaCompiler.compile("{\"type\":\"integer\",\"minimum\":18}");
+boolean valid = validator.isValid(21);
+```
+
+返回的 Validator 支持 `isValid` 和 `requireValid`。默认情况下，不支持的 Schema 会导致编译失败；Runtime Fallback 必须显式启用。因此，可以直接针对外部 Schema 集合评测 Compiled Validation，而无须为每个 Schema 预先编写带注解的 Java 接口。
+
+### 编译开销 {#dynamic-compilation-cost}
+
+动态编译的开销远高于 Runtime 校验 Plan 的准备成本。一次 [JMH Quick 评测](https://github.com/sjf4j-projects/sjf4j/actions/runs/48864558850) 在 GitHub Actions（Linux、JDK 25.0.5.1、JMH 1.37、单 Fork、3 次预热、5 次 Single-shot 测量）中得到了以下单次准备成本：
+
+| Schema | Runtime 准备耗时 | 动态编译耗时 | Runtime 内存分配量 | 动态编译内存分配量 |
+| --- | ---: | ---: | ---: | ---: |
+| 简单对象 | 0.47 ms | 135 ms | 13.5 KB | 28.1 MB |
+| 包含数组和 `$ref` 的嵌套对象 | 1.24 ms | 149 ms | 24.3 KB | 30.8 MB |
+
+Runtime 准备包含 Schema 解析和 Plan 构建；动态编译包含代码生成、javac 编译和类加载。内存分配量为每次操作累计分配的 Java 堆内存（`gc.alloc.rate.norm`，十进制 KB/MB），并非峰值内存、保留堆内存或 Metaspace 占用。以上是预热后 JVM 的诊断数据，并非冷启动耗时或性能承诺。实际开销取决于 Schema 复杂度和 JVM。
+
+编译完成后，Validator 执行生成的 Java 代码，而非每次校验都调用 javac。同一轮诊断评测中，其稳态校验耗时与构建期生成的等效 Compiled Validator 接近。应一次编译、重复使用；对于频繁变化的 Schema，优先使用 Runtime Validation。
+
+### JVM 要求与生命周期 {#dynamic-compiler-requirements}
+
+- 需要 JDK（Java 8+），或包含系统 Java 编译器及所需 JAR 文件系统 Provider 的 JVM 运行镜像。可通过 `SchemaCompiler.isAvailable()` 检查。
+- 支持普通 Classpath 和基于文件的 URLClassLoader；不支持嵌套可执行 JAR、仅通过 Module Path 提供的依赖，以及 GraalVM Native Image 中的动态编译。
+- 编译是同步操作，不提供隐式缓存、自动 Fallback 或后台编译。每次编译使用独立的 ClassLoader；释放所有相关引用后，生成类才具备被 JVM 卸载的条件，实际卸载取决于垃圾回收。
+
+可选依赖坐标为 `org.sjf4j:sjf4j-dynamic-compiler`。API 导入、配置和评测命令参阅 [Dynamic Compiler 模块文档](https://github.com/sjf4j-projects/sjf4j/tree/main/sjf4j-dynamic-compiler)。
 
 **API 参考（最新发布版本）：** [CompiledInstances](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/CompiledInstances.html) · [@CompiledBinder](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/binding/CompiledBinder.html) · [@CompiledJdbcMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/jdbc/CompiledJdbcMapper.html) · [@CompiledNavigator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/path/CompiledNavigator.html) · [@CompiledMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/CompiledMapper.html) · [@CompiledValidator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/schema/CompiledValidator.html)

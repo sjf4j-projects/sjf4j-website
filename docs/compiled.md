@@ -218,4 +218,39 @@ Full [Optional](/docs/modeling#optional) support is currently limited to Runtime
 
 Compiled APIs generate specialized Java code to reduce repeated interpretation, type resolution and generic dispatch. Prefer concrete property and element types, stable declarations, and reusable instances when practical. Dynamic portions of a model remain useful; a Compiled operation does not have to be entirely direct to benefit from specialization. Results vary by workload; see [Benchmarks](/docs/benchmarks) for measurements and methodology.
 
+## Dynamic Compiler {#dynamic-compiler}
+
+`sjf4j-dynamic-compiler` is an optional tool for generating and compiling Java implementations at runtime, primarily for testing, benchmarking and evaluation. It is not required by Runtime APIs or ordinary annotation-processed Compiled APIs, and is not recommended as a default application dependency.
+
+Currently it provides dynamic JSON Schema validation. `SchemaCompiler` accepts a schema known only at runtime, invokes the same annotation processor used by `@CompiledValidator`, compiles the generated Java in memory using javac, and loads the implementation through a dedicated class loader.
+
+```java
+DynamicValidator validator =
+        SchemaCompiler.compile("{\"type\":\"integer\",\"minimum\":18}");
+boolean valid = validator.isValid(21);
+```
+
+The returned validator supports `isValid` and `requireValid`. Unsupported schemas fail compilation by default; Runtime fallback must be explicitly enabled. This allows compiled validation to be evaluated on external schema collections without preparing annotated Java interfaces for each schema in advance.
+
+### Compilation cost {#dynamic-compilation-cost}
+
+Dynamic compilation is substantially more expensive than preparing a Runtime validation plan. An illustrative [JMH Quick run](https://github.com/sjf4j-projects/sjf4j/actions/runs/48864558850) measured the following one-time costs on GitHub Actions (Linux, JDK 25.0.5.1, JMH 1.37, one fork, three warmup and five single-shot measurement iterations):
+
+| Schema | Runtime preparation | Dynamic compilation | Runtime allocation | Dynamic allocation |
+| --- | ---: | ---: | ---: | ---: |
+| Simple object | 0.47 ms | 135 ms | 13.5 KB | 28.1 MB |
+| Nested object with array and `$ref` | 1.24 ms | 149 ms | 24.3 KB | 30.8 MB |
+
+Runtime preparation includes parsing and planning; dynamic compilation includes generation, javac compilation and class loading. Allocation is cumulative Java heap allocation per operation (`gc.alloc.rate.norm`, decimal KB/MB), not peak memory, retained heap or Metaspace usage. These are warm-JVM diagnostic measurements, not cold-start timings or a performance guarantee. Actual costs vary with schema complexity and the JVM.
+
+Once compiled, the validator executes generated Java code rather than invoking javac for each validation. In the same diagnostic run, its steady-state validation latency was close to that of the equivalent build-time Compiled Validator. Compile once and reuse the validator; use Runtime Validation when schemas change frequently.
+
+### JVM requirements and lifecycle {#dynamic-compiler-requirements}
+
+- Requires a JDK (Java 8+) or a JVM runtime image that includes the system Java compiler and required JAR filesystem provider. Check `SchemaCompiler.isAvailable()`.
+- Supports ordinary classpaths and file-based URL class loaders; nested executable JARs, module-path-only dependencies and GraalVM Native Image dynamic compilation are not supported.
+- Compilation is synchronous. There is no implicit cache, automatic fallback or background compilation. Each compilation has its own class loader; dropping all references allows its classes to become eligible for unloading, subject to JVM garbage collection.
+
+The optional artifact is `org.sjf4j:sjf4j-dynamic-compiler`. See the [Dynamic Compiler module documentation](https://github.com/sjf4j-projects/sjf4j/tree/main/sjf4j-dynamic-compiler) for API imports, configuration and benchmark commands.
+
 **API Reference (latest release):** [CompiledInstances](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/CompiledInstances.html) · [@CompiledBinder](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/binding/CompiledBinder.html) · [@CompiledJdbcMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/jdbc/CompiledJdbcMapper.html) · [@CompiledNavigator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/path/CompiledNavigator.html) · [@CompiledMapper](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/mapping/CompiledMapper.html) · [@CompiledValidator](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/schema/CompiledValidator.html)
