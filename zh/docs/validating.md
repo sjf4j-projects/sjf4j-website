@@ -439,13 +439,13 @@ email.isValid("not-an-email", true); // false
 email.isValid("alice@example.org", true); // true
 ```
 
-使用 2020-12 format-assertion Vocabulary 的 Schema 可独立于该配置要求格式断言。与 `SchemaPlan` 不同，`SchemaValidator` 默认启用严格格式检查。Format 检查不能替代显式类型约束。
+使用 2020-12 format-assertion Vocabulary 的 Schema 可独立于该配置要求格式断言。与 `SchemaPlan` 不同，`RuntimeValidator` 默认启用严格格式检查。Format 检查不能替代显式类型约束。
 
 ## 注解式校验 {#annotation-based-validation}
 
 ### Schema 绑定 {#schema-binding}
 
-如果 Schema 属于 Java 模型本身，在类型上使用 `@ValidJsonSchema`。`SchemaValidator` 解析并缓存 Plan，创建一次 Validator 后即可重复调用：
+如果 Schema 属于 Java 模型本身，在类型上使用 `@ValidJsonSchema`。`RuntimeValidator` 解析并缓存 Plan，创建一次 Validator 后即可重复调用：
 
 ```java
 @ValidJsonSchema(ref = "classpath:/schemas/user.json")
@@ -454,7 +454,7 @@ public class AnnotatedUser {
     public int age;
 }
 
-SchemaValidator validator = new SchemaValidator();
+RuntimeValidator validator = new RuntimeValidator();
 AnnotatedUser user = new AnnotatedUser();
 user.name = "Alice";
 user.age = 18;
@@ -486,7 +486,7 @@ SchemaLoader.Local loader = new SchemaLoader.Local(
         URI.create("classpath:/schemas/"));
 SchemaRegistry registry = new SchemaRegistry();
 
-SchemaValidator validator = new SchemaValidator(loader, registry, false);
+RuntimeValidator validator = new RuntimeValidator(loader, registry, false);
 SchemaPlan preloaded = validator.load("user.json");
 ```
 
@@ -565,7 +565,7 @@ validator.requireValid(user, true);
 | `void` | 失败时抛出 ValidationException |
 | `ValidationResult` | 通过 Runtime 收集诊断信息，要求 `fallback = true` |
 
-每个抽象方法接受一个输入值，并可选接受第二个基本类型 `boolean strictFormat`。省略该参数时默认使用非严格格式模式。不支持其他参数及未解析的类型变量。与仅使用注解的 `SchemaValidator` 门面不同，null 根作为 JSON null 参与校验。
+每个抽象方法接受一个输入值，并可选接受第二个基本类型 `boolean strictFormat`。省略该参数时默认使用非严格格式模式。不支持其他参数及未解析的类型变量。与仅使用注解的 `RuntimeValidator` 门面不同，null 根作为 JSON null 参与校验。
 
 ### 选择 Schema {#selecting-a-schema}
 
