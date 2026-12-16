@@ -10,6 +10,7 @@ const props = defineProps<{
   comparison: string
   items: BenchmarkItem[]
   scale?: 'linear' | 'log'
+  integerAbove?: number
 }>()
 
 const scaleMin = 0.5
