@@ -212,17 +212,11 @@ with and without validation.
 
 </div>
 
-The two validation charts compare equivalent input representations. The
-NetworkNT JsonNode result is reported separately because it is not comparable
-to the POJO and Map rows: on the same Jackson2 JsonNode, NetworkNT takes
-**9.758 µs/op** and SJF4J Runtime takes **4.051 µs/op** (NetworkNT / Runtime:
-**2.41×**).
-
-For the roundtrip chart, **CompiledBinder + CompiledValidator** is the fixed
-denominator (**5.888 µs/op**). The two numerators are plain Jackson2 without
-validation (**7.024 µs/op**) and Jackson2 + Runtime validation (**10.779 µs/op**).
-Ratios are numerator latency / denominator latency; above 1× means the compiled
-roundtrip is faster.
+NetworkNT is compared separately on the same Jackson2 JsonNode:
+**9.758 vs 4.051 µs/op (2.41×)**. The roundtrip chart uses
+**CompiledBinder + CompiledValidator** (**5.888 µs/op**) as its baseline,
+compared with Jackson2 without validation (**7.024 µs/op**) and Jackson2 +
+Runtime validation (**10.779 µs/op**).
 
 **CompiledBinder + CompiledValidator** completes serialization, deserialization
 and validation in **5.888 µs/op**, even **1.19× faster** than plain Jackson2
