@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "e6d03e0aea153d93d6b4771c21843b663e31104f"
+translationSourceSha: "d2321602bd278ed153465546c49063977064243d"
 ---
 
 # 性能基准 {#benchmarks}
@@ -15,7 +15,7 @@ translationSourceSha: "e6d03e0aea153d93d6b4771c21843b663e31104f"
 
 <BenchmarkHighlights />
 
-## JVM 数据绑定 {#data-binding-on-the-jvm}
+## JVM 数据绑定 {#data-binding-on-jvm}
 
 在 JVM 上，`@CompiledBinder` 会在编译期针对选定的 JSON 或 YAML 后端生成专用代码。以下图表比较 **100KB POJO 读取**，包括两种模型：**Users**（普通标量字段和嵌套对象）与 **Clients**（包含 UUID、日期时间、十进制数和枚举等类型化值）。
 
@@ -51,7 +51,7 @@ translationSourceSha: "e6d03e0aea153d93d6b4771c21843b663e31104f"
 
 [数据绑定完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-benchmark.md)
 
-## GraalVM Native Image 数据绑定 {#binding-on-graalvm-native-image}
+## GraalVM Native Image 绑定 {#binding-on-graalvm-native-image}
 
 Compiled Binding 也支持在 GraalVM **Native Image AOT 可执行程序**中运行。下面的并行 Native Image 基准，比较 Users 和 Clients 两种模型在 **100KB POJO 读取**中的表现，对照对象是第三方原生库直接绑定。
 
@@ -131,6 +131,7 @@ SJF4J 可以通过生成的流式解析器直接导航序列化 JSON 输入，�
 <BenchmarkBars
   scale="log"
   comparison="Jackson 基准 / SJF4J Streaming · 1 MiB User Get"
+  :integer-above="1000"
   :items="[
     { label: 'Head · Jackson Tree', speedup: 3905.442 },
     { label: 'Head · Jackson Reader.at', speedup: 1.188 },
@@ -149,7 +150,6 @@ SJF4J 可以通过生成的流式解析器直接导航序列化 JSON 输入，�
     { label: 'Fastjson2 · Head', speedup: 75.33 },
     { label: 'Gson · Head', speedup: 1529.84 },
     { label: 'JSON-P · Head', speedup: 1458.59 },
-    { label: 'Simple · Head', speedup: 1160.37 },
   ]"
 />
 

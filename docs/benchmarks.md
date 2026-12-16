@@ -15,7 +15,7 @@ description: "Measured SJF4J performance across data binding, navigation, schema
 
 <BenchmarkHighlights />
 
-## Data Binding on the JVM
+## Data Binding on JVM {#data-binding-on-jvm}
 
 On the JVM, `@CompiledBinder` specializes the selected JSON or YAML backend
 at compile time. The following charts compare **100KB POJO reads** on two models:
@@ -152,6 +152,7 @@ Find** across six supported JSON backends.
 <BenchmarkBars
   scale="log"
   comparison="Jackson baseline / SJF4J Streaming · 1 MiB User Get"
+  :integer-above="1000"
   :items="[
     { label: 'Head · Jackson Tree', speedup: 3905.442 },
     { label: 'Head · Jackson Reader.at', speedup: 1.188 },
@@ -170,7 +171,6 @@ Find** across six supported JSON backends.
     { label: 'Fastjson2 · Head', speedup: 75.33 },
     { label: 'Gson · Head', speedup: 1529.84 },
     { label: 'JSON-P · Head', speedup: 1458.59 },
-    { label: 'Simple · Head', speedup: 1160.37 },
   ]"
 />
 
