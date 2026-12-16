@@ -11,6 +11,7 @@ const props = defineProps<{
   items: BenchmarkItem[]
   scale?: 'linear' | 'log'
   integerAbove?: number
+  suffix?: string
 }>()
 
 const scaleMin = 0.5
@@ -33,7 +34,7 @@ function barWidth(speedup: number): string {
 }
 
 function formatRatio(value: number): string {
-  return `${value > (props.integerAbove ?? Infinity) ? Math.round(value) : Number(value.toFixed(2))}×`
+  return `${value > (props.integerAbove ?? Infinity) ? Math.round(value) : Number(value.toFixed(2))}${props.suffix ?? '×'}`
 }
 </script>
 
