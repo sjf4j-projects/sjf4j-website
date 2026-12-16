@@ -251,8 +251,10 @@ test('Modeling translation is registered with stable sections and unchanged exam
   const codeBlocks = page => [...page.matchAll(/```[^\n]*\n[\s\S]*?\n```/g)]
     .map(match => match[0])
   assert.deepEqual(codeBlocks(chinese), codeBlocks(english))
-  assert.ok(english.includes('::: tip Strongly recommended: JOJO for hybrid data models'))
-  assert.ok(chinese.includes('::: tip 强烈推荐：使用 JOJO 构建混合数据模型'))
+  const englishChoice = english.indexOf('### Choosing a representation')
+  const chineseChoice = chinese.indexOf('### 如何选择表示方式')
+  assert.ok(englishChoice >= 0 && english.indexOf('::: tip Strongly recommended: JOJO for hybrid data models') > englishChoice)
+  assert.ok(chineseChoice >= 0 && chinese.indexOf('::: tip 强烈推荐：使用 JOJO 构建混合数据模型') > chineseChoice)
   assert.ok(english.includes('JDBC projections and reports'))
   assert.ok(chinese.includes('JDBC 查询投影与报表'))
 
