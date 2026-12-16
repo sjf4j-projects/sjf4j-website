@@ -247,6 +247,37 @@ zjsonpatch uses JsonNode, while SJF4J uses Map/List in these measurements.
 
 [JSON Patch Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md)
 
+## Streaming JSON Schema Validation
+
+The compiled streaming validator validates serialized input directly, without
+first materializing an OBNT tree. This 1 MiB end-to-end benchmark compares
+that path with parsing the same bytes into OBNT before invoking either the
+Runtime or Compiled Node Validator. All six JSON backends show lower latency
+and allocation for valid documents:
+
+| Backend | Direct · Runtime / Streaming | Direct · Compiled / Streaming | Hybrid · Runtime / Streaming | Hybrid · Compiled / Streaming |
+|---|---:|---:|---:|---:|
+| Jackson 2 | 1.81× | 1.31× | 1.56× | 1.18× |
+| Jackson 3 | 1.70× | 1.28× | 1.55× | 1.21× |
+| Fastjson2 | 2.30× | 1.64× | 1.92× | 1.48× |
+| Gson | 1.48× | 1.20× | 1.30× | 1.10× |
+| JSON-P | 1.45× | 1.20× | 1.33× | 1.13× |
+| Simple | 1.36× | 1.14× | 1.30× | 1.12× |
+
+The direct workload uses no fallback. The hybrid workload includes a
+`uniqueItems` constraint on a small tags array and permits local
+materialization. Both valid workloads consume the complete document.
+
+An invalid-first-record workload is measured separately: Streaming can stop
+after the first record fails, whereas the raw baselines parse the entire
+1 MiB document before validation. This produces much larger ratios (from
+**79×** to **26,224×** against the two raw baselines), but it is an
+early-termination scenario rather than a full-scan comparison.
+
+<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 16, 2026. Best 2 Mean of 3 independent forks; allocation uses untrimmed B/op. Each backend was measured in a separate hosted runner job, so absolute scores should not be used to rank backends.</small>
+
+[Streaming Validator Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/streaming-validator-backends.md) · [GitHub Actions results](https://github.com/sjf4j-projects/sjf4j/actions/runs/49729464624)
+
 ## Independent Benchmarks
 
 The main repository is the source of truth for benchmark configuration,
