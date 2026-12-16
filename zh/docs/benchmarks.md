@@ -200,6 +200,34 @@ SJF4J 可直接在 Java 对象图上生成和应用 RFC 6902 补丁。**100KB Fa
 
 [JSON Patch 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/patch-benchmark.md)
 
+## 流式 JSON Schema 校验
+
+Compiled Streaming Validator 直接校验序列化输入，无须先构建 OBNT
+树。下面是 1 MiB 输入的端到端基准：将直接流式校验与先把相同字节解析为
+OBNT、再调用 Runtime 或 Compiled Node Validator 的方式进行比较。
+六种 JSON 后端在有效文档上均表现出更低的延迟和内存分配：
+
+| 后端 | Direct · Runtime / Streaming | Direct · Compiled / Streaming | Hybrid · Runtime / Streaming | Hybrid · Compiled / Streaming |
+|---|---:|---:|---:|---:|
+| Jackson 2 | 1.81× | 1.31× | 1.56× | 1.18× |
+| Jackson 3 | 1.70× | 1.28× | 1.55× | 1.21× |
+| Fastjson2 | 2.30× | 1.64× | 1.92× | 1.48× |
+| Gson | 1.48× | 1.20× | 1.30× | 1.10× |
+| JSON-P | 1.45× | 1.20× | 1.33× | 1.13× |
+| Simple | 1.36× | 1.14× | 1.30× | 1.12× |
+
+Direct 工作负载不允许 fallback。Hybrid 工作负载在小型 tags 数组上增加
+`uniqueItems` 约束，并允许局部物化。两种有效文档工作负载都需要完整消费输入。
+
+另行测试了首条记录即无效的场景：Streaming 在发现首条记录校验失败后即可停止，
+而 Raw 基线必须先解析完整的 1 MiB 文档，再执行校验。因此该场景会产生更大的
+比值（相对两种 Raw 基线为 **79×** 至 **26,224×**），但它体现的是提前终止收益，
+不应与完整扫描的结果混为一谈。
+
+<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · 2026 年 12 月 16 日。3 个独立 fork，取最快两个的均值；内存分配使用未经裁剪的 B/op。每个后端在独立的托管 Runner Job 中测试，因此不应根据绝对值对后端进行排名。</small>
+
+[Streaming Validator 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/streaming-validator-backends.md) · [GitHub Actions 测试结果](https://github.com/sjf4j-projects/sjf4j/actions/runs/49729464624)
+
 ## 第三方基准与兼容性测试 {#independent-benchmarks}
 
 主仓库是基准配置、完整延迟和内存分配表、原始 JMH 结果及可复现说明的权威来源。上面的七个**完整基准报告**链接直接指向这些数据。
