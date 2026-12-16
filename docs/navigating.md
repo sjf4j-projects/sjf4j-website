@@ -542,14 +542,14 @@ Find selectors can be composed in encounter order. Forward slice bounds must be 
 
 ### Early termination and complete scanning
 
-By default, `fullScan = false`. Streaming navigation stops when the requested result is decided, rather than consuming the entire document. Unselected subtrees are skipped, not materialized.
+By default, `earlyTerminate = true`. Streaming navigation stops when the requested result is decided, rather than consuming the entire document. Unselected subtrees are skipped, not materialized.
 
-Set `fullScan = true` when the complete document must be consumed:
+Set `earlyTerminate = false` when the complete document must be consumed:
 
 ```java
 @CompiledNavigator(
     backend = Backend.JACKSON2,
-    fullScan = true
+    earlyTerminate = false
 )
 interface CompleteInputNavigator {
     @GetByPath("$.users[2].name")
