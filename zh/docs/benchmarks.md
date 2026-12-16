@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "37a4cb13225f82ca29d5c9995b9c441ba68a79ed"
+translationSourceSha: "0108995b46028da088322a97c0c1a865e97f83b8"
 ---
 
 # 性能基准 {#benchmarks}
@@ -15,7 +15,7 @@ translationSourceSha: "37a4cb13225f82ca29d5c9995b9c441ba68a79ed"
 
 <BenchmarkHighlights />
 
-## JVM 数据绑定 {#data-binding-on-jvm}
+## JVM 数据绑定 {#data-binding-on-the-jvm}
 
 在 JVM 上，`@CompiledBinder` 会在编译期针对选定的 JSON 或 YAML 后端生成专用代码。以下图表比较 **100KB POJO 读取**，包括两种模型：**Users**（普通标量字段和嵌套对象）与 **Clients**（包含 UUID、日期时间、十进制数和枚举等类型化值）。
 
@@ -183,7 +183,6 @@ JSON Schema 可以直接校验 Java 对象，无须先构建中间 JSON 树。�
 
 [JSON Schema 校验完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
-对于直接从序列化 JSON 输入执行的校验，另有独立的 [Schema Streaming Benchmark](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-benchmark.md) 和 [Schema Streaming Backends](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-backends.md) 基准报告。
 
 ## 对象映射 {#object-mapping}
 
@@ -246,7 +245,7 @@ SJF4J 可直接在 Java 对象图上生成和应用 RFC 6902 补丁。**100KB Fa
 
 ## 第三方基准与兼容性测试 {#independent-benchmarks}
 
-主仓库是基准配置、完整延迟和内存分配表、原始 JMH 结果及可复现说明的权威来源。上面的十一个**完整基准报告**链接直接指向这些数据。
+主仓库是基准配置、完整延迟和内存分配表、原始 JMH 结果及可复现说明的权威来源。上面的九个**完整基准报告**链接直接指向这些数据。
 
 以下则是**独立的第三方比较或规范兼容性项目**，不是本页加速比数据的来源：
 
