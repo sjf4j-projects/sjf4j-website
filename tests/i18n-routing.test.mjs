@@ -409,13 +409,18 @@ test('JDBC Result Mapping translation preserves code and prepared mapper semanti
     .map(match => match[0])
   assert.deepEqual(blocks(translation), blocks(source))
   for (const anchor of ['single-and-multiple-rows', 'prepared-row-mapping',
-    'target-types', 'column-mapping', 'automatic-matching', 'explicit-mappings-and-projection',
-    'null-handling-and-computed-values', 'custom-value-codecs', 'framework-integration', 'performance']) {
+    'target-types', 'recommended-jojo', 'column-mapping', 'automatic-matching',
+    'explicit-mappings-and-projection', 'null-handling-and-computed-values',
+    'custom-value-codecs', 'framework-integration', 'performance']) {
     assert.ok(translation.includes(`{#${anchor}}`),
       `Missing stable JDBC Mapping anchor: ${anchor}`)
   }
   assert.ok(translation.includes('map(rs)'))
   assert.ok(translation.includes('不持有 ResultSet'))
+  assert.ok(translation.includes('我们推荐使用 JOJO'))
+  assert.ok(translation.includes('动态成员'))
+  assert.ok(source.includes('/docs/modeling#object-nodes'))
+  assert.ok(translation.includes('/zh/docs/modeling#object-nodes'))
 })
 
 test('Patching translation keeps page switching, anchors, and all source examples', () => {
