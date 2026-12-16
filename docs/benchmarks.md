@@ -187,32 +187,85 @@ Ratios are measured within each backend, not as cross-backend rankings.
 
 ## JSON Schema Validation
 
-JSON Schema validation can operate directly on Java objects without first
-materializing an intermediate JSON tree. The following compares
-`@CompiledValidator` against SJF4J Runtime on the same prebuilt Creek fixtures.
+SJF4J validates Java objects directly. The Creek benchmark compares validation
+on pre-parsed POJOs, Maps and Jackson2 JsonNodes, plus POJO binding roundtrips
+with and without validation.
+
+<div class="benchmark-bars-pair">
 
 <BenchmarkBars
-  comparison="SJF4J Runtime / CompiledValidator · validation only"
+  comparison="Runtime / Compiled · NetworkNT / Runtime · validation only"
+  scale="log"
   :items="[
-    { label: 'POJO', speedup: 53.6 },
-    { label: 'Map', speedup: 2.31 }
+    { label: 'POJO · Runtime / Compiled', speedup: 53.6 },
+    { label: 'Map · Runtime / Compiled', speedup: 2.31 },
+    { label: 'JsonNode · NetworkNT / Runtime', speedup: 2.41 }
   ]"
 />
 
-For the separate **Jackson2 JsonNode** workload, SJF4J Runtime is **2.41×**
-faster than NetworkNT. No comparable NetworkNT POJO or compiled JsonNode
-result was measured, so those cases are not combined into the chart.
+<BenchmarkBars
+  comparison="Jackson2 / SJF4J Compiled · POJO roundtrip"
+  :items="[
+    { label: 'Binding only', speedup: 1.21 },
+    { label: 'Binding + Validation', speedup: 1.83 }
+  ]"
+/>
 
-In the roundtrip test, **CompiledBinder + CompiledValidator** completes
-serialization, deserialization, and validation in **5.888 µs/op**,
-versus **7.024 µs/op** for plain Jackson2 serialization and deserialization
-*without validation*. These are distinct workloads; the comparison is shown
-to illustrate the combined compiled path, not to claim equivalent validation work.
+</div>
+
+Each validation comparison uses the same input representation. Roundtrip
+validation compares Jackson2 + SJF4J Runtime Validator with CompiledBinder +
+CompiledValidator.
+
+**CompiledBinder + CompiledValidator** completes serialization, deserialization
+and validation in **5.888 µs/op**, even **1.19× faster** than plain Jackson2
+serialization and deserialization **without validation** (7.024 µs/op).
 
 <small>v1.5.0 · Temurin 25 · JMH · November 9, 2026 · JSON Schema Draft 2020-12.</small>
 
 [JSON Schema Validation Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
+## JSON Schema Streaming Validation
+
+SJF4J validates serialized JSON directly without building a complete node tree.
+Both benchmarks measure end-to-end parsing and validation.
+
+<div class="benchmark-bars-pair">
+
+<BenchmarkBars
+  comparison="NetworkNT / Streaming · Runtime / Streaming · Creek"
+  :items="[
+    { label: 'NetworkNT', speedup: 4.11 },
+    { label: 'SJF4J Runtime', speedup: 1.76 }
+  ]"
+/>
+
+<BenchmarkBars
+  comparison="Raw Runtime / Streaming · 1 MiB · Direct"
+  :items="[
+    { label: 'Jackson 2', speedup: 1.81 },
+    { label: 'Jackson 3', speedup: 1.70 },
+    { label: 'Fastjson2', speedup: 2.30 },
+    { label: 'Gson', speedup: 1.48 },
+    { label: 'JSON-P', speedup: 1.45 },
+    { label: 'Simple', speedup: 1.36 }
+  ]"
+/>
+
+</div>
+
+The Creek comparison uses Jackson2 and includes localized fallback. Streaming
+allocates **3,797 B/op** versus NetworkNT's **31,861 B/op** (an **8.39×**
+reduction factor). The Direct backend workload consumes the entire valid
+document; ratios compare implementations within each backend.
+
+With early rejection, Streaming can stop at the first validation failure:
+for an invalid first record in the 1 MiB workload, Jackson2 Streaming is
+**25,700.89×** faster than Raw Runtime, which parses the complete input.
+
+<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 16, 2026 · JSON Schema Draft 2020-12 (Creek). Full JMH runs with three independent forks; latency uses Best 2 Mean. Schema preparation is excluded.</small>
+
+[Schema Streaming Benchmark](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-benchmark.md) · [Schema Streaming Backends](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-backends.md)
 
 ## Object Mapping
 
@@ -297,7 +350,7 @@ zjsonpatch uses JsonNode, while SJF4J uses Map/List in these measurements.
 
 The main repository is the source of truth for benchmark configuration,
 complete latency and allocation tables, raw JMH results, and reproducibility
-notes. The nine **Benchmarks** links above lead directly to those reports.
+notes. The eleven **Benchmarks** links above lead directly to those reports.
 
 For additional context, the following are **separate third-party comparison
 and compliance projects**, not the sources of the speedup figures on this page:
