@@ -194,7 +194,7 @@ with and without validation.
 <div class="benchmark-bars-pair">
 
 <BenchmarkBars
-  comparison="Runtime / Compiled · NetworkNT / Runtime · validation only"
+  comparison="Runtime / Compiled · validation only"
   scale="log"
   :items="[
     { label: 'POJO · Runtime / Compiled', speedup: 53.6 },
