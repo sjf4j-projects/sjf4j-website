@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "213034d158367abe03bff85c74fabaf20440cfd1"
+translationSourceSha: "82b1832b654532433f1f4115577c7c4fa7c91d40"
 ---
 
 # 性能基准 {#benchmarks}
@@ -189,9 +189,7 @@ SJF4J 可直接校验 Java 对象。Creek 基准比较已解析的 POJO、Map �
 
 </div>
 
-图中两组校验对比均使用相同的输入表示。NetworkNT 的 JsonNode 结果单独说明，不放入图表，因为它与 POJO 和 Map 的输入表示不对等：在相同的 Jackson2 JsonNode 上，NetworkNT 耗时 **9.758 µs/op**，SJF4J Runtime 耗时 **4.051 µs/op**（NetworkNT / Runtime：**2.41×**）。
-
-右图固定以 **CompiledBinder + CompiledValidator**（**5.888 µs/op**）为分母，分别比较 Jackson2 不含校验（**7.024 µs/op**）和 Jackson2 + Runtime 校验（**10.779 µs/op**）。比值为分子延迟 / 分母延迟，大于 1× 表示 Compiled 往返更快。
+NetworkNT 单独在相同的 Jackson2 JsonNode 上进行比较：**9.758 vs 4.051 µs/op（2.41×）**。右图以 **CompiledBinder + CompiledValidator**（**5.888 µs/op**）为基准，对比 Jackson2 不含校验（**7.024 µs/op**）和 Jackson2 + Runtime 校验（**10.779 µs/op**）。
 
 **CompiledBinder + CompiledValidator** 完成序列化、反序列化和校验仅需 **5.888 µs/op**，比 Jackson2 单纯完成序列化和反序列化（**不含校验**，7.024 µs/op）还快 **1.19×**。
 
