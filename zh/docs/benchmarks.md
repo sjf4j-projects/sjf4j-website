@@ -124,13 +124,14 @@ SJF4J 可直接在 Map、List、JsonNode 和 POJO 上执行 JSONPath。对于 **
 
 ## JSONPath 流式导航 {#jsonpath-streaming-navigation}
 
-SJF4J 可以通过生成的流式解析器直接导航序列化 JSON 输入，无需先将完整文档物化为 Map/List 树。下面分别比较**单结果 Get** 与 Jackson 树及流式 API 的性能，以及六种 JSON 后端上的**多结果 Find** 性能。
+SJF4J 使用生成的流式解析器直接导航序列化 JSON，无需构建完整节点树。下面比较单结果 Get 与 Jackson 的性能，以及五种后端上的多结果 Find。
 
 <div class="benchmark-bars-pair">
 
 <BenchmarkBars
   scale="log"
   comparison="Jackson 基准 / SJF4J Streaming · 1 MiB User Get"
+  suffix="x"
   :integer-above="1000"
   :items="[
     { label: 'Head · Jackson Tree', speedup: 3905.442 },
@@ -155,9 +156,7 @@ SJF4J 可以通过生成的流式解析器直接导航序列化 JSON 输入，�
 
 </div>
 
-对于 Get，Jackson Tree 需要解析并物化完整文档，而 Jackson `Reader.at` 与 SJF4J Streaming 均直接从序列化输入执行导航。对于 Find，Streaming Early 使用默认的提前终止模式，并与相同后端上的 SJF4J Raw Runtime 对比。Backends 图只展示 **Head**：目标数据位于大型无关数组之前，解析器可以提前停止并跳过剩余输入。Get 图则同时保留 **Tail**，展示目标接近文档末尾时避免构建完整树所带来的收益。
-
-Get 对比使用 Jackson 2，查询单个 User 结果。Backends 对比查询八个 User 结果，覆盖 Jackson 2、Jackson 3、Fastjson2、Gson、JSON-P 和 Simple。比值均在各后端自己的 Runner 内计算，不能作为不同后端之间的绝对性能排名。两张图均使用对数坐标，以便清晰展示不同量级的结果。
+Get 比较 Jackson Tree、`Reader.at` 与 SJF4J Streaming 在 **Head** 和 **Tail** 位置的表现。Backends 比较五种后端在 **Head** 场景下提前终止 Find 与 Raw Runtime 的性能；加速比仅在各自后端内计算，不代表后端之间的排名。
 
 <small>v1.5.5-SNAPSHOT · Temurin 25 · JMH · December 15, 2026. 完整 JMH 测试，3 个独立 fork，延迟取最快两个的均值。Get 比较 JSON Pointer Get 实现；Backends 比较 JSONPath Find 实现。工作负载详情、绝对延迟、内存分配和原始结果请参阅完整报告。</small>
 
