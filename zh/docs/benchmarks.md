@@ -144,17 +144,11 @@ SJF4J 可以通过生成的流式解析器直接导航序列化 JSON 输入，�
   comparison="Raw Runtime / Streaming Early · 1 MiB Find Users"
   :items="[
     { label: 'Jackson 2 · Head', speedup: 1559.35 },
-    { label: 'Jackson 2 · Tail', speedup: 1.55 },
     { label: 'Jackson 3 · Head', speedup: 1528.44 },
-    { label: 'Jackson 3 · Tail', speedup: 1.52 },
     { label: 'Fastjson2 · Head', speedup: 75.33 },
-    { label: 'Fastjson2 · Tail', speedup: 2.21 },
     { label: 'Gson · Head', speedup: 1529.84 },
-    { label: 'Gson · Tail', speedup: 1.86 },
     { label: 'JSON-P · Head', speedup: 1458.59 },
-    { label: 'JSON-P · Tail', speedup: 1.74 },
     { label: 'Simple · Head', speedup: 1160.37 },
-    { label: 'Simple · Tail', speedup: 2.21 }
   ]"
 />
 
