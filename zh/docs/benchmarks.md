@@ -144,23 +144,17 @@ SJF4J 可以通过生成的流式解析器直接导航序列化 JSON 输入，�
   comparison="Raw Runtime / Streaming Early · 1 MiB Find Users"
   :items="[
     { label: 'Jackson 2 · Head', speedup: 1559.35 },
-    { label: 'Jackson 2 · Tail', speedup: 1.55 },
     { label: 'Jackson 3 · Head', speedup: 1528.44 },
-    { label: 'Jackson 3 · Tail', speedup: 1.52 },
     { label: 'Fastjson2 · Head', speedup: 75.33 },
-    { label: 'Fastjson2 · Tail', speedup: 2.21 },
     { label: 'Gson · Head', speedup: 1529.84 },
-    { label: 'Gson · Tail', speedup: 1.86 },
     { label: 'JSON-P · Head', speedup: 1458.59 },
-    { label: 'JSON-P · Tail', speedup: 1.74 },
     { label: 'Simple · Head', speedup: 1160.37 },
-    { label: 'Simple · Tail', speedup: 2.21 }
   ]"
 />
 
 </div>
 
-对于 Get，Jackson Tree 需要解析并物化完整文档，而 Jackson `Reader.at` 与 SJF4J Streaming 均直接从序列化输入执行导航。对于 Find，Streaming Early 使用默认的提前终止模式，并与相同后端上的 SJF4J Raw Runtime 对比。**Head** 表示目标数据位于大型无关数组之前，**Tail** 表示目标数据位于该数组之后。因此，数据位置体现了能够跳过多少输入；Tail 结果则展示了即使需要读取文档大部分内容，避免构建完整树仍然带来的收益。
+对于 Get，Jackson Tree 需要解析并物化完整文档，而 Jackson `Reader.at` 与 SJF4J Streaming 均直接从序列化输入执行导航。对于 Find，Streaming Early 使用默认的提前终止模式，并与相同后端上的 SJF4J Raw Runtime 对比。Backends 图只展示 **Head**：目标数据位于大型无关数组之前，解析器可以提前停止并跳过剩余输入。Get 图则同时保留 **Tail**，展示目标接近文档末尾时避免构建完整树所带来的收益。
 
 Get 对比使用 Jackson 2，查询单个 User 结果。Backends 对比查询八个 User 结果，覆盖 Jackson 2、Jackson 3、Fastjson2、Gson、JSON-P 和 Simple。比值均在各后端自己的 Runner 内计算，不能作为不同后端之间的绝对性能排名。两张图均使用对数坐标，以便同时展示 Head 和 Tail 的结果。
 
