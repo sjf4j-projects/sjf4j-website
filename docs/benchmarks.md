@@ -178,7 +178,7 @@ SJF4J Streaming supports full JSONPath (RFC 9535). This Get benchmark uses JSON 
 </div>
 
 Get compares Jackson Tree and `Reader.at` with SJF4J Streaming for **Head** and **Tail**.
-Backends compares early-terminating Find with Raw Runtime for **Head** across five backends.
+Backends compares early-terminating Find with Raw Runtime for **Head** across four backends.
 Ratios are measured within each backend, not as cross-backend rankings.
 
 <small>v1.5.5-SNAPSHOT · Temurin 25 · JMH · December 15, 2026. Full JMH runs with three independent forks; latency uses Best 2 Mean. Get compares JSON Pointer Get implementations; Backends compares JSONPath Find implementations. See each report for workload details, absolute latency, allocation, and raw results.</small>
@@ -194,28 +194,35 @@ with and without validation.
 <div class="benchmark-bars-pair">
 
 <BenchmarkBars
-  comparison="Runtime / Compiled · NetworkNT / Runtime · validation only"
+  comparison="Runtime / Compiled · validation only"
   scale="log"
   :items="[
     { label: 'POJO · Runtime / Compiled', speedup: 53.6 },
     { label: 'Map · Runtime / Compiled', speedup: 2.31 },
-    { label: 'JsonNode · NetworkNT / Runtime', speedup: 2.41 }
   ]"
 />
 
 <BenchmarkBars
-  comparison="Jackson2 / SJF4J Compiled · POJO roundtrip"
+  comparison="Jackson2 baseline / CompiledBinder + CompiledValidator · POJO roundtrip"
   :items="[
-    { label: 'Binding only', speedup: 1.21 },
-    { label: 'Binding + Validation', speedup: 1.83 }
+    { label: 'Jackson2 · without validation', speedup: 1.19 },
+    { label: 'Jackson2 + Runtime validation', speedup: 1.83 }
   ]"
 />
 
 </div>
 
-Each validation comparison uses the same input representation. Roundtrip
-validation compares Jackson2 + SJF4J Runtime Validator with CompiledBinder +
-CompiledValidator.
+The two validation charts compare equivalent input representations. The
+NetworkNT JsonNode result is reported separately because it is not comparable
+to the POJO and Map rows: on the same Jackson2 JsonNode, NetworkNT takes
+**9.758 µs/op** and SJF4J Runtime takes **4.051 µs/op** (NetworkNT / Runtime:
+**2.41×**).
+
+For the roundtrip chart, **CompiledBinder + CompiledValidator** is the fixed
+denominator (**5.888 µs/op**). The two numerators are plain Jackson2 without
+validation (**7.024 µs/op**) and Jackson2 + Runtime validation (**10.779 µs/op**).
+Ratios are numerator latency / denominator latency; above 1× means the compiled
+roundtrip is faster.
 
 **CompiledBinder + CompiledValidator** completes serialization, deserialization
 and validation in **5.888 µs/op**, even **1.19× faster** than plain Jackson2
@@ -225,7 +232,7 @@ serialization and deserialization **without validation** (7.024 µs/op).
 
 [JSON Schema Validation Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
-## JSON Schema Streaming Validation
+## Schema Streaming Validation
 
 SJF4J validates serialized JSON directly without building a complete node tree.
 Both benchmarks measure end-to-end parsing and validation.
@@ -246,9 +253,7 @@ Both benchmarks measure end-to-end parsing and validation.
     { label: 'Jackson 2', speedup: 1.81 },
     { label: 'Jackson 3', speedup: 1.70 },
     { label: 'Fastjson2', speedup: 2.30 },
-    { label: 'Gson', speedup: 1.48 },
-    { label: 'JSON-P', speedup: 1.45 },
-    { label: 'Simple', speedup: 1.36 }
+    { label: 'Gson', speedup: 1.48 }
   ]"
 />
 
