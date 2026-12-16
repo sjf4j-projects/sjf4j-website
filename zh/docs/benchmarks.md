@@ -121,6 +121,53 @@ SJF4J 可直接在 Map、List、JsonNode 和 POJO 上执行 JSONPath。对于 **
 
 [JSONPath 导航完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md)
 
+
+## JSONPath 流式导航 {#jsonpath-streaming-navigation}
+
+SJF4J 可以通过生成的流式解析器直接导航序列化 JSON 输入，无需先将完整文档物化为 Map/List 树。下面分别比较**单结果 Get** 与 Jackson 树及流式 API 的性能，以及六种 JSON 后端上的**多结果 Find** 性能。
+
+<div class="benchmark-bars-pair">
+
+<BenchmarkBars
+  scale="log"
+  comparison="Jackson 基准 / SJF4J Streaming · 1 MiB User Get"
+  :items="[
+    { label: 'Head · Jackson Tree', speedup: 3905.442 },
+    { label: 'Head · Jackson Reader.at', speedup: 1.188 },
+    { label: 'Tail · Jackson Tree', speedup: 1.618 },
+    { label: 'Tail · Jackson Reader.at', speedup: 1.030 }
+  ]"
+/>
+
+<BenchmarkBars
+  scale="log"
+  comparison="Raw Runtime / Streaming Early · 1 MiB Find Users"
+  :items="[
+    { label: 'Jackson 2 · Head', speedup: 1559.35 },
+    { label: 'Jackson 2 · Tail', speedup: 1.55 },
+    { label: 'Jackson 3 · Head', speedup: 1528.44 },
+    { label: 'Jackson 3 · Tail', speedup: 1.52 },
+    { label: 'Fastjson2 · Head', speedup: 75.33 },
+    { label: 'Fastjson2 · Tail', speedup: 2.21 },
+    { label: 'Gson · Head', speedup: 1529.84 },
+    { label: 'Gson · Tail', speedup: 1.86 },
+    { label: 'JSON-P · Head', speedup: 1458.59 },
+    { label: 'JSON-P · Tail', speedup: 1.74 },
+    { label: 'Simple · Head', speedup: 1160.37 },
+    { label: 'Simple · Tail', speedup: 2.21 }
+  ]"
+/>
+
+</div>
+
+对于 Get，Jackson Tree 需要解析并物化完整文档，而 Jackson `Reader.at` 与 SJF4J Streaming 均直接从序列化输入执行导航。对于 Find，Streaming Early 使用默认的提前终止模式，并与相同后端上的 SJF4J Raw Runtime 对比。**Head** 表示目标数据位于大型无关数组之前，**Tail** 表示目标数据位于该数组之后。因此，数据位置体现了能够跳过多少输入；Tail 结果则展示了即使需要读取文档大部分内容，避免构建完整树仍然带来的收益。
+
+Get 对比使用 Jackson 2，查询单个 User 结果。Backends 对比查询八个 User 结果，覆盖 Jackson 2、Jackson 3、Fastjson2、Gson、JSON-P 和 Simple。比值均在各后端自己的 Runner 内计算，不能作为不同后端之间的绝对性能排名。两张图均使用对数坐标，以便同时展示 Head 和 Tail 的结果。
+
+<small>v1.5.5-SNAPSHOT · Temurin 25 · JMH · December 15, 2026. 完整 JMH 测试，3 个独立 fork，延迟取最快两个的均值。Get 比较 JSON Pointer Get 实现；Backends 比较 JSONPath Find 实现。工作负载详情、绝对延迟、内存分配和原始结果请参阅完整报告。</small>
+
+[Streaming Get 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/streaming-get-benchmark.md) · [Streaming Navigator Backends 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/streaming-navigator-backends.md)
+
 ## JSON Schema 校验 {#json-schema-validation}
 
 JSON Schema 可以直接校验 Java 对象，无须先构建中间 JSON 树。下图使用相同的预构建 Creek 测试数据，比较 `@CompiledValidator` 与 SJF4J Runtime 的**纯校验**性能。
@@ -202,7 +249,7 @@ SJF4J 可直接在 Java 对象图上生成和应用 RFC 6902 补丁。**100KB Fa
 
 ## 第三方基准与兼容性测试 {#independent-benchmarks}
 
-主仓库是基准配置、完整延迟和内存分配表、原始 JMH 结果及可复现说明的权威来源。上面的七个**完整基准报告**链接直接指向这些数据。
+主仓库是基准配置、完整延迟和内存分配表、原始 JMH 结果及可复现说明的权威来源。上面的九个**完整基准报告**链接直接指向这些数据。
 
 以下则是**独立的第三方比较或规范兼容性项目**，不是本页加速比数据的来源：
 
