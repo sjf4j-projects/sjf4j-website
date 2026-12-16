@@ -152,6 +152,7 @@ Find** across six supported JSON backends.
 <BenchmarkBars
   scale="log"
   comparison="Jackson baseline / SJF4J Streaming · 1 MiB User Get"
+  :integer-above="1000"
   :items="[
     { label: 'Head · Jackson Tree', speedup: 3905.442 },
     { label: 'Head · Jackson Reader.at', speedup: 1.188 },
