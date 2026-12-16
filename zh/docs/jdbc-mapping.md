@@ -1,7 +1,7 @@
 ---
 title: "JDBC 结果映射"
 description: "使用 CompiledJdbcMapper 将 JDBC ResultSet 直接映射为 Java 对象。"
-translationSourceSha: "3594c1694f88e570517f35a0e8ef2192c7f415e6"
+translationSourceSha: "b427afcb731a7b7110cdcc1a5a18e17c49cadabd"
 ---
 
 # JDBC 结果映射 {#jdbc-result-mapping}
@@ -90,6 +90,31 @@ interface UserViews {
 Record 和单构造器类通过构造器参数创建对象。Map 保留原始列标签和 JDBC 值。JOJO 映射声明属性，同时将未消费的列保留为动态成员。动态成员和 Map 遇到重复列标签时，以最后一列的值为准。
 
 使用 `@MappingCreator` 可以指定实现类或自定义工厂。JDBC Mapping 不会自动构造嵌套对象图，也不支持更新已有对象。
+
+## 推荐使用 JOJO {#recommended-jojo}
+
+**对于大多数 JDBC 查询结果，我们推荐使用 JOJO。**
+
+JOJO 将强类型 Java 属性与动态成员结合起来。你可以声明业务依赖的字段，同时将未消费的查询列保留为动态成员。
+
+```java
+class UserRow extends JsonObject {
+    public long id;
+    public String userName;
+}
+
+@CompiledJdbcMapper
+interface UserMapper {
+    List<UserRow> users(ResultSet rs);
+}
+
+UserRow user = users.get(0);
+long id = user.id;                       // 强类型属性
+String email = user.getString("email");  // 动态成员
+```
+
+它兼具 POJO 的类型安全性和 Map 的灵活性，特别适合结构持续演进的查询结果。严格定义的数据契约可以使用 POJO 或 Record，完全动态的结构则可以使用 Map。
+
 
 ## 列映射 {#column-mapping}
 
