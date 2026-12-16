@@ -559,8 +559,19 @@ test('Benchmarks translation preserves all plotted numbers and display component
   assert.equal(highlights.length, 9)
   assert.equal(highlights[highlights.findIndex(item => item.id === 'validation') + 1]?.id, 'streaming-validation')
   assert.ok(highlights.some(item => item.id === 'streaming-validation' && item.speedup === '4.11×'))
+  assert.equal(en.home.benchmarks.items['streaming-validation'].label, 'Schema Streaming Validation')
+  assert.equal(zh.home.benchmarks.items['streaming-validation'].label, 'Schema 流式校验')
   assert.ok(highlights.some(item => item.id === 'patch' && item.speedup === '7.94×'))
   assert.equal((translated.match(/<div class="benchmark-bars-pair">/g) || []).length, 6)
+  assert.ok(translated.includes('## Schema 流式校验 {#json-schema-streaming-validation}'))
+  assert.ok(!translated.includes("label: 'JsonNode · NetworkNT / Runtime'"))
+  assert.ok(translated.includes('NetworkNT / Runtime：**2.41×**'))
+  assert.ok(translated.includes("label: 'Jackson2 · without validation', speedup: 1.19"))
+  assert.ok(translated.includes("label: 'Jackson2 + Runtime validation', speedup: 1.83"))
+  assert.ok(!translated.includes("label: 'JSON-P', speedup: 1.45"))
+  assert.ok(!translated.includes("label: 'Simple', speedup: 1.36"))
+  assert.ok(!translated.includes('## JSON Schema Streaming Validation'))
+  assert.ok(!translated.includes('comparison="Runtime / Compiled · NetworkNT / Runtime · 仅校验"'))
   for (const anchor of ['performance-at-a-glance', 'data-binding-on-jvm',
     'binding-on-graalvm-native-image', 'jsonpath-navigation', 'jsonpath-streaming-navigation',
     'json-schema-validation', 'json-schema-streaming-validation', 'object-mapping', 'jdbc-result-mapping',
