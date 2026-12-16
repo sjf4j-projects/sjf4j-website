@@ -545,14 +545,14 @@ Find 选择器按输入遍历顺序组合。正向 Slice 的边界必须为非�
 
 ### 提前终止与完整扫描
 
-默认情况下，`fullScan = false`。当请求的结果已经确定时，Streaming Navigation 会停止读取，而不是消费完整文档。未选中的子树会被跳过，不会被物化。
+默认情况下，`earlyTerminate = true`。当请求的结果已经确定时，Streaming Navigation 会停止读取，而不是消费完整文档。未选中的子树会被跳过，不会被物化。
 
-如果需要消费完整文档，可以设置 `fullScan = true`：
+如果需要消费完整文档，可以设置 `earlyTerminate = false`：
 
 ```java
 @CompiledNavigator(
     backend = Backend.JACKSON2,
-    fullScan = true
+    earlyTerminate = false
 )
 interface CompleteInputNavigator {
     @GetByPath("$.users[2].name")
