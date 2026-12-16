@@ -222,7 +222,6 @@ to illustrate the combined compiled path, not to claim equivalent validation wor
 
 [JSON Schema Validation Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
-For validation directly from serialized JSON input, see the separate [Schema Streaming Benchmark](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-benchmark.md) and [Schema Streaming Backends](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-backends.md) reports.
 
 ## Object Mapping
 
@@ -307,7 +306,7 @@ zjsonpatch uses JsonNode, while SJF4J uses Map/List in these measurements.
 
 The main repository is the source of truth for benchmark configuration,
 complete latency and allocation tables, raw JMH results, and reproducibility
-notes. The eleven **Benchmarks** links above lead directly to those reports.
+notes. The nine **Benchmarks** links above lead directly to those reports.
 
 For additional context, the following are **separate third-party comparison
 and compliance projects**, not the sources of the speedup figures on this page:
