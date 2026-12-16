@@ -1,7 +1,7 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "8300cfac365750ad56e81f376f870341e158e0a1"
+translationSourceSha: "a84055055687caf6fbed8374125189db18742495"
 ---
 
 # Compiled APIs {#compiled-apis}
@@ -36,7 +36,7 @@ String city = navigator.getCity(user);
 | 注解 | 生成能力 | 文档 |
 | --- | --- | --- |
 | `@CompiledBinder` | 针对指定数据格式和后端的读写方法 | [Binding](/docs/binding) |
-| `@CompiledNavigator` | JSONPath 访问、查询和更新 | [Navigating](/docs/navigating) |
+| `@CompiledNavigator` | 面向 OBNT Node 与序列化输入的 JSONPath 导航 | [Navigating](/docs/navigating) |
 | `@CompiledValidator` | 针对静态绑定 JSON Schema 的校验 | [Validating](/docs/validating) |
 | `@CompiledMapper` | Java 对象之间的映射和更新 | [Object Mapping](/docs/mapping) |
 | `@CompiledJdbcMapper` | JDBC `ResultSet` 到 Java 对象的直接映射 | [JDBC Mapping](/docs/jdbc-mapping) |
@@ -206,7 +206,7 @@ Fallback 针对具体能力，而非全局开关：
 | Binder | 可将部分值或包含该值的对象（包括根对象）交给 Runtime Binding |
 | Mapper | 可对部分值使用 Runtime 转换；无整方法 Fallback 选项 |
 | JDBC Mapper | 可对部分列使用 Runtime 转换；无通用 Row Mapper Fallback |
-| Navigator | `fallback = true` 允许不支持的 Find 谓词使用 Runtime 求值；遍历仍由生成代码完成 |
+| Navigator | Node Navigation：不支持的 Find 谓词可以使用 Runtime 求值；序列化输入：`fallback = true` 允许对流式不支持的选择器进行局部物化 |
 | Validator | `fallback = true` 允许整个校验方法委托给 SchemaPlan；ValidationResult 方法需要启用该选项 |
 
 Navigator 和 Validator 的 `fallback` 默认为 false。无效声明与超出允许回退边界的不支持操作会被拒绝，而不会被静默忽略。Fallback 不是输入无效时的重试机制。
