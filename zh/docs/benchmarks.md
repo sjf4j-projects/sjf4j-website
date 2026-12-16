@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "bb6f59ea13bd75ce3873a4dc9128ebd45e53a9e2"
+translationSourceSha: "21648ea9fdc9c309c1cb0a87eb92e6530c59ffe5"
 ---
 
 # 性能基准 {#benchmarks}
@@ -125,6 +125,8 @@ SJF4J 可直接在 Map、List、JsonNode 和 POJO 上执行 JSONPath。对于 **
 ## JSONPath 流式导航 {#jsonpath-streaming-navigation}
 
 SJF4J 使用生成的流式解析器直接导航序列化 JSON，无需构建完整节点树。下面比较单结果 Get 与 Jackson 的性能，以及五种后端上的多结果 Find。
+
+SJF4J Streaming 支持完整的 JSONPath 语法（RFC 9535），也支持 JSON Pointer。Get 对比仅使用 JSON Pointer，因为 Jackson 的 `ObjectReader.at` 只接受 JSON Pointer，不支持 JSONPath；使用 Pointer 才能保证双方采用等价的查询语义。这只是本次基准对比的范围限制，并非 SJF4J Streaming 的 JSONPath 能力限制。Backends 中的 Find 对比则使用 JSONPath。
 
 <div class="benchmark-bars-pair">
 
