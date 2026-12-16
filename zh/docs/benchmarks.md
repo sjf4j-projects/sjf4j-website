@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "d2321602bd278ed153465546c49063977064243d"
+translationSourceSha: "0108995b46028da088322a97c0c1a865e97f83b8"
 ---
 
 # 性能基准 {#benchmarks}
@@ -161,7 +161,7 @@ Get 对比使用 Jackson 2，查询单个 User 结果。Backends 对比查询八
 
 <small>v1.5.5-SNAPSHOT · Temurin 25 · JMH · December 15, 2026. 完整 JMH 测试，3 个独立 fork，延迟取最快两个的均值。Get 比较 JSON Pointer Get 实现；Backends 比较 JSONPath Find 实现。工作负载详情、绝对延迟、内存分配和原始结果请参阅完整报告。</small>
 
-[Streaming Get 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/streaming-get-benchmark.md) · [Streaming Navigator Backends 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/streaming-navigator-backends.md)
+[Path Streaming Benchmark 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-streaming-benchmark.md) · [Path Streaming Backends 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-streaming-backends.md)
 
 ## JSON Schema 校验 {#json-schema-validation}
 
@@ -182,6 +182,7 @@ JSON Schema 可以直接校验 Java 对象，无须先构建中间 JSON 树。�
 <small>v1.5.0 · Temurin 25 · JMH · 2026 年 11 月 9 日 · JSON Schema Draft 2020-12。</small>
 
 [JSON Schema 校验完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
+
 
 ## 对象映射 {#object-mapping}
 

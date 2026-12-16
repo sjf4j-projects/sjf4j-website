@@ -192,7 +192,7 @@ so results across different performance ranges remain readable together.
 
 <small>v1.5.5-SNAPSHOT · Temurin 25 · JMH · December 15, 2026. Full JMH runs with three independent forks; latency uses Best 2 Mean. Get compares JSON Pointer Get implementations; Backends compares JSONPath Find implementations. See each report for workload details, absolute latency, allocation, and raw results.</small>
 
-[Streaming Get Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/streaming-get-benchmark.md) · [Streaming Navigator Backends](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/streaming-navigator-backends.md)
+[Path Streaming Benchmark](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-streaming-benchmark.md) · [Path Streaming Backends](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-streaming-backends.md)
 
 ## JSON Schema Validation
 
@@ -221,6 +221,7 @@ to illustrate the combined compiled path, not to claim equivalent validation wor
 <small>v1.5.0 · Temurin 25 · JMH · November 9, 2026 · JSON Schema Draft 2020-12.</small>
 
 [JSON Schema Validation Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
+
 
 ## Object Mapping
 

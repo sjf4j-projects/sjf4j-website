@@ -559,7 +559,7 @@ test('Benchmarks translation preserves all plotted numbers and display component
   assert.equal(highlights.length, 8)
   assert.ok(highlights.some(item => item.id === 'patch' && item.speedup === '7.94×'))
   assert.equal((translated.match(/<div class="benchmark-bars-pair">/g) || []).length, 4)
-  for (const anchor of ['performance-at-a-glance', 'data-binding-on-the-jvm',
+  for (const anchor of ['performance-at-a-glance', 'data-binding-on-jvm',
     'binding-on-graalvm-native-image', 'jsonpath-navigation', 'jsonpath-streaming-navigation',
     'json-schema-validation', 'object-mapping', 'jdbc-result-mapping',
     'json-patch', 'independent-benchmarks']) {
