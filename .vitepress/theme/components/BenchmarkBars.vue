@@ -9,16 +9,26 @@ interface BenchmarkItem {
 const props = defineProps<{
   comparison: string
   items: BenchmarkItem[]
+  scale?: 'linear' | 'log'
 }>()
 
-const scaleMax = computed(() =>
-  Math.max(1, ...props.items.map((item) => item.speedup)) * 1.08
-)
+const scaleMin = 0.5
+const scaleMax = computed(() => Math.max(1, ...props.items.map((item) => item.speedup)) * 1.08)
 
-const referencePosition = computed(() => `${100 / scaleMax.value}%`)
+function position(value: number): number {
+  if (props.scale === 'log') {
+    return Math.max(0, Math.min(100,
+      (Math.log(Math.max(scaleMin, value)) - Math.log(scaleMin)) /
+      (Math.log(scaleMax.value) - Math.log(scaleMin)) * 100
+    ))
+  }
+  return Math.max(0, Math.min(100, value / scaleMax.value * 100))
+}
+
+const referencePosition = computed(() => `${position(1)}%`)
 
 function barWidth(speedup: number): string {
-  return `${(speedup / scaleMax.value) * 100}%`
+  return `${position(speedup)}%`
 }
 
 function formatRatio(value: number): string {
@@ -53,7 +63,7 @@ function formatRatio(value: number): string {
     </div>
 
     <div class="benchmark-bars-axis" aria-hidden="true">
-      <span>0×</span>
+      <span>{{ scale === 'log' ? '0.5×' : '0×' }}</span>
       <span>1× = parity</span>
       <span>{{ formatRatio(scaleMax) }}</span>
     </div>

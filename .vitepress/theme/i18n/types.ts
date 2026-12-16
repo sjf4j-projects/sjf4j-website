@@ -6,7 +6,7 @@ export type CapabilityId =
   | 'jdbc-result-mapping' | 'patching' | 'modeling'
 
 export type BenchmarkId =
-  | 'binding' | 'native' | 'navigation' | 'validation' | 'mapping' | 'jdbc' | 'patch'
+  | 'binding' | 'native' | 'navigation' | 'streaming-navigation' | 'validation' | 'mapping' | 'jdbc' | 'patch'
 
 export interface SiteMessages {
   home: {
