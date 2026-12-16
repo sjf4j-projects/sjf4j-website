@@ -15,7 +15,7 @@ description: "Measured SJF4J performance across data binding, navigation, schema
 
 <BenchmarkHighlights />
 
-## Data Binding on the JVM
+## Data Binding on JVM {#data-binding-on-the-jvm}
 
 On the JVM, `@CompiledBinder` specializes the selected JSON or YAML backend
 at compile time. The following charts compare **100KB POJO reads** on two models:
