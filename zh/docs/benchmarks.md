@@ -51,7 +51,7 @@ translationSourceSha: "29de4574b865503fd9810e9d60663d25c01c1554"
 
 [数据绑定完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-benchmark.md)
 
-## GraalVM Native Image 数据绑定 {#binding-on-graalvm-native-image}
+## GraalVM Native Image 绑定 {#binding-on-graalvm-native-image}
 
 Compiled Binding 也支持在 GraalVM **Native Image AOT 可执行程序**中运行。下面的并行 Native Image 基准，比较 Users 和 Clients 两种模型在 **100KB POJO 读取**中的表现，对照对象是第三方原生库直接绑定。
 
