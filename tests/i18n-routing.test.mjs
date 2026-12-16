@@ -266,9 +266,9 @@ test('Modeling translation is registered with stable sections and unchanged exam
   assert.ok(english.includes('JDBC projections and reports'))
   assert.ok(chinese.includes('JDBC 查询投影与报表'))
   assert.ok(english.includes('AI service responses'))
-  assert.ok(english.includes('AI tool-call payloads'))
+  assert.ok(english.includes('MCP tool-call payloads'))
   assert.ok(chinese.includes('AI 服务响应'))
-  assert.ok(chinese.includes('AI 工具调用参数与结果'))
+  assert.ok(chinese.includes('MCP 工具调用参数与结果'))
 
   const anchors = [...chinese.matchAll(/^#{1,3} .+?\{#([^}]+)\}$/gm)]
     .map(match => match[1])
