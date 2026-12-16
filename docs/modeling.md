@@ -131,21 +131,6 @@ The `*` marks a declared Java property. Unmarked members such as `age` and `acti
 
 This is an **open object model**: stable data has Java types, while extensions remain accessible without changing the class. A POJO is still the simpler default for a closed domain model.
 
-::: tip Strongly recommended: JOJO for hybrid data models
-
-JOJO combines the strengths of POJOs and Maps in one object model:
-
-- **Type safety:** declared properties retain their normal Java types and direct access.
-- **Dynamic flexibility:** undeclared members can be retained and accessed without changing the class.
-- **One unified Object Node:** declared properties and dynamic members participate in the same OBNT structure and structural operations. Unlike a separate `extra` Map, they do not need a second access or adaptation path.
-- **Efficient storage:** dynamic storage is allocated only when needed.
-
-JOJO is especially useful for **evolving API responses**, **JDBC projections and reports**, **event payloads**, and **extensible configuration or plugin data**.
-
-Use POJOs or Records for closed data contracts, and Maps or JsonObjects for fully dynamic data. When a model needs a typed core with extensible fields, **JOJO is our strongly recommended choice**.
-
-:::
-
 | Operation | POJO | JOJO |
 | --- | --- | --- |
 | Read declared property | If readable | If readable |
@@ -220,6 +205,19 @@ Prefer the simplest model that expresses your contract:
 - **Mostly dynamic data:** use `Map` or `JsonObject`.
 - **Sequences:** use `List` or a Java array; choose `JsonArray` for JSON-oriented instance methods or a JAJO for a specialized array type.
 - **Domain-specific scalar wrappers:** use `@NodeValue` when they should behave as values.
+
+::: tip Strongly recommended: JOJO for hybrid data models
+
+JOJO combines the strengths of POJOs and Maps in one object model:
+
+- **Type safety:** declared properties retain their normal Java types and direct access.
+- **Dynamic flexibility:** undeclared members can be retained and accessed without changing the class.
+- **One unified Object Node:** declared properties and dynamic members participate in the same OBNT structure and structural operations. Unlike a separate `extra` Map, they do not need a second access or adaptation path.
+- **Efficient storage:** dynamic storage is allocated only when needed.
+
+JOJO is especially useful for **evolving API responses**, **JDBC projections and reports**, **event payloads**, and **extensible configuration or plugin data**.
+
+Use POJOs or Records for closed data contracts, and Maps or JsonObjects for fully dynamic data. When a model needs a typed core with extensible fields, **JOJO is our strongly recommended choice**.
 
 The decision is about **your Java model**, not which parsing library you use. You can keep POJOs even when your input comes from different JSON or YAML backends.
 
