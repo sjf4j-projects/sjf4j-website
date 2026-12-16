@@ -112,7 +112,7 @@ long id = user.id;                       // Typed property
 String email = user.getString("email");  // Dynamic member
 ```
 
-This combines the type safety of POJOs with the flexibility of Maps, making JOJO a good fit for evolving query results. Use POJOs or Records for strictly defined data contracts, and Maps for fully dynamic structures.
+This combines the type safety of POJOs with the flexibility of Maps, making JOJO a good fit for evolving query results. Use POJOs or Records for strictly defined data contracts, and Maps for fully dynamic structures. For more about JOJO and object nodes, see [Modeling — Object Nodes](/docs/modeling#object-nodes).
 
 
 ## Column Mapping
