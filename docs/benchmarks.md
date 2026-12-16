@@ -171,7 +171,6 @@ SJF4J Streaming supports full JSONPath (RFC 9535). This Get benchmark uses JSON 
     { label: 'Jackson 3 · Head', speedup: 1528.44 },
     { label: 'Fastjson2 · Head', speedup: 75.33 },
     { label: 'Gson · Head', speedup: 1529.84 },
-    { label: 'JSON-P · Head', speedup: 1458.59 },
   ]"
 />
 
