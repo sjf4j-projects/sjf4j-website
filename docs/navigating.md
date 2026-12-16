@@ -1,13 +1,13 @@
 ---
 title: "Navigating"
-description: "Query and update Java objects with JSONPath, JSON Pointer, NodeStream, and compile-time generated navigation."
+description: "Navigate Java objects and serialized JSON or YAML with JSONPath, JSON Pointer, compiled navigation, and streaming navigation."
 ---
 
 # Navigating
 
-SJF4J brings **JSONPath (RFC 9535)** and **JSON Pointer (RFC 6901)** navigation to ordinary Java objects. Read, query, and update supported OBNT models through the same APIs, without building an intermediate JSON tree.
+SJF4J brings **JSONPath (RFC 9535)** and **JSON Pointer (RFC 6901)** navigation to Java objects and serialized input. Runtime and Compiled Navigation operate on supported OBNT models; Streaming Navigation applies paths directly to serialized JSON or YAML without first building a complete document tree.
 
-Choose runtime navigation for dynamic expressions, or `@CompiledNavigator` for paths known at compile time. Both operate on the [OBNT (Object-Based Node Tree)](/docs/modeling).
+Choose Runtime Navigation for dynamic expressions, Compiled Navigation for build-time-known paths over Java objects and OBNT nodes, or Streaming Navigation for direct navigation of serialized input. Compiled and Streaming Navigation share the `@CompiledNavigator` declaration, but use different execution models.
 
 ## Runtime Navigation
 
@@ -479,9 +479,9 @@ Write methods may return void. A value-returning write returns the previous valu
 
 ### Compilation and Fallback
 
-Compiled navigation **does not delegate the entire path to the runtime evaluator**. Supported property, index, wildcard, slice, union, and recursive-descendant traversals are generated as Java code.
+For node navigation, Compiled execution **does not delegate the entire path to the runtime evaluator**. Supported property, index, wildcard, slice, union, and recursive-descendant traversals are generated as Java code.
 
-The default is `fallback = false`. Setting `@CompiledNavigator(fallback = true)` permits unsupported `@FindByPath` filter predicates to use Runtime evaluation while the surrounding traversal remains generated. This is not a whole-path fallback. Unsupported path operations and invalid declarations still fail at compilation.
+For node navigation, the default is `fallback = false`. Setting `@CompiledNavigator(fallback = true)` permits unsupported `@FindByPath` filter predicates to use Runtime evaluation while the surrounding traversal remains generated. This is not a whole-path fallback. Unsupported path operations and invalid declarations still fail at compilation. Serialized-input fallback has a different, local-materialization contract; see [Streaming Navigation](#streaming-navigation).
 
 Declare custom ValueCodec, ExternalNode and RegexEngine fields on the interface. For example, select RE2/J for path regex matching:
 
@@ -496,6 +496,94 @@ public interface UserNavigator {
 ```
 
 See [Compiled APIs](/docs/compiled#extension-scope) for extension scope and fallback rules, and [Installation](/docs/installation) for annotation processing setup.
+
+## Streaming Navigation {#streaming-navigation}
+
+Streaming Navigation executes compiled paths directly against serialized JSON or YAML input. It skips unselected subtrees and binds only selected values, avoiding construction of a complete document tree. It uses the same `@CompiledNavigator` annotation as Compiled Navigation, but follows a separate streaming execution path.
+
+### Input types and basic usage
+
+The first method parameter determines whether the operation navigates serialized input. String and byte-array inputs require `@Input` to distinguish them from ordinary Java values. Reader and InputStream inputs select streaming navigation automatically; `@Input` is also accepted explicitly.
+
+| Input type | `@Input` |
+| --- | --- |
+| `String` | Required |
+| `byte[]` | Required |
+| `Reader` | Optional |
+| `InputStream` | Optional |
+
+```java
+@CompiledNavigator(backend = Backend.JACKSON2)
+interface UserInputNavigator {
+
+    @GetByPath("$.users[2].name")
+    String name(@Input String json);
+
+    @GetByPath("$.users[2]")
+    User user(Reader reader);
+
+    @FindByPath("$.users[*].name")
+    List<String> names(@Input byte[] json);
+}
+```
+
+The format defaults to JSON and the backend defaults to AUTO. Configure them on `@CompiledNavigator`; the backend is resolved together with the selected format. JSON and YAML are supported, with YAML using the SnakeYAML event parser. These settings apply to serialized-input methods, not node navigation.
+
+### Streaming selectors
+
+Streaming Get and Find support selectors that can be evaluated directly from the input:
+
+| Operation | Direct streaming support |
+| --- | --- |
+| Get | Name, nonnegative index, String/int path parameters, and non-root JSON Pointer |
+| Find | Name, nonnegative index, wildcard, forward slice, and single-target JSON Pointer |
+
+Find selectors can be composed in encounter order. Forward slice bounds must be nonnegative and the step positive. A root Find (`$`) returns the root as one match. Find returns `List<T>`; selected values are bound to the declared result type using the shared compiled type-binding support.
+
+### Early termination and complete scanning
+
+By default, `fullScan = false`. Streaming navigation stops when the requested result is decided, rather than consuming the entire document. Unselected subtrees are skipped, not materialized.
+
+Set `fullScan = true` when the complete document must be consumed:
+
+```java
+@CompiledNavigator(
+    backend = Backend.JACKSON2,
+    fullScan = true
+)
+interface CompleteInputNavigator {
+    @GetByPath("$.users[2].name")
+    String name(@Input String json);
+}
+```
+
+Full scanning consumes the document and checks its termination. The default early mode does not guarantee that an unconsumed suffix is valid. Both modes may read ahead from caller-owned inputs, so the input position after a call is not a reliable resume boundary. The parser is closed after the operation, but the caller retains ownership of the supplied Reader or InputStream.
+
+### Fallback and local materialization
+
+Not every selector can be evaluated directly by a streaming parser. By default, unsupported selectors fail during compilation. Set `fallback = true` to allow the compiler to materialize the required subtree and continue with the existing compiled node-navigation implementation:
+
+```java
+@CompiledNavigator(
+    backend = Backend.JACKSON2,
+    fallback = true
+)
+interface FlexibleInputNavigator {
+    @FindByPath("$.users[?@.age >= 18].name")
+    List<String> adultNames(@Input String json);
+}
+```
+
+| Operation | Selectors requiring fallback |
+| --- | --- |
+| Get | Negative index |
+| Find | Descendant, union, filter, negative index, and slices other than forward slices |
+
+Fallback is local: outer streaming selectors can continue to skip unrelated input. A filter that references the document root may require materializing the root document to preserve its evaluation context. Streaming fallback uses compiled node navigation; it does not switch to runtime path interpretation or Runtime filter evaluation. Dynamic negative index parameters also require fallback; without it, a negative runtime index fails.
+
+Streaming navigation supports read operations only. Writes and Find dynamic selectors are compile-time errors, including when fallback is enabled.
+
+See [Benchmarks](/docs/benchmarks) for streaming navigation measurements and comparisons.
 
 ## Performance
 
