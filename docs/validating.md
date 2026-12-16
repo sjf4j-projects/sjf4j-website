@@ -438,13 +438,13 @@ email.isValid("not-an-email", true); // false
 email.isValid("alice@example.org", true); // true
 ```
 
-A schema using the 2020-12 format-assertion vocabulary can require assertions independently of this option. `SchemaValidator` uses strict format checking by default, unlike `SchemaPlan`. Format checks do not replace an explicit type constraint.
+A schema using the 2020-12 format-assertion vocabulary can require assertions independently of this option. `RuntimeValidator` uses strict format checking by default, unlike `SchemaPlan`. Format checks do not replace an explicit type constraint.
 
 ## Annotation-Based Validation
 
 ### Schema binding
 
-Use `@ValidJsonSchema` on a Java type when a schema belongs to the model itself. `SchemaValidator` resolves and caches its plans; create one validator for repeated calls:
+Use `@ValidJsonSchema` on a Java type when a schema belongs to the model itself. `RuntimeValidator` resolves and caches its plans; create one validator for repeated calls:
 
 ```java
 @ValidJsonSchema(ref = "classpath:/schemas/user.json")
@@ -453,7 +453,7 @@ public class AnnotatedUser {
     public int age;
 }
 
-SchemaValidator validator = new SchemaValidator();
+RuntimeValidator validator = new RuntimeValidator();
 AnnotatedUser user = new AnnotatedUser();
 user.name = "Alice";
 user.age = 18;
@@ -485,7 +485,7 @@ SchemaLoader.Local loader = new SchemaLoader.Local(
         URI.create("classpath:/schemas/"));
 SchemaRegistry registry = new SchemaRegistry();
 
-SchemaValidator validator = new SchemaValidator(loader, registry, false);
+RuntimeValidator validator = new RuntimeValidator(loader, registry, false);
 SchemaPlan preloaded = validator.load("user.json");
 ```
 
@@ -564,7 +564,7 @@ The generated implementation is `UserValidator_Impl`. Reuse its instance.
 | `void` | Throw ValidationException on failure |
 | `ValidationResult` | Collect diagnostics through Runtime; requires `fallback = true` |
 
-Each abstract method accepts one input value and optionally a second primitive `boolean strictFormat`. The default format mode is non-strict when that argument is omitted. Extra arguments and unresolved type variables are not supported. A null root is validated as JSON null, unlike the annotation-only `SchemaValidator` facade.
+Each abstract method accepts one input value and optionally a second primitive `boolean strictFormat`. The default format mode is non-strict when that argument is omitted. Extra arguments and unresolved type variables are not supported. A null root is validated as JSON null, unlike the annotation-only `RuntimeValidator` facade.
 
 ### Selecting a schema
 
