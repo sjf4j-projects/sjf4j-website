@@ -213,7 +213,7 @@ With a POJO + `extra` Map, known and unknown fields live in separate structures.
 - **One model, one access path:** declared properties and dynamic members participate in the same OBNT structure and structural operations—no separate `extra` handling or adaptation.
 - **No upfront extra Map:** dynamic storage is allocated only when needed.
 
-Choose JOJO when data has a **stable typed core but can grow with additional fields**. Common examples include evolving API responses, JDBC projections and reports, event payloads, and extensible configuration or plugin data.
+Choose JOJO when data has a **stable typed core but can grow with additional fields**. Common examples include evolving API and AI service responses, AI tool-call payloads, JDBC projections and reports, event payloads, and extensible configuration or plugin data.
 
 For this combination of consistency, flexibility, and efficient storage, **JOJO is our strongly recommended choice**.
 
