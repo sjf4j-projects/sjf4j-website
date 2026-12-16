@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "29de4574b865503fd9810e9d60663d25c01c1554"
+translationSourceSha: "7d5c380ba9be7fb7e62d6324af498e6962d2c865"
 ---
 
 # 性能基准 {#benchmarks}
