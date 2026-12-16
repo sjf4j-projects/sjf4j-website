@@ -1,14 +1,14 @@
 ---
 title: "对象导航"
-description: "使用 JSONPath、JSON Pointer、NodeStream 和 Compiled Navigation 查询、修改 Java 对象。"
-translationSourceSha: "5153900dbd441a882286ce75dd850a6d19330638"
+description: "使用 JSONPath、JSON Pointer、Compiled Navigation 和 Streaming Navigation 导航 Java 对象及序列化 JSON、YAML。"
+translationSourceSha: "0b4a51ebdd9840724c5580f9aa03ff1ae0c8887f"
 ---
 
 # 对象导航 {#navigating}
 
-SJF4J 将 **JSONPath (RFC 9535)** 和 **JSON Pointer (RFC 6901)** 应用于普通 Java 对象。使用同一套 API 读取、查询、修改受支持的 OBNT 模型，无须构建中间 JSON 树。
+SJF4J 将 **JSONPath (RFC 9535)** 和 **JSON Pointer (RFC 6901)** 应用于 Java 对象及序列化输入。Runtime Navigation 和 Compiled Navigation 操作受支持的 OBNT 模型；Streaming Navigation 则直接对序列化 JSON 或 YAML 执行路径查询，无须先构建完整文档树。
 
-对于动态表达式，可以使用 Runtime Navigation；对于编译期已知的路径，可以使用 `@CompiledNavigator`。两者都基于 [OBNT (Object-Based Node Tree)](/docs/modeling)。
+动态表达式使用 Runtime Navigation；针对 Java 对象和 OBNT Node 的构建期固定路径使用 Compiled Navigation；直接导航序列化输入则使用 Streaming Navigation。Compiled Navigation 与 Streaming Navigation 共用 `@CompiledNavigator` 声明入口，但采用不同的执行模型。
 
 ## Runtime Navigation {#runtime-navigation}
 
@@ -482,9 +482,9 @@ nav.setTheme(user, "dark");
 
 ### 编译与回退 {#compilation-and-fallback}
 
-Compiled Navigation**不会将整条路径委托给运行时求值器**。支持的属性、下标、通配符、切片、联合与递归后代遍历会生成 Java 代码。
+Node Navigation 的 Compiled 执行**不会将整条路径委托给运行时求值器**。支持的属性、下标、通配符、切片、联合与递归后代遍历会生成 Java 代码。
 
-默认 `fallback = false`。设置 `@CompiledNavigator(fallback = true)` 后，不支持的 `@FindByPath` 过滤谓词可以使用 Runtime 求值，外围遍历仍使用生成代码。这不是整条路径的 Fallback。不支持的路径操作或无效声明仍会在编译期失败。
+对于 Node Navigation，默认 `fallback = false`。设置 `@CompiledNavigator(fallback = true)` 后，不支持的 `@FindByPath` 过滤谓词可以使用 Runtime 求值，外围遍历仍使用生成代码。这不是整条路径的 Fallback。不支持的路径操作或无效声明仍会在编译期失败。序列化输入的 fallback 使用不同的局部物化机制，参阅 [Streaming Navigation](#streaming-navigation)。
 
 在接口中声明自定义 ValueCodec、ExternalNode 和 RegexEngine 字段。例如，使用 RE2/J 作为路径正则引擎：
 
@@ -499,6 +499,94 @@ public interface UserNavigator {
 ```
 
 扩展作用域与回退规则参阅 [Compiled APIs](/docs/compiled#extension-scope)，注解处理器配置参阅 [Installation](/docs/installation)。
+
+## Streaming Navigation {#streaming-navigation}
+
+Streaming Navigation 直接对序列化 JSON 或 YAML 输入执行编译后的路径。它会跳过未选中的子树，只绑定选中的值，无须构建完整文档树。它与 Compiled Navigation 共用 `@CompiledNavigator` 注解，但采用独立的流式执行路径。
+
+### 输入类型与基本用法
+
+方法的第一个参数决定该操作是否导航序列化输入。String 和 byte 数组可能是普通 Java 值，因此必须使用 `@Input` 明确标记。Reader 和 InputStream 会自动选择 Streaming Navigation，也可以显式添加 `@Input`。
+
+| 输入类型 | `@Input` |
+| --- | --- |
+| `String` | 必须 |
+| `byte[]` | 必须 |
+| `Reader` | 可选 |
+| `InputStream` | 可选 |
+
+```java
+@CompiledNavigator(backend = Backend.JACKSON2)
+interface UserInputNavigator {
+
+    @GetByPath("$.users[2].name")
+    String name(@Input String json);
+
+    @GetByPath("$.users[2]")
+    User user(Reader reader);
+
+    @FindByPath("$.users[*].name")
+    List<String> names(@Input byte[] json);
+}
+```
+
+格式默认为 JSON，Backend 默认为 AUTO。通过 `@CompiledNavigator` 配置；Backend 会与所选格式一起解析。支持 JSON 和 YAML，其中 YAML 使用 SnakeYAML 事件解析器。这些配置只应用于序列化输入方法，不影响 Node Navigation。
+
+### 流式选择器
+
+Streaming Get 和 Find 可以直接执行以下选择器：
+
+| 操作 | 直接流式支持 |
+| --- | --- |
+| Get | Name、非负下标、String/int 路径参数，以及非根 JSON Pointer |
+| Find | Name、非负下标、Wildcard、正向 Slice，以及单目标 JSON Pointer |
+
+Find 选择器按输入遍历顺序组合。正向 Slice 的边界必须为非负数，步长必须为正数。根路径 Find（`$`）会将根节点作为一个匹配结果。Find 返回 `List<T>`；选中的值通过共享的编译期类型绑定能力转换为声明的结果类型。
+
+### 提前终止与完整扫描
+
+默认情况下，`earlyTerminate = true`。当请求的结果已经确定时，Streaming Navigation 会停止读取，而不是消费完整文档。未选中的子树会被跳过，不会被物化。
+
+如果需要消费完整文档，可以设置 `earlyTerminate = false`：
+
+```java
+@CompiledNavigator(
+    backend = Backend.JACKSON2,
+    earlyTerminate = false
+)
+interface CompleteInputNavigator {
+    @GetByPath("$.users[2].name")
+    String name(@Input String json);
+}
+```
+
+完整扫描会消费整个文档并检查文档终止状态。默认提前终止模式不保证未读取的后缀有效。两种模式都可能触发底层读取器预读，因此调用后的输入位置不能作为可靠的续读边界。操作结束后 Parser 会关闭，但传入的 Reader 或 InputStream 仍由调用方负责管理。
+
+### 回退与局部物化
+
+并非所有选择器都能由流式 Parser 直接执行。默认情况下，不支持的选择器会在编译期报错。设置 `fallback = true` 后，编译器可以物化所需子树，再交给现有的 Compiled Node Navigation 实现继续处理：
+
+```java
+@CompiledNavigator(
+    backend = Backend.JACKSON2,
+    fallback = true
+)
+interface FlexibleInputNavigator {
+    @FindByPath("$.users[?@.age >= 18].name")
+    List<String> adultNames(@Input String json);
+}
+```
+
+| 操作 | 需要回退的选择器 |
+| --- | --- |
+| Get | 负数下标 |
+| Find | Descendant、Union、Filter、负数下标，以及非正向 Slice |
+
+回退是局部的：外围流式选择器仍然可以跳过无关输入。如果 Filter 引用了文档根节点，为保留求值上下文，可能需要物化整个根文档。Streaming fallback 使用 Compiled Node Navigation，不会切换到 Runtime 路径解释或 Runtime Filter 求值。动态负数下标参数同样需要开启 fallback；否则传入负数时会在执行期失败。
+
+Streaming Navigation 仅支持读取操作。写入和 Find 动态选择器即使开启 fallback，也会在编译期报错。
+
+Streaming Navigation 的性能测量与对比参阅 [Benchmarks](/docs/benchmarks)。
 
 ## 性能 {#performance}
 
