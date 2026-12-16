@@ -109,8 +109,8 @@ interface UserMapper {
 }
 
 UserRow user = users.get(0);
-long id = user.id;                       // 强类型属性
-String email = user.getString("email");  // 动态成员
+long id = user.id;                       // Typed property
+String email = user.getString("email");  // Dynamic member
 ```
 
 它兼具 POJO 的类型安全性和 Map 的灵活性，特别适合结构持续演进的查询结果。严格定义的数据契约可以使用 POJO 或 Record，完全动态的结构则可以使用 Map。
