@@ -35,7 +35,7 @@ The same compile-time programming model covers five capabilities:
 | Annotation | Generated capability | Guide |
 | --- | --- | --- |
 | `@CompiledBinder` | Specialized reads and writes for selected formats and backends | [Binding](/docs/binding) |
-| `@CompiledNavigator` | JSONPath access, querying, and updates | [Navigating](/docs/navigating) |
+| `@CompiledNavigator` | JSONPath navigation over OBNT nodes and serialized input | [Navigating](/docs/navigating) |
 | `@CompiledValidator` | Validation of statically bound JSON Schemas | [Validating](/docs/validating) |
 | `@CompiledMapper` | Java object-to-object mapping and updates | [Object Mapping](/docs/mapping) |
 | `@CompiledJdbcMapper` | Direct JDBC `ResultSet`-to-object mapping | [JDBC Mapping](/docs/jdbc-mapping) |
@@ -205,7 +205,7 @@ Fallback is capability-specific, not a universal switch:
 | Binder | May delegate values or containing objects (including the root) to Runtime binding |
 | Mapper | May use Runtime conversion for selected values; no whole-method fallback option |
 | JDBC Mapper | May use Runtime conversion for selected columns; no general row-mapper fallback |
-| Navigator | `fallback = true` permits unsupported find predicates to use Runtime evaluation; traversal remains generated |
+| Navigator | Node navigation: unsupported Find predicates may use Runtime evaluation; serialized input: `fallback = true` permits local materialization for selectors unsupported by streaming |
 | Validator | `fallback = true` permits a whole validation method to delegate to SchemaPlan, and is required for ValidationResult methods |
 
 For Navigator and Validator, `fallback` defaults to false. Invalid declarations and unsupported operations outside the permitted fallback boundary are rejected rather than silently ignored. Fallback is not a retry mechanism for invalid input.
