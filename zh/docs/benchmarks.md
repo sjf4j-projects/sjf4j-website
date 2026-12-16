@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "8e7469d20482eca08fb1c9d1f04419ce073b29dd"
+translationSourceSha: "213034d158367abe03bff85c74fabaf20440cfd1"
 ---
 
 # 性能基准 {#benchmarks}
@@ -171,7 +171,7 @@ SJF4J 可直接校验 Java 对象。Creek 基准比较已解析的 POJO、Map �
 <div class="benchmark-bars-pair">
 
 <BenchmarkBars
-  comparison="Runtime / Compiled · NetworkNT / Runtime · 仅校验"
+  comparison="Runtime / Compiled · 仅校验"
   scale="log"
   :items="[
     { label: 'POJO · Runtime / Compiled', speedup: 53.6 },
