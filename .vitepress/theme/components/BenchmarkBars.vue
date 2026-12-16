@@ -32,7 +32,7 @@ function barWidth(speedup: number): string {
 }
 
 function formatRatio(value: number): string {
-  return `${Number(value.toFixed(2))}×`
+  return `${value > 1000 ? Math.round(value) : Number(value.toFixed(2))}×`
 }
 </script>
 
