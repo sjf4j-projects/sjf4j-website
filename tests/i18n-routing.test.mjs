@@ -419,6 +419,8 @@ test('JDBC Result Mapping translation preserves code and prepared mapper semanti
   assert.ok(translation.includes('不持有 ResultSet'))
   assert.ok(translation.includes('我们推荐使用 JOJO'))
   assert.ok(translation.includes('动态成员'))
+  assert.ok(source.includes('/docs/modeling#object-nodes'))
+  assert.ok(translation.includes('/zh/docs/modeling#object-nodes'))
 })
 
 test('Patching translation keeps page switching, anchors, and all source examples', () => {
