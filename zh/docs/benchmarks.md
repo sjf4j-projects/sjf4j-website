@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "213034d158367abe03bff85c74fabaf20440cfd1"
+translationSourceSha: "c9b2810123b02ce69def45470d56dab5d687e687"
 ---
 
 # 性能基准 {#benchmarks}
@@ -152,7 +152,6 @@ SJF4J Streaming 支持完整的 JSONPath 语法（RFC 9535）。本次 Get 基�
     { label: 'Jackson 3 · Head', speedup: 1528.44 },
     { label: 'Fastjson2 · Head', speedup: 75.33 },
     { label: 'Gson · Head', speedup: 1529.84 },
-    { label: 'JSON-P · Head', speedup: 1458.59 },
   ]"
 />
 
