@@ -165,17 +165,11 @@ Find** across six supported JSON backends.
   comparison="Raw Runtime / Streaming Early · 1 MiB Find Users"
   :items="[
     { label: 'Jackson 2 · Head', speedup: 1559.35 },
-    { label: 'Jackson 2 · Tail', speedup: 1.55 },
     { label: 'Jackson 3 · Head', speedup: 1528.44 },
-    { label: 'Jackson 3 · Tail', speedup: 1.52 },
     { label: 'Fastjson2 · Head', speedup: 75.33 },
-    { label: 'Fastjson2 · Tail', speedup: 2.21 },
     { label: 'Gson · Head', speedup: 1529.84 },
-    { label: 'Gson · Tail', speedup: 1.86 },
     { label: 'JSON-P · Head', speedup: 1458.59 },
-    { label: 'JSON-P · Tail', speedup: 1.74 },
     { label: 'Simple · Head', speedup: 1160.37 },
-    { label: 'Simple · Tail', speedup: 2.21 }
   ]"
 />
 
@@ -184,10 +178,10 @@ Find** across six supported JSON backends.
 For Get, Jackson Tree parses and materializes the complete document, while
 Jackson `Reader.at` and SJF4J Streaming navigate from the serialized input.
 For Find, Streaming Early uses the default early-termination mode and is compared
-with SJF4J Raw Runtime on the same backend. **Head** places the selected data before
-a large unrelated array; **Tail** places it after that array. The position therefore
-shows how much input can be skipped, while the Tail results demonstrate the benefit
-of avoiding full-tree construction even when most of the document must be read.
+with SJF4J Raw Runtime on the same backend. The Backends chart focuses on **Head**,
+where the selected data appears before a large unrelated array, allowing the parser
+to stop early and skip the remaining input. The Get chart also includes **Tail** to
+show the benefit of avoiding full-tree construction when the target is near the end.
 
 The Get comparison uses Jackson 2 and a single User result. The Backends comparison
 uses eight User results and covers Jackson 2, Jackson 3, Fastjson2, Gson, JSON-P,
