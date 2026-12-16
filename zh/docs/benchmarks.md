@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "aaf5f23a85a1431c8d0c6ec34664e355e1633b0e"
+translationSourceSha: "37a4cb13225f82ca29d5c9995b9c441ba68a79ed"
 ---
 
 # 性能基准 {#benchmarks}
@@ -183,6 +183,8 @@ JSON Schema 可以直接校验 Java 对象，无须先构建中间 JSON 树。�
 
 [JSON Schema 校验完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
+对于直接从序列化 JSON 输入执行的校验，另有独立的 [Schema Streaming Benchmark](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-benchmark.md) 和 [Schema Streaming Backends](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-backends.md) 基准报告。
+
 ## 对象映射 {#object-mapping}
 
 对于普通 POJO 映射，`@CompiledMapper` 的性能通常**接近 MapStruct**；对于嵌套结构或集合密集型负载，部分场景更快。但这并不意味着它相比已经编译优化的 Mapper 能普遍获得数量级的加速。
@@ -244,7 +246,7 @@ SJF4J 可直接在 Java 对象图上生成和应用 RFC 6902 补丁。**100KB Fa
 
 ## 第三方基准与兼容性测试 {#independent-benchmarks}
 
-主仓库是基准配置、完整延迟和内存分配表、原始 JMH 结果及可复现说明的权威来源。上面的九个**完整基准报告**链接直接指向这些数据。
+主仓库是基准配置、完整延迟和内存分配表、原始 JMH 结果及可复现说明的权威来源。上面的十一个**完整基准报告**链接直接指向这些数据。
 
 以下则是**独立的第三方比较或规范兼容性项目**，不是本页加速比数据的来源：
 
