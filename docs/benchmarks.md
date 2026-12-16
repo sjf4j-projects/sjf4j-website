@@ -310,7 +310,7 @@ zjsonpatch uses JsonNode, while SJF4J uses Map/List in these measurements.
 
 The main repository is the source of truth for benchmark configuration,
 complete latency and allocation tables, raw JMH results, and reproducibility
-notes. The seven **Benchmarks** links above lead directly to those reports.
+notes. The nine **Benchmarks** links above lead directly to those reports.
 
 For additional context, the following are **separate third-party comparison
 and compliance projects**, not the sources of the speedup figures on this page:
