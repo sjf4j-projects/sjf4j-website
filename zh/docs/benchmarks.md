@@ -15,7 +15,7 @@ translationSourceSha: "7d5c380ba9be7fb7e62d6324af498e6962d2c865"
 
 <BenchmarkHighlights />
 
-## JVM 数据绑定 {#data-binding-on-the-jvm}
+## JVM 数据绑定 {#data-binding-on-jvm}
 
 在 JVM 上，`@CompiledBinder` 会在编译期针对选定的 JSON 或 YAML 后端生成专用代码。以下图表比较 **100KB POJO 读取**，包括两种模型：**Users**（普通标量字段和嵌套对象）与 **Clients**（包含 UUID、日期时间、十进制数和枚举等类型化值）。
 
