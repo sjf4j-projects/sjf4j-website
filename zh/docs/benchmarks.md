@@ -149,7 +149,6 @@ SJF4J 可以通过生成的流式解析器直接导航序列化 JSON 输入，�
     { label: 'Fastjson2 · Head', speedup: 75.33 },
     { label: 'Gson · Head', speedup: 1529.84 },
     { label: 'JSON-P · Head', speedup: 1458.59 },
-    { label: 'Simple · Head', speedup: 1160.37 },
   ]"
 />
 
