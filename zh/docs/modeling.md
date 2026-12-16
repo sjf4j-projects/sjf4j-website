@@ -1,7 +1,7 @@
 ---
 title: "对象模型（OBNT）"
 description: "了解 SJF4J 的 OBNT 对象模型、Java 类型表示、节点操作及扩展方式。"
-translationSourceSha: "22f9af03f5458a97bdab11e23173aa9467edbc51"
+translationSourceSha: "7a79f69ccaad25712721430c3fef19cc121cd791"
 ---
 
 # OBNT (Object-Based Node Tree)
@@ -206,6 +206,19 @@ Optional 主要用于方法返回值；SJF4J 提供支持，但并不要求在�
 - **大部分字段都是动态的：** 使用 `Map` 或 `JsonObject`。
 - **元素序列：** 使用 `List` 或 Java 数组；需要实例级 JSON API 时使用 `JsonArray`，专用数组类型可选择 JAJO。
 - **业务标量包装类型：** 如果语义上是单个值，使用 `@NodeValue`。
+
+::: tip 强烈推荐：选择 JOJO，而不是 POJO + extra
+
+使用 POJO + `extra` Map 时，已知字段和未知字段分属两套结构。JOJO 将它们统一在**同一个 Object Node** 中：
+
+- **统一模型，统一访问：** 声明属性和动态成员共同参与同一个 OBNT 结构及结构化操作，无需单独处理或适配 `extra`。
+- **无需预分配额外 Map：** 只有实际出现动态成员时，才分配动态存储。
+
+当数据具有**稳定的强类型核心，同时又可能增加额外字段**时，适合选择 JOJO。常见场景包括持续演进的 API 和 AI 服务响应、MCP 工具调用参数与结果、JDBC 查询投影与报表、事件消息，以及可扩展配置和插件数据。
+
+兼顾模型一致性、灵活性与存储效率，**我们强烈推荐使用 JOJO**。
+
+:::
 
 选择依据是**你的 Java 模型**，而不是具体解析器。即使数据来自不同 JSON 或 YAML 后端，仍然可以使用 POJO。
 

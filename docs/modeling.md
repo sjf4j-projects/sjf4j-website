@@ -206,6 +206,19 @@ Prefer the simplest model that expresses your contract:
 - **Sequences:** use `List` or a Java array; choose `JsonArray` for JSON-oriented instance methods or a JAJO for a specialized array type.
 - **Domain-specific scalar wrappers:** use `@NodeValue` when they should behave as values.
 
+::: tip Strongly recommended: JOJO over POJO + extra
+
+With a POJO + `extra` Map, known and unknown fields live in separate structures. JOJO keeps them in **one Object Node**:
+
+- **One model, one access path:** declared properties and dynamic members participate in the same OBNT structure and structural operations—no separate `extra` handling or adaptation.
+- **No upfront extra Map:** dynamic storage is allocated only when needed.
+
+Choose JOJO when data has a **stable typed core but can grow with additional fields**. Common examples include evolving API and AI service responses, MCP tool-call payloads, JDBC projections and reports, event payloads, and extensible configuration or plugin data.
+
+For this combination of consistency, flexibility, and efficient storage, **JOJO is our strongly recommended choice**.
+
+:::
+
 The decision is about **your Java model**, not which parsing library you use. You can keep POJOs even when your input comes from different JSON or YAML backends.
 
 ## Working with Nodes
