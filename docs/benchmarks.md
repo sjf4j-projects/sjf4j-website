@@ -140,6 +140,65 @@ Map/JsonNode/POJO queries; Runtime was faster on the 10KB and 100KB JsonNode fil
 
 [JSONPath Navigation Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/path-benchmark.md)
 
+## JSONPath Streaming Navigation
+
+SJF4J can navigate serialized JSON input directly through a generated streaming parser,
+without first materializing the complete document as a Map/List tree. The two comparisons
+below cover **singular Get** against Jackson's tree and streaming APIs, and **multi-result
+Find** across six supported JSON backends.
+
+<div class="benchmark-bars-pair">
+
+<BenchmarkBars
+  scale="log"
+  comparison="Jackson baseline / SJF4J Streaming · 1 MiB User Get"
+  :items="[
+    { label: 'Head · Jackson Tree', speedup: 3905.442 },
+    { label: 'Head · Jackson Reader.at', speedup: 1.188 },
+    { label: 'Tail · Jackson Tree', speedup: 1.618 },
+    { label: 'Tail · Jackson Reader.at', speedup: 1.030 }
+  ]"
+/>
+
+<BenchmarkBars
+  scale="log"
+  comparison="Raw Runtime / Streaming Early · 1 MiB Find Users"
+  :items="[
+    { label: 'Jackson 2 · Head', speedup: 1559.35 },
+    { label: 'Jackson 2 · Tail', speedup: 1.55 },
+    { label: 'Jackson 3 · Head', speedup: 1528.44 },
+    { label: 'Jackson 3 · Tail', speedup: 1.52 },
+    { label: 'Fastjson2 · Head', speedup: 75.33 },
+    { label: 'Fastjson2 · Tail', speedup: 2.21 },
+    { label: 'Gson · Head', speedup: 1529.84 },
+    { label: 'Gson · Tail', speedup: 1.86 },
+    { label: 'JSON-P · Head', speedup: 1458.59 },
+    { label: 'JSON-P · Tail', speedup: 1.74 },
+    { label: 'Simple · Head', speedup: 1160.37 },
+    { label: 'Simple · Tail', speedup: 2.21 }
+  ]"
+/>
+
+</div>
+
+For Get, Jackson Tree parses and materializes the complete document, while
+Jackson `Reader.at` and SJF4J Streaming navigate from the serialized input.
+For Find, Streaming Early uses the default early-termination mode and is compared
+with SJF4J Raw Runtime on the same backend. **Head** places the selected data before
+a large unrelated array; **Tail** places it after that array. The position therefore
+shows how much input can be skipped, while the Tail results demonstrate the benefit
+of avoiding full-tree construction even when most of the document must be read.
+
+The Get comparison uses Jackson 2 and a single User result. The Backends comparison
+uses eight User results and covers Jackson 2, Jackson 3, Fastjson2, Gson, JSON-P,
+and Simple. Ratios are calculated within each backend's own runner; they are not
+absolute performance rankings across backends. Both charts use a logarithmic scale
+so the Head and Tail results remain readable together.
+
+<small>v1.5.5-SNAPSHOT · Temurin 25 · JMH · December 15, 2026. Full JMH runs with three independent forks; latency uses Best 2 Mean. Get compares JSON Pointer Get implementations; Backends compares JSONPath Find implementations. See each report for workload details, absolute latency, allocation, and raw results.</small>
+
+[Streaming Get Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/streaming-get-benchmark.md) · [Streaming Navigator Backends](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/streaming-navigator-backends.md)
+
 ## JSON Schema Validation
 
 JSON Schema validation can operate directly on Java objects without first
