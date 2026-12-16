@@ -90,6 +90,31 @@ Records and single-constructor classes use constructor arguments. Maps preserve 
 
 Use `@MappingCreator` to select an implementation or custom factory. JDBC mapping does not synthesize nested object graphs or update existing objects.
 
+## Recommended: JOJO
+
+**For most JDBC query results, we recommend JOJO.**
+
+JOJO combines typed Java properties with dynamic members. Declare the fields your application relies on, while unconsumed columns are retained as dynamic members.
+
+```java
+class UserRow extends JsonObject {
+    public long id;
+    public String userName;
+}
+
+@CompiledJdbcMapper
+interface UserMapper {
+    List<UserRow> users(ResultSet rs);
+}
+
+UserRow user = users.get(0);
+long id = user.id;                       // Typed property
+String email = user.getString("email");  // Dynamic member
+```
+
+This combines the type safety of POJOs with the flexibility of Maps, making JOJO a good fit for evolving query results. Use POJOs or Records for strictly defined data contracts, and Maps for fully dynamic structures.
+
+
 ## Column Mapping
 
 ### Automatic matching
