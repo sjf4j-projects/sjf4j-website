@@ -1,7 +1,7 @@
 ---
 title: "对象模型（OBNT）"
 description: "了解 SJF4J 的 OBNT 对象模型、Java 类型表示、节点操作及扩展方式。"
-translationSourceSha: "22f9af03f5458a97bdab11e23173aa9467edbc51"
+translationSourceSha: "600cddcdfd17649fa93da76f6833ac8366edcedd"
 ---
 
 # OBNT (Object-Based Node Tree)
@@ -131,6 +131,21 @@ System.out.println(Nodes.inspect(user));
 输出中的 `*` 标记已声明的 Java 属性；`age`、`active` 等不带星号的成员是从 JSON 保留下来的动态属性。你还可以通过 `user.put("verified", true)` 在运行时添加成员。
 
 这是一种**开放对象模型**：稳定字段保留 Java 类型，扩展字段不必修改类定义就能访问。如果领域模型不需要动态字段，POJO 仍是更简单的默认选择。
+
+::: tip 强烈推荐：使用 JOJO 构建混合数据模型
+
+JOJO 将 POJO 和 Map 的优势统一在同一个对象模型中：
+
+- **类型安全：** 已声明属性保留正常的 Java 类型和直接访问方式。
+- **动态灵活性：** 未声明的成员可以保留和访问，无需修改类定义。
+- **统一的 Object Node：** 声明属性和动态成员共同参与同一个 OBNT 结构及结构化操作。与独立的 `extra` Map 不同，无需维护第二套访问方式或单独适配结构操作。
+- **高效存储：** 仅在需要动态成员时才分配动态存储。
+
+JOJO 尤其适合**持续演进的 API 响应**、**JDBC 查询投影与报表**、**事件消息**，以及**可扩展配置和插件数据**。
+
+封闭的数据契约使用 POJO 或 Record；完全动态的数据使用 Map 或 JsonObject。当模型既需要强类型核心字段，又需要可扩展成员时，**我们强烈推荐使用 JOJO**。
+
+:::
 
 | 操作 | POJO | JOJO |
 | --- | --- | --- |
