@@ -572,6 +572,7 @@ test('Benchmarks translation preserves all plotted numbers and display component
   assert.ok(!translated.includes("label: 'Simple', speedup: 1.36"))
   assert.ok(!translated.includes('## JSON Schema Streaming Validation'))
   assert.ok(translated.includes('comparison="Runtime / Compiled · 仅校验"'))
+  assert.ok(!translated.includes('NetworkNT / Runtime · 仅校验'))
   for (const anchor of ['performance-at-a-glance', 'data-binding-on-jvm',
     'binding-on-graalvm-native-image', 'jsonpath-navigation', 'jsonpath-streaming-navigation',
     'json-schema-validation', 'json-schema-streaming-validation', 'object-mapping', 'jdbc-result-mapping',
