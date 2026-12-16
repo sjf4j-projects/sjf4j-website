@@ -1,7 +1,7 @@
 ---
 title: "JDBC 结果映射"
 description: "使用 CompiledJdbcMapper 将 JDBC ResultSet 直接映射为 Java 对象。"
-translationSourceSha: "b427afcb731a7b7110cdcc1a5a18e17c49cadabd"
+translationSourceSha: "2fa97d45d31a53bcd7f699b86d9af0139227fa7e"
 ---
 
 # JDBC 结果映射 {#jdbc-result-mapping}
@@ -113,7 +113,7 @@ long id = user.id;                       // Typed property
 String email = user.getString("email");  // Dynamic member
 ```
 
-它兼具 POJO 的类型安全性和 Map 的灵活性，特别适合结构持续演进的查询结果。严格定义的数据契约可以使用 POJO 或 Record，完全动态的结构则可以使用 Map。
+它兼具 POJO 的类型安全性和 Map 的灵活性，特别适合结构持续演进的查询结果。严格定义的数据契约可以使用 POJO 或 Record，完全动态的结构则可以使用 Map。 关于 JOJO 和对象节点的更多说明，请参阅[建模：Object Nodes](/zh/docs/modeling#object-nodes)。
 
 
 ## 列映射 {#column-mapping}
