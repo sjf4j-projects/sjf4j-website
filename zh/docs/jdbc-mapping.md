@@ -113,7 +113,7 @@ long id = user.id;                       // Typed property
 String email = user.getString("email");  // Dynamic member
 ```
 
-它兼具 POJO 的类型安全性和 Map 的灵活性，特别适合结构持续演进的查询结果。严格定义的数据契约可以使用 POJO 或 Record，完全动态的结构则可以使用 Map。 关于 JOJO 和对象节点的更多说明，请参阅[建模：Object Nodes](/zh/docs/modeling#object-nodes)。
+它兼具 POJO 的类型安全性和 Map 的灵活性，特别适合结构持续演进的查询结果。严格定义的数据契约可以使用 POJO 或 Record，完全动态的结构则可以使用 Map。 关于 JOJO 的结构与行为，更多说明请参阅 [Modeling：Object Nodes](/zh/docs/modeling#object-nodes)。
 
 
 ## 列映射 {#column-mapping}
