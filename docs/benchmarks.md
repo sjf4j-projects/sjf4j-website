@@ -142,10 +142,9 @@ Map/JsonNode/POJO queries; Runtime was faster on the 10KB and 100KB JsonNode fil
 
 ## JSONPath Streaming Navigation
 
-SJF4J can navigate serialized JSON input directly through a generated streaming parser,
-without first materializing the complete document as a Map/List tree. The two comparisons
-below cover **singular Get** against Jackson's tree and streaming APIs, and **multi-result
-Find** across six supported JSON backends.
+Navigate serialized JSON directly with a generated streaming parser, without building
+a full node tree. The charts compare single-result Get with Jackson and multi-result Find
+across five JSON backends.
 
 <div class="benchmark-bars-pair">
 
@@ -176,19 +175,9 @@ Find** across six supported JSON backends.
 
 </div>
 
-For Get, Jackson Tree parses and materializes the complete document, while
-Jackson `Reader.at` and SJF4J Streaming navigate from the serialized input.
-For Find, Streaming Early uses the default early-termination mode and is compared
-with SJF4J Raw Runtime on the same backend. The Backends chart focuses on **Head**,
-where the selected data appears before a large unrelated array, allowing the parser
-to stop early and skip the remaining input. The Get chart also includes **Tail** to
-show the benefit of avoiding full-tree construction when the target is near the end.
-
-The Get comparison uses Jackson 2 and a single User result. The Backends comparison
-uses eight User results and covers Jackson 2, Jackson 3, Fastjson2, Gson, JSON-P,
-and Simple. Ratios are calculated within each backend's own runner; they are not
-absolute performance rankings across backends. Both charts use a logarithmic scale
-so results across different performance ranges remain readable together.
+Get compares Jackson Tree and `Reader.at` with SJF4J Streaming for **Head** and **Tail**.
+Backends compares early-terminating Find with Raw Runtime for **Head** workloads across
+five backends. Ratios are measured within each backend, not as cross-backend rankings.
 
 <small>v1.5.5-SNAPSHOT · Temurin 25 · JMH · December 15, 2026. Full JMH runs with three independent forks; latency uses Best 2 Mean. Get compares JSON Pointer Get implementations; Backends compares JSONPath Find implementations. See each report for workload details, absolute latency, allocation, and raw results.</small>
 
