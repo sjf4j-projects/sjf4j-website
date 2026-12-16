@@ -565,6 +565,7 @@ test('Benchmarks translation preserves all plotted numbers and display component
   assert.equal((translated.match(/<div class="benchmark-bars-pair">/g) || []).length, 6)
   assert.ok(translated.includes('## Schema 流式校验 {#json-schema-streaming-validation}'))
   assert.ok(!translated.includes("label: 'JsonNode · NetworkNT / Runtime'"))
+  assert.ok(!translated.includes('comparison="Runtime / Compiled · NetworkNT / Runtime · 仅校验"'))
   assert.ok(translated.includes('NetworkNT / Runtime：**2.41×**'))
   assert.ok(translated.includes("label: 'Jackson2 · without validation', speedup: 1.19"))
   assert.ok(translated.includes("label: 'Jackson2 + Runtime validation', speedup: 1.83"))
