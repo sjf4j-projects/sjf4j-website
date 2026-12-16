@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "9827c4aac44d219e12baf78362ca844b601a0c67"
+translationSourceSha: "8e7469d20482eca08fb1c9d1f04419ce073b29dd"
 ---
 
 # 性能基准 {#benchmarks}
@@ -158,7 +158,7 @@ SJF4J Streaming 支持完整的 JSONPath 语法（RFC 9535）。本次 Get 基�
 
 </div>
 
-Get 比较 Jackson Tree、`Reader.at` 与 SJF4J Streaming 在 **Head** 和 **Tail** 位置的表现。Backends 比较五种后端在 **Head** 场景下提前终止 Find 与 Raw Runtime 的性能；加速比仅在各自后端内计算，不代表后端之间的排名。
+Get 比较 Jackson Tree、`Reader.at` 与 SJF4J Streaming 在 **Head** 和 **Tail** 位置的表现。Backends 比较四种后端在 **Head** 场景下提前终止 Find 与 Raw Runtime 的性能；加速比仅在各自后端内计算，不代表后端之间的排名。
 
 <small>v1.5.5-SNAPSHOT · Temurin 25 · JMH · December 15, 2026. 完整 JMH 测试，3 个独立 fork，延迟取最快两个的均值。Get 比较 JSON Pointer Get 实现；Backends 比较 JSONPath Find 实现。工作负载详情、绝对延迟、内存分配和原始结果请参阅完整报告。</small>
 
@@ -176,21 +176,22 @@ SJF4J 可直接校验 Java 对象。Creek 基准比较已解析的 POJO、Map �
   :items="[
     { label: 'POJO · Runtime / Compiled', speedup: 53.6 },
     { label: 'Map · Runtime / Compiled', speedup: 2.31 },
-    { label: 'JsonNode · NetworkNT / Runtime', speedup: 2.41 }
   ]"
 />
 
 <BenchmarkBars
-  comparison="Jackson2 / SJF4J Compiled · POJO 往返"
+  comparison="Jackson2 baseline / CompiledBinder + CompiledValidator · POJO 往返"
   :items="[
-    { label: '仅绑定', speedup: 1.21 },
-    { label: '绑定 + 校验', speedup: 1.83 }
+    { label: 'Jackson2 · without validation', speedup: 1.19 },
+    { label: 'Jackson2 + Runtime validation', speedup: 1.83 }
   ]"
 />
 
 </div>
 
-每组校验对比均使用相同的输入表示。带校验的往返测试比较 Jackson2 + SJF4J Runtime Validator 与 CompiledBinder + CompiledValidator。
+图中两组校验对比均使用相同的输入表示。NetworkNT 的 JsonNode 结果单独说明，不放入图表，因为它与 POJO 和 Map 的输入表示不对等：在相同的 Jackson2 JsonNode 上，NetworkNT 耗时 **9.758 µs/op**，SJF4J Runtime 耗时 **4.051 µs/op**（NetworkNT / Runtime：**2.41×**）。
+
+右图固定以 **CompiledBinder + CompiledValidator**（**5.888 µs/op**）为分母，分别比较 Jackson2 不含校验（**7.024 µs/op**）和 Jackson2 + Runtime 校验（**10.779 µs/op**）。比值为分子延迟 / 分母延迟，大于 1× 表示 Compiled 往返更快。
 
 **CompiledBinder + CompiledValidator** 完成序列化、反序列化和校验仅需 **5.888 µs/op**，比 Jackson2 单纯完成序列化和反序列化（**不含校验**，7.024 µs/op）还快 **1.19×**。
 
@@ -198,7 +199,7 @@ SJF4J 可直接校验 Java 对象。Creek 基准比较已解析的 POJO、Map �
 
 [JSON Schema 校验完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
-## JSON Schema 流式校验 {#json-schema-streaming-validation}
+## Schema 流式校验 {#json-schema-streaming-validation}
 
 SJF4J 可直接校验序列化 JSON，无须构建完整节点树。两组基准均测量端到端解析和校验性能。
 
@@ -218,9 +219,7 @@ SJF4J 可直接校验序列化 JSON，无须构建完整节点树。两组基准
     { label: 'Jackson 2', speedup: 1.81 },
     { label: 'Jackson 3', speedup: 1.70 },
     { label: 'Fastjson2', speedup: 2.30 },
-    { label: 'Gson', speedup: 1.48 },
-    { label: 'JSON-P', speedup: 1.45 },
-    { label: 'Simple', speedup: 1.36 }
+    { label: 'Gson', speedup: 1.48 }
   ]"
 />
 
