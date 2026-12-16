@@ -163,6 +163,7 @@ Find** across six supported JSON backends.
 <BenchmarkBars
   scale="log"
   comparison="Raw Runtime / Streaming Early · 1 MiB Find Users"
+  :integer-above="1000"
   :items="[
     { label: 'Jackson 2 · Head', speedup: 1559.35 },
     { label: 'Jackson 3 · Head', speedup: 1528.44 },
