@@ -145,6 +145,8 @@ Map/JsonNode/POJO queries; Runtime was faster on the 10KB and 100KB JsonNode fil
 SJF4J navigates serialized JSON directly, without building a full node tree.
 The charts compare single-result Get with Jackson and multi-result Find across five backends.
 
+SJF4J Streaming supports full JSONPath (RFC 9535). This Get benchmark uses JSON Pointer because Jackson's `ObjectReader.at` supports only JSON Pointer.
+
 <div class="benchmark-bars-pair">
 
 <BenchmarkBars
