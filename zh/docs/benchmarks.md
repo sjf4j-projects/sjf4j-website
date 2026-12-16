@@ -131,6 +131,7 @@ SJF4J 可以通过生成的流式解析器直接导航序列化 JSON 输入，�
 <BenchmarkBars
   scale="log"
   comparison="Jackson 基准 / SJF4J Streaming · 1 MiB User Get"
+  :integer-above="1000"
   :items="[
     { label: 'Head · Jackson Tree', speedup: 3905.442 },
     { label: 'Head · Jackson Reader.at', speedup: 1.188 },
