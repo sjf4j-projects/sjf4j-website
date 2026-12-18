@@ -203,7 +203,7 @@ with and without validation.
 />
 
 <BenchmarkBars
-  comparison="Baseline / CompiledBinder + CompiledValidator · POJO roundtrip"
+  comparison="Baseline / Compiled · POJO roundtrip"
   :items="[
     { label: 'Jackson2 · without validation', speedup: 1.17 },
     { label: 'Jackson2 + Corvus', speedup: 1.49 },
