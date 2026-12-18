@@ -188,7 +188,7 @@ Ratios are measured within each backend, not as cross-backend rankings.
 ## JSON Schema Validation
 
 SJF4J validates Java objects directly. The Creek benchmark compares validation
-on pre-parsed POJOs, Maps and Jackson2 JsonNodes, plus POJO binding roundtrips
+on pre-parsed POJOs, Maps, Jackson2 JsonNodes and Corvus JsonDocuments, plus POJO binding roundtrips
 with and without validation.
 
 <div class="benchmark-bars-pair">
@@ -197,38 +197,33 @@ with and without validation.
   comparison="Runtime / Compiled · validation only"
   scale="log"
   :items="[
-    { label: 'POJO · Runtime / Compiled', speedup: 53.6 },
-    { label: 'Map · Runtime / Compiled', speedup: 2.31 },
+    { label: 'POJO · Runtime / Compiled', speedup: 44.42 },
+    { label: 'Map · Runtime / Compiled', speedup: 5.65 },
   ]"
 />
 
 <BenchmarkBars
-  comparison="Jackson2 baseline / CompiledBinder + CompiledValidator · POJO roundtrip"
+  comparison="Baseline / CompiledBinder + CompiledValidator · POJO roundtrip"
   :items="[
-    { label: 'Jackson2 · without validation', speedup: 1.19 },
-    { label: 'Jackson2 + Runtime validation', speedup: 1.83 }
+    { label: 'Jackson2 · without validation', speedup: 1.17 },
+    { label: 'Jackson2 + Corvus', speedup: 1.49 },
+    { label: 'Jackson2 + NetworkNT', speedup: 3.89 }
   ]"
 />
 
 </div>
 
-The two validation charts compare equivalent input representations. The
-NetworkNT JsonNode result is reported separately because it is not comparable
-to the POJO and Map rows: on the same Jackson2 JsonNode, NetworkNT takes
-**9.758 µs/op** and SJF4J Runtime takes **4.051 µs/op** (NetworkNT / Runtime:
-**2.41×**).
-
-For the roundtrip chart, **CompiledBinder + CompiledValidator** is the fixed
-denominator (**5.888 µs/op**). The two numerators are plain Jackson2 without
-validation (**7.024 µs/op**) and Jackson2 + Runtime validation (**10.779 µs/op**).
-Ratios are numerator latency / denominator latency; above 1× means the compiled
-roundtrip is faster.
+On the same pre-parsed Jackson2 JsonNode, NetworkNT takes **7.165 µs/op**
+and SJF4J Runtime takes **2.869 µs/op** (**2.50×**). Corvus validates its own
+pre-parsed JsonDocument in **0.122 µs/op**; these representations are not equivalent.
 
 **CompiledBinder + CompiledValidator** completes serialization, deserialization
-and validation in **5.888 µs/op**, even **1.19× faster** than plain Jackson2
-serialization and deserialization **without validation** (7.024 µs/op).
+and validation in **4.942 µs/op**, **1.17× faster** than Jackson2 without
+validation (5.764 µs/op). The roundtrip chart also compares Jackson2 with
+Corvus and NetworkNT validation. These are complete pipelines, not isolated
+validator comparisons.
 
-<small>v1.5.0 · Temurin 25 · JMH · November 9, 2026 · JSON Schema Draft 2020-12.</small>
+<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 18, 2026. Best 2 Mean of 3 independent forks. Validation and Roundtrip use separate runners.</small>
 
 [JSON Schema Validation Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
@@ -240,10 +235,13 @@ Both benchmarks measure end-to-end parsing and validation.
 <div class="benchmark-bars-pair">
 
 <BenchmarkBars
-  comparison="NetworkNT / Streaming · Runtime / Streaming · Creek"
+  comparison="NetworkNT / Streaming · parse and validate"
   :items="[
-    { label: 'NetworkNT', speedup: 4.11 },
-    { label: 'SJF4J Runtime', speedup: 1.76 }
+    { label: 'Creek', speedup: 5.71 },
+    { label: 'StyleCop', speedup: 2.84 },
+    { label: 'Gitpod Configuration', speedup: 4.24 },
+    { label: 'Ansible Meta', speedup: 4.81 },
+    { label: 'OpenAPI', speedup: 3.03 }
   ]"
 />
 
@@ -259,16 +257,17 @@ Both benchmarks measure end-to-end parsing and validation.
 
 </div>
 
-The Creek comparison uses Jackson2 and includes localized fallback. Streaming
-allocates **3,797 B/op** versus NetworkNT's **31,861 B/op** (an **8.39×**
-reduction factor). The Direct backend workload consumes the entire valid
-document; ratios compare implementations within each backend.
+The first chart compares NetworkNT with Dynamic Compiled Streaming across five
+schema workloads using identical serialized inputs. Corvus is also measured
+in the full report and is faster than Streaming on all five workloads.
+The Direct backend workload consumes the entire valid document; ratios
+compare implementations within each dataset or backend.
 
 With early rejection, Streaming can stop at the first validation failure:
 for an invalid first record in the 1 MiB workload, Jackson2 Streaming is
 **25,700.89×** faster than Raw Runtime, which parses the complete input.
 
-<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 16, 2026 · JSON Schema Draft 2020-12 (Creek). Full JMH runs with three independent forks; latency uses Best 2 Mean. Schema preparation is excluded.</small>
+<small>v1.5.5-SNAPSHOT · Temurin 25 · JMH · December 18, 2026 (schema workloads), December 16, 2026 (backends). Best 2 Mean of 3 independent forks. Schema preparation is excluded; ratios are within each runner.</small>
 
 [Schema Streaming Benchmark](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-benchmark.md) · [Schema Streaming Backends](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-backends.md)
 
