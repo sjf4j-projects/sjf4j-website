@@ -1,7 +1,7 @@
 ---
 title: "性能基准"
 description: "SJF4J 在数据绑定、导航、Schema 校验、对象映射、JDBC 映射、JSON Patch 和 GraalVM Native Image 下的性能测量。"
-translationSourceSha: "213034d158367abe03bff85c74fabaf20440cfd1"
+translationSourceSha: "dd1d6a9b3608c3a8196848223d3a918bddbc7768"
 ---
 
 # 性能基准 {#benchmarks}
@@ -166,7 +166,7 @@ Get 比较 Jackson Tree、`Reader.at` 与 SJF4J Streaming 在 **Head** 和 **Tai
 
 ## JSON Schema 校验 {#json-schema-validation}
 
-SJF4J 可直接校验 Java 对象。Creek 基准比较已解析的 POJO、Map 和 Jackson2 JsonNode 的校验性能，以及包含或不包含校验的 POJO 绑定往返性能。
+SJF4J 可直接校验 Java 对象。Creek 基准比较已解析的 POJO、Map、Jackson2 JsonNode 和 Corvus JsonDocument 的校验性能，以及包含或不包含校验的 POJO 绑定往返性能。
 
 <div class="benchmark-bars-pair">
 
@@ -174,28 +174,27 @@ SJF4J 可直接校验 Java 对象。Creek 基准比较已解析的 POJO、Map �
   comparison="Runtime / Compiled · 仅校验"
   scale="log"
   :items="[
-    { label: 'POJO · Runtime / Compiled', speedup: 53.6 },
-    { label: 'Map · Runtime / Compiled', speedup: 2.31 },
+    { label: 'POJO · Runtime / Compiled', speedup: 44.42 },
+    { label: 'Map · Runtime / Compiled', speedup: 5.65 },
   ]"
 />
 
 <BenchmarkBars
-  comparison="Jackson2 baseline / CompiledBinder + CompiledValidator · POJO 往返"
+  comparison="Baseline / CompiledBinder + CompiledValidator · POJO 往返"
   :items="[
-    { label: 'Jackson2 · without validation', speedup: 1.19 },
-    { label: 'Jackson2 + Runtime validation', speedup: 1.83 }
+    { label: 'Jackson2 · without validation', speedup: 1.17 },
+    { label: 'Jackson2 + Corvus', speedup: 1.49 },
+    { label: 'Jackson2 + NetworkNT', speedup: 3.89 }
   ]"
 />
 
 </div>
 
-图中两组校验对比均使用相同的输入表示。NetworkNT 的 JsonNode 结果单独说明，不放入图表，因为它与 POJO 和 Map 的输入表示不对等：在相同的 Jackson2 JsonNode 上，NetworkNT 耗时 **9.758 µs/op**，SJF4J Runtime 耗时 **4.051 µs/op**（NetworkNT / Runtime：**2.41×**）。
+在相同的预解析 Jackson2 JsonNode 上，NetworkNT 耗时 **7.165 µs/op**，SJF4J Runtime 为 **2.869 µs/op**（**2.50×**）。Corvus 校验其自身预解析的 JsonDocument 耗时 **0.122 µs/op**；不同输入表示不可直接等同比较。
 
-右图固定以 **CompiledBinder + CompiledValidator**（**5.888 µs/op**）为分母，分别比较 Jackson2 不含校验（**7.024 µs/op**）和 Jackson2 + Runtime 校验（**10.779 µs/op**）。比值为分子延迟 / 分母延迟，大于 1× 表示 Compiled 往返更快。
+**CompiledBinder + CompiledValidator** 完成序列化、反序列化和校验仅需 **4.942 µs/op**，比不含校验的 Jackson2（5.764 µs/op）快 **1.17×**。右图还比较 Jackson2 配合 Corvus 和 NetworkNT 校验的性能，均为完整往返链路，而非单独校验耗时。
 
-**CompiledBinder + CompiledValidator** 完成序列化、反序列化和校验仅需 **5.888 µs/op**，比 Jackson2 单纯完成序列化和反序列化（**不含校验**，7.024 µs/op）还快 **1.19×**。
-
-<small>v1.5.0 · Temurin 25 · JMH · 2026 年 11 月 9 日 · JSON Schema Draft 2020-12。</small>
+<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · 2026 年 12 月 18 日。3 个独立 fork，取最快两个的均值；Validation 与 Roundtrip 使用不同 Runner。</small>
 
 [JSON Schema 校验完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
@@ -206,10 +205,13 @@ SJF4J 可直接校验序列化 JSON，无须构建完整节点树。两组基准
 <div class="benchmark-bars-pair">
 
 <BenchmarkBars
-  comparison="NetworkNT / Streaming · Runtime / Streaming · Creek"
+  comparison="NetworkNT / Streaming · 解析与校验"
   :items="[
-    { label: 'NetworkNT', speedup: 4.11 },
-    { label: 'SJF4J Runtime', speedup: 1.76 }
+    { label: 'Creek', speedup: 5.71 },
+    { label: 'StyleCop', speedup: 2.84 },
+    { label: 'Gitpod Configuration', speedup: 4.24 },
+    { label: 'Ansible Meta', speedup: 4.81 },
+    { label: 'OpenAPI', speedup: 3.03 }
   ]"
 />
 
@@ -225,11 +227,11 @@ SJF4J 可直接校验序列化 JSON，无须构建完整节点树。两组基准
 
 </div>
 
-Creek 对比使用 Jackson2，包含局部回退。Streaming 的内存分配为 **3,797 B/op**，仅为 NetworkNT（**31,861 B/op**）的约 1/8.39。Direct 后端测试完整读取有效文档，比值仅在各自后端内计算。
+左图使用相同的序列化输入，在五种 Schema 工作负载中比较 NetworkNT 与 Dynamic Compiled Streaming。完整报告也包含 Corvus，其在五组测试中均快于 Streaming。Direct 后端测试完整读取有效文档，比值仅在各自数据集或后端内计算。
 
 Streaming 可在首次校验失败时提前终止：1 MiB 文档的首条记录无效时，Jackson2 Streaming 比需要解析完整输入的 Raw Runtime 快 **25,700.89×**。
 
-<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · 2026 年 12 月 16 日 · JSON Schema Draft 2020-12（Creek）。完整 JMH 测试，3 个独立 fork，延迟取最快两个的均值。不含 Schema 准备。</small>
+<small>v1.5.5-SNAPSHOT · Temurin 25 · JMH · 2026 年 12 月 18 日（Schema 工作负载）、12 月 16 日（后端）。3 个独立 fork，取最快两个的均值。不含 Schema 准备，比值在各自 Runner 内计算。</small>
 
 [Schema Streaming Benchmark 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-benchmark.md) · [Schema Streaming Backends 完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-streaming-backends.md)
 
