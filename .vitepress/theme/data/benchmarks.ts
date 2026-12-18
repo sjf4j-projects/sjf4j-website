@@ -6,8 +6,8 @@ export const highlights: Array<{ id: BenchmarkId; speedup: string }> = [
   { id: 'native', speedup: '1.35×' },
   { id: 'navigation', speedup: '25.24×' },
   { id: 'streaming-navigation', speedup: '3905x' },
-  { id: 'validation', speedup: '53.6×' },
-  { id: 'streaming-validation', speedup: '4.11×' },
+  { id: 'validation', speedup: '44.42×' },
+  { id: 'streaming-validation', speedup: '5.71×' },
   { id: 'mapping', speedup: '1.31×' },
   { id: 'jdbc', speedup: '16.03×' },
   { id: 'patch', speedup: '7.94×' }
