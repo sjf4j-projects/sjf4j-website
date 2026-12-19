@@ -220,12 +220,17 @@ Full [Optional](/docs/modeling#optional) support is currently limited to Runtime
 
 Its primary purpose is testing and evaluation, including benchmarking Compiled APIs against external workloads. Ordinary applications do not need this module.
 
-For example, `DynamicValidator` compiles a JSON Schema supplied at runtime:
+For example, `DynamicCompiler` can compile JSON Schema validators for OBNT nodes or serialized input:
 
 ```java
-DynamicValidator validator = SchemaCompiler.compile(schema);
+DynamicValidator validator = DynamicCompiler.compileValidator(schema);
 boolean valid = validator.isValid(node);
+
+DynamicStreamingValidator streaming = DynamicCompiler.compileStreamingValidator(schema);
+boolean validJson = streaming.isValid(jsonBytes);
 ```
+
+Use `compileRequireValidator()` or `compileStreamingRequireValidator()` to throw on validation failure. Each compilation generates only the selected operation (`isValid` or `requireValid`); calling the other throws `UnsupportedOperationException`. Direct compilation is required by default; fallback is opt-in.
 
 ### Cost and benefit {#dynamic-compilation-cost}
 

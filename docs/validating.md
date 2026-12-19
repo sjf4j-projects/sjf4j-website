@@ -648,7 +648,7 @@ ids.isValid(new OrderId("A-42")); // true
 
 See [Compiled APIs](/docs/compiled#extension-scope) for extension scope and [Value Codecs](/docs/value-codecs) for custom logical values. Regex engine selection is described below.
 
-For schemas supplied at runtime, `DynamicValidator` enables dynamic compilation through the optional `sjf4j-dynamic-compiler` module. See [Dynamic Compiler](/docs/compiled#dynamic-compiler) for its use cases, compilation costs and limitations.
+For schemas supplied at runtime, the optional `sjf4j-dynamic-compiler` module provides `DynamicCompiler` to generate Node validators (`DynamicValidator`) or streaming validators (`DynamicStreamingValidator`). See [Dynamic Compiler](/docs/compiled#dynamic-compiler) for the API, use cases, compilation costs and limitations.
 
 ## Security & Resource Limits {#security-resource-limits}
 

@@ -1,7 +1,7 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "a84055055687caf6fbed8374125189db18742495"
+translationSourceSha: "b5c125a6555d546f43efca81dea64505301b68c8"
 ---
 
 # Compiled APIs {#compiled-apis}
@@ -221,12 +221,17 @@ Navigator 和 Validator 的 `fallback` 默认为 false。无效声明与超出�
 
 主要用于测试和评测，例如针对外部工作负载评测 Compiled API。普通应用无须引入该模块。
 
-以 `DynamicValidator` 为例，可以编译运行时提供的 JSON Schema：
+以 JSON Schema 为例，`DynamicCompiler` 可以针对 OBNT Node 或序列化输入生成校验器：
 
 ```java
-DynamicValidator validator = SchemaCompiler.compile(schema);
+DynamicValidator validator = DynamicCompiler.compileValidator(schema);
 boolean valid = validator.isValid(node);
+
+DynamicStreamingValidator streaming = DynamicCompiler.compileStreamingValidator(schema);
+boolean validJson = streaming.isValid(jsonBytes);
 ```
+
+如需在校验失败时抛出异常，使用 `compileRequireValidator()` 或 `compileStreamingRequireValidator()`。每次编译只生成所选操作（`isValid` 或 `requireValid`）；调用未编译的操作会抛出 `UnsupportedOperationException`。默认要求直接编译，可显式启用 fallback。
 
 ### 成本与收益 {#dynamic-compilation-cost}
 
