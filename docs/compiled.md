@@ -223,10 +223,6 @@ Its primary purpose is testing and evaluation, including benchmarking Compiled A
 For example, `DynamicCompiler` can compile JSON Schema validators for OBNT nodes or serialized input:
 
 ```java
-import org.sjf4j.compiler.DynamicCompiler;
-import org.sjf4j.compiler.validator.DynamicValidator;
-import org.sjf4j.compiler.validator.DynamicStreamingValidator;
-
 DynamicValidator validator = DynamicCompiler.compileValidator(schema);
 boolean valid = validator.isValid(node);
 
