@@ -1,7 +1,7 @@
 ---
 title: "数据校验"
 description: "通过 Runtime 和 Compiled API 使用 JSON Schema 直接校验 Java 对象，管理 SchemaPlan 与本地 Schema 资源。"
-translationSourceSha: "135329f22bb273338201777179054a21acb022b2"
+translationSourceSha: "57f46034a75ce43aecda57822a8d1cdce5791bad"
 ---
 
 # 数据校验 {#validating}
@@ -649,7 +649,7 @@ ids.isValid(new OrderId("A-42")); // true
 
 扩展作用域参阅 [Compiled APIs](/docs/compiled#extension-scope)，自定义逻辑值参阅 [Value Codecs](/docs/value-codecs)。正则引擎选择见下文。
 
-对于运行时提供的 Schema，可通过可选模块 `sjf4j-dynamic-compiler` 使用 `DynamicValidator` 进行动态编译。其适用场景、编译成本与限制参阅 [Dynamic Compiler](/docs/compiled#dynamic-compiler)。
+对于运行时提供的 Schema，可通过可选模块 `sjf4j-dynamic-compiler` 使用 `DynamicCompiler` 生成 Node 校验器（`DynamicValidator`）或流式校验器（`DynamicStreamingValidator`）。其 API、适用场景、编译成本与限制参阅 [Dynamic Compiler](/docs/compiled#dynamic-compiler)。
 
 ## 安全与资源限制 {#security-resource-limits}
 
