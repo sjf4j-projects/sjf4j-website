@@ -1,7 +1,7 @@
 ---
 title: "Compiled APIs"
 description: "在编译期为数据绑定、对象导航、JSON Schema 校验、对象映射及 JDBC 结果映射生成专用 Java 实现。"
-translationSourceSha: "70bb7e966d652a621d7ec0286ab5a3c18544edc7"
+translationSourceSha: "b5c125a6555d546f43efca81dea64505301b68c8"
 ---
 
 # Compiled APIs {#compiled-apis}
@@ -224,10 +224,6 @@ Navigator 和 Validator 的 `fallback` 默认为 false。无效声明与超出�
 以 JSON Schema 为例，`DynamicCompiler` 可以针对 OBNT Node 或序列化输入生成校验器：
 
 ```java
-import org.sjf4j.compiler.DynamicCompiler;
-import org.sjf4j.compiler.validator.DynamicValidator;
-import org.sjf4j.compiler.validator.DynamicStreamingValidator;
-
 DynamicValidator validator = DynamicCompiler.compileValidator(schema);
 boolean valid = validator.isValid(node);
 
