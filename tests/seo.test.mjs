@@ -134,3 +134,16 @@ test('one sitemap contains exactly the canonical public pages and matching hrefl
   assert.ok(robots.split(/\r?\n/).some(line => line.trim() === 'Sitemap: ' + url('/sitemap.xml')),
     'robots.txt does not advertise the sitemap')
 })
+
+test('documentation index pages redirect to localized Getting Started pages', () => {
+  for (const path of ['/docs/', '/zh/docs/']) {
+    const target = path + 'getting-started'
+    const html = pageHtml(path)
+    const head = headOf(html)
+    const meta = [...head.matchAll(/<meta\b[^>]*>/gi)].map(match => attributes(match[0]))
+    const links = [...head.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]))
+    assert.ok(meta.some(tag => tag['http-equiv'] === 'refresh' && tag.content === '0; url=' + target), path)
+    assert.deepEqual(links.filter(link => link.rel === 'canonical').map(link => link.href), [url(target)], path)
+    assert.ok(existsSync(join(dist, target.slice(1) + '.html')), target)
+  }
+})
