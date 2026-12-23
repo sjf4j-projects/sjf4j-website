@@ -1,7 +1,7 @@
 ---
 title: "后端与数据格式"
 description: "选择并配置 JSON 与 YAML 后端，了解数据格式边界并接入自定义格式。"
-translationSourceSha: "4321ef78438dbb91cb58df936da9b7a65eb9dd09"
+translationSourceSha: "ce0ea348537f4b2e18ddc2c6cc003da31f360175"
 ---
 
 # 后端与数据格式 {#backends-formats}
@@ -31,22 +31,6 @@ implementation("org.sjf4j:sjf4j-backend-jackson2:{version}")
 ```
 
 Maven 配置、后端库版本及其他模块详见 [Installation](/docs/installation)。
-
-## Wire Value 支持情况 {#wire-value-support}
-
-`WireValue` 在流式绑定过程中传递完整的预序列化值。读取和写入分别依赖后端的原生能力，因此支持情况也分别列出。
-
-| 格式 | 后端 | 读取 | 写入 |
-| --- | --- | --- | --- |
-| JSON | Simple | 支持 | 支持 |
-| JSON | Jackson 2.x | — | 支持 |
-| JSON | Jackson 3.x | — | 支持 |
-| JSON | Gson | — | 支持 |
-| JSON | Fastjson2 | — | 支持 |
-| JSON | JSON-P | — | — |
-| YAML | SnakeYAML | — | — |
-
-破折号表示不支持该操作。不支持的操作会明确报错，不会回退到 OBNT 节点物化或逐 Token 转换。此表描述的是内置后端的实现情况。
 
 ## 后端选择 {#backend-selection}
 
