@@ -617,7 +617,7 @@ The payload is written as a value, not as an escaped string. For JSON, the resul
 
 `WireValue` accepts serialized text or UTF-8 bytes. It does not parse or validate the payload; callers must provide one complete, valid value for the target format. Byte arrays are retained without copying and must not be modified while in use.
 
-Read support is backend-specific. See [Wire Value Support](/docs/backends#wire-value-support) for the current backend matrix.
+`WireValue` can write opaque serialized values through backends that support raw-value output. Reading is currently supported only by Simple; unsupported backend operations fail explicitly.
 
 ### Binding errors
 
