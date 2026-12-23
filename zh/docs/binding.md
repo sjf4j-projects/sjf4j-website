@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "be23d1e541a149ab1102ee5b4d4466b515ea34c2"
+translationSourceSha: "3862fcd5c515653949df8cd3b0b71ef41756faea"
 ---
 
 # 数据绑定 {#binding}
