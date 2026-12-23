@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "be23d1e541a149ab1102ee5b4d4466b515ea34c2"
+translationSourceSha: "3862fcd5c515653949df8cd3b0b71ef41756faea"
 ---
 
 # 数据绑定 {#binding}
@@ -590,7 +590,7 @@ try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
 
 调用方提供的流及 Reader/Writer 由调用方负责关闭。Binding 会完成文档写入，并按后端要求 flush；可通过 try-with-resources 管理资源。字节流默认使用 UTF-8，除非后端覆盖相应工厂方法。JSON/YAML 绑定失败及 I/O 错误以非受检 `BindingException` 报告。应用代码自行打开或关闭文件仍可能抛出 `IOException`。
 
-## Wire Values
+### Wire Values
 
 如果某个值已经序列化，可以使用 `WireValue` 在绑定过程中保留其不透明表示。SJF4J 写出时无需先将其转换为 OBNT 节点。
 
