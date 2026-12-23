@@ -589,6 +589,36 @@ try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
 
 Caller-supplied streams and readers/writers remain owned by the caller. Binding completes the document and flushes output as required by the backend; close resources yourself, for example with try-with-resources. Byte streams use UTF-8 unless the backend overrides the corresponding factory. JSON/YAML binding and I/O failures are reported as unchecked `BindingException`. File opening or closing by application code can still throw `IOException`.
 
+## Wire Values
+
+Use `WireValue` for a complete value that is already serialized. It keeps the payload opaque during binding, so SJF4J can write it without first materializing an OBNT node.
+
+```java
+public class Event {
+    public String type;
+    public WireValue payload;
+}
+
+Event event = new Event();
+event.type = "user.created";
+event.payload = new WireValue("{\"id\":123,\"name\":\"Alice\"}");
+
+String json = sjf.toJsonString(event);
+```
+
+The payload is written as a value, not as an escaped string. For JSON, the result contains:
+
+```json
+{
+  "type": "user.created",
+  "payload": {"id": 123, "name": "Alice"}
+}
+```
+
+`WireValue` accepts serialized text or UTF-8 bytes. It does not parse or validate the payload; callers must provide one complete, valid value for the target format. Byte arrays are retained without copying and must not be modified while in use.
+
+`WireValue` can write opaque serialized values through backends that support raw-value output. Reading is currently supported only by Simple; unsupported backend operations fail explicitly.
+
 ### Binding errors
 
 Invalid input syntax, incompatible JSON shapes and failures during object construction or streaming I/O are binding errors. Catch `BindingException` if the caller needs to report or handle a failed binding operation:
@@ -773,4 +803,4 @@ Compiled Binding generates specialized Java code to reduce runtime metadata look
 
 See the measurements and methodology in [Binding on the JVM](/docs/benchmarks#data-binding-on-the-jvm) and [Binding on GraalVM Native Image](/docs/benchmarks#binding-on-graalvm-native-image).
 
-**API Reference (latest release):** [Sjf4j](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/Sjf4j.html) · [@CompiledBinder](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/binding/CompiledBinder.html) · [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html)
+**API Reference (latest release):** [Sjf4j](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/Sjf4j.html) · [@CompiledBinder](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/binding/CompiledBinder.html) · [WireValue](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/binding/WireValue.html) · [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html)
