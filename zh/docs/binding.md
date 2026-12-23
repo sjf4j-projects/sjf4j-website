@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "f32ca0bb97952e4d893436a5de90f00fb5cd2f2f"
+translationSourceSha: "be23d1e541a149ab1102ee5b4d4466b515ea34c2"
 ---
 
 # 数据绑定 {#binding}
@@ -618,7 +618,7 @@ Payload 会作为一个值写出，而不是经过转义的字符串。例如 JS
 
 `WireValue` 接受序列化文本或 UTF-8 字节，不会解析或校验内容。调用方必须提供目标格式下完整且有效的值。字节数组不会被复制，使用期间不得修改。
 
-读取能力取决于具体后端，详见 [Wire Value 支持情况](/docs/backends#wire-value-support)。
+`WireValue` 可通过支持原始值写入的后端输出不透明的序列化内容。目前只有 Simple 支持读取；后端不支持相应操作时会明确报错。
 
 ### 绑定异常 {#binding-errors}
 
