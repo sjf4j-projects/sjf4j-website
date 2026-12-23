@@ -589,7 +589,7 @@ try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
 
 Caller-supplied streams and readers/writers remain owned by the caller. Binding completes the document and flushes output as required by the backend; close resources yourself, for example with try-with-resources. Byte streams use UTF-8 unless the backend overrides the corresponding factory. JSON/YAML binding and I/O failures are reported as unchecked `BindingException`. File opening or closing by application code can still throw `IOException`.
 
-## Wire Values
+### Wire Values
 
 Use `WireValue` for a complete value that is already serialized. It keeps the payload opaque during binding, so SJF4J can write it without first materializing an OBNT node.
 
