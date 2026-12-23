@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "4b50d0ea16419b8f6dfa36e0bcca0ef2f732436f"
+translationSourceSha: "f32ca0bb97952e4d893436a5de90f00fb5cd2f2f"
 ---
 
 # 数据绑定 {#binding}
@@ -590,6 +590,36 @@ try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
 
 调用方提供的流及 Reader/Writer 由调用方负责关闭。Binding 会完成文档写入，并按后端要求 flush；可通过 try-with-resources 管理资源。字节流默认使用 UTF-8，除非后端覆盖相应工厂方法。JSON/YAML 绑定失败及 I/O 错误以非受检 `BindingException` 报告。应用代码自行打开或关闭文件仍可能抛出 `IOException`。
 
+## Wire Values
+
+如果某个值已经序列化，可以使用 `WireValue` 在绑定过程中保留其不透明表示。SJF4J 写出时无需先将其转换为 OBNT 节点。
+
+```java
+public class Event {
+    public String type;
+    public WireValue payload;
+}
+
+Event event = new Event();
+event.type = "user.created";
+event.payload = new WireValue("{\"id\":123,\"name\":\"Alice\"}");
+
+String json = sjf.toJsonString(event);
+```
+
+Payload 会作为一个值写出，而不是经过转义的字符串。例如 JSON 输出中的对应部分为：
+
+```json
+{
+  "type": "user.created",
+  "payload": {"id": 123, "name": "Alice"}
+}
+```
+
+`WireValue` 接受序列化文本或 UTF-8 字节，不会解析或校验内容。调用方必须提供目标格式下完整且有效的值。字节数组不会被复制，使用期间不得修改。
+
+读取能力取决于具体后端，详见 [Wire Value 支持情况](/docs/backends#wire-value-support)。
+
 ### 绑定异常 {#binding-errors}
 
 输入语法无效、JSON 形态不兼容、对象构造失败或流式 I/O 失败均属于绑定错误。调用方需要报告或处理绑定失败时，可以捕获 `BindingException`：
@@ -774,4 +804,4 @@ Compiled Binding 针对具体类型生成专用 Java 代码，以减少 Runtime 
 
 测试结果及方法参阅 [Binding on the JVM](/docs/benchmarks#data-binding-on-the-jvm) 和 [Binding on GraalVM Native Image](/docs/benchmarks#binding-on-graalvm-native-image)。
 
-**API 参考（最新发布版本）：** [Sjf4j](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/Sjf4j.html) · [@CompiledBinder](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/binding/CompiledBinder.html) · [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html)
+**API 参考（最新发布版本）：** [Sjf4j](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/Sjf4j.html) · [@CompiledBinder](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/annotation/binding/CompiledBinder.html) · [WireValue](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/binding/WireValue.html) · [ValueCodec](https://javadoc.io/doc/org.sjf4j/sjf4j-core/latest/org/sjf4j/value/ValueCodec.html)
