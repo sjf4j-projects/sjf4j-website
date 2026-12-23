@@ -31,6 +31,22 @@ implementation("org.sjf4j:sjf4j-backend-jackson2:{version}")
 
 See [Installation](/docs/installation) for Maven, backend library versions, and other modules.
 
+## Wire Value Support {#wire-value-support}
+
+`WireValue` carries a complete pre-serialized value through streaming binding. Support is exposed separately for reading and writing because each operation depends on native backend capabilities.
+
+| Format | Backend | Read | Write |
+| --- | --- | --- | --- |
+| JSON | Simple | Yes | Yes |
+| JSON | Jackson 2.x | — | Yes |
+| JSON | Jackson 3.x | — | Yes |
+| JSON | Gson | — | Yes |
+| JSON | Fastjson2 | — | Yes |
+| JSON | JSON-P | — | — |
+| YAML | SnakeYAML | — | — |
+
+A dash means the operation is not supported. Unsupported operations fail explicitly; they do not fall back to OBNT materialization or token-by-token conversion. This table describes the built-in backend implementations.
+
 ## Backend Selection
 
 **Choose a backend by declaring its SJF4J backend module as a dependency.** For example, add `sjf4j-backend-jackson2` to use Jackson 2. The module brings in its native library; having Jackson itself on the classpath does not install the SJF4J adapter.
