@@ -533,7 +533,7 @@ The format defaults to JSON and the backend defaults to AUTO. Configure them on 
 
 Streaming navigation is not limited to extracting scalar values. It can also bind a selected subtree directly to a Java type. In the example above, `user(Reader)` binds only `$.users[2]` to a `User`, while `name(String)` reads a single string.
 
-By combining path selection with [streaming binding](/docs/binding#selective-binding), SJF4J enables selective deserialization without building a complete document tree or defining a Java model for the entire document.
+By combining path selection with streaming binding, SJF4J enables selective deserialization without building a complete document tree or defining a Java model for the entire document.
 
 ### Streaming selectors
 
