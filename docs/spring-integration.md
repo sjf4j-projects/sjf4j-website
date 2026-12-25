@@ -7,7 +7,7 @@ description: "Integrate compiled SJF4J APIs with Spring Framework or Spring Boot
 
 SJF4J registers its generated interfaces as ordinary Spring Beans. With **Spring Framework**, enable registration once using `@EnableSjf4j`. With **Spring Boot**, the starter enables the same integration automatically. No annotations on the generated implementations or manual `CompiledInstances.create()` calls are needed.
 
-The automatic integrations require **Spring Framework 6.2+ (Java 17+)** or **Spring Boot 3.x with Spring Framework 6.2+ (Java 17+)**. The framework-independent SJF4J core still supports Java 8+. These integrations manage Compiled API instances; Runtime APIs can be used in any Spring application without an integration module.
+The integration is built and tested with **Spring Framework 7.1.1** and **Spring Boot 4.2.1** (Java 17+). Spring Framework 6.2+ and Spring Boot 3.x with Spring Framework 6.2+ remain supported. The framework-independent SJF4J core still supports Java 8+. These integrations manage Compiled API instances; Runtime APIs can be used in any Spring application without an integration module.
 
 ## Installation
 
