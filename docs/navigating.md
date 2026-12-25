@@ -535,6 +535,24 @@ Streaming navigation is not limited to extracting scalar values. It can also bin
 
 By combining path selection with [streaming binding](/docs/binding#selective-binding), SJF4J enables selective deserialization without building a complete document tree or defining a Java model for the entire document.
 
+For example, bind only `$.data.user` from a response to `User`:
+
+```java
+@CompiledNavigator(backend = Backend.JACKSON2)
+interface PayloadNavigator {
+    @GetByPath("$.data.user")
+    User user(@Input String json);
+}
+```
+
+```java
+PayloadNavigator navigator = CompiledInstances.create(PayloadNavigator.class);
+User user = navigator.user(
+        "{\"status\":200,\"data\":{\"user\":{\"name\":\"Alice\",\"age\":30}}}");
+```
+
+Only the `User` model is needed; no Java properties or wrapper types are required for `status` or `data`.
+
 ### Streaming selectors
 
 Streaming Get and Find support selectors that can be evaluated directly from the input:
