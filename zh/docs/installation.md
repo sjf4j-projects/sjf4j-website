@@ -83,9 +83,9 @@ SJF4J 内置及可选后端如下：
 
 | 格式 | 后端 | SJF4J 模块 | 包含的第三方库 |
 | --- | --- | --- | --- |
-| JSON | Jackson 3.x | `sjf4j-backend-jackson3` | `tools.jackson.core:jackson-databind:3.1.8` |
-| JSON | Jackson 2.x | `sjf4j-backend-jackson2` | `com.fasterxml.jackson.core:jackson-databind:2.22.3` |
-| JSON | Gson | `sjf4j-backend-gson` | `com.google.code.gson:gson:2.13.1` |
+| JSON | Jackson 3.x | `sjf4j-backend-jackson3` | `tools.jackson.core:jackson-databind:3.3.0` |
+| JSON | Jackson 2.x | `sjf4j-backend-jackson2` | `com.fasterxml.jackson.core:jackson-databind:2.23.1` |
+| JSON | Gson | `sjf4j-backend-gson` | `com.google.code.gson:gson:2.15.0` |
 | JSON | Fastjson2 | `sjf4j-backend-fastjson2` | `com.alibaba.fastjson2:fastjson2:2.0.66` |
 | JSON | JSON-P | `sjf4j-backend-jsonp` | `jakarta.json:jakarta.json-api:2.1.3`，以及提供者 `org.eclipse.parsson:parsson:1.1.7` |
 | JSON | Simple | `sjf4j-core` | 无 |
