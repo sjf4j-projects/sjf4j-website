@@ -27,22 +27,22 @@ values including UUIDs, date/time types, decimals, and enums).
 <BenchmarkBars
   comparison="Users POJO Read · Direct backend / CompiledBinder · 100KB"
   :items="[
-    { label: 'Jackson 2', speedup: 1.24 },
-    { label: 'Jackson 3', speedup: 1.26 },
+    { label: 'Jackson 2', speedup: 1.23 },
+    { label: 'Jackson 3', speedup: 1.16 },
     { label: 'Fastjson2', speedup: 1.07 },
-    { label: 'Gson', speedup: 1.16 },
-    { label: 'SnakeYAML', speedup: 1.57 }
+    { label: 'Gson', speedup: 1.08 },
+    { label: 'SnakeYAML', speedup: 1.51 }
   ]"
 />
 
 <BenchmarkBars
   comparison="Clients POJO Read · Direct backend / CompiledBinder · 100KB"
   :items="[
-    { label: 'Jackson 2', speedup: 3.15 },
-    { label: 'Jackson 3', speedup: 3.56 },
+    { label: 'Jackson 2', speedup: 3.36 },
+    { label: 'Jackson 3', speedup: 3.43 },
     { label: 'Fastjson2', speedup: 1.05 },
-    { label: 'Gson', speedup: 2.47 },
-    { label: 'SnakeYAML', speedup: 1.67 }
+    { label: 'Gson', speedup: 2.38 },
+    { label: 'SnakeYAML', speedup: 1.59 }
   ]"
 />
 
@@ -56,7 +56,7 @@ measures YAML rather than JSON; compare implementations within each backend,
 not JSON against YAML. The full suite also covers Maps, JSON-P, separate
 reads/writes, and 1/10/100KB inputs.
 
-<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 13, 2026. Best 2 Mean of 3 independent forks, two seeds; exploratory hosted-runner results (commit 82cdf162e79a). Ratios compare implementations within each backend runner job.</small>
+<small>v1.5.5 · Temurin 25.0.5.1 · JMH · December 24, 2026. Best 2 Mean of 3 independent forks, two seeds; exploratory hosted-runner results (commit 56a714be4f41). Ratios compare implementations within each backend runner job.</small>
 
 [Data Binding Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-benchmark.md)
 
@@ -71,20 +71,20 @@ Users and Clients against direct third-party library binding.
 <BenchmarkBars
   comparison="Users POJO Read · Direct backend / CompiledBinder · Native Image AOT · 100KB"
   :items="[
-    { label: 'Jackson 2', speedup: 1.35 },
-    { label: 'Jackson 3', speedup: 6.52 },
-    { label: 'Fastjson2', speedup: 5.75 },
-    { label: 'Gson', speedup: 1.16 }
+    { label: 'Jackson 2', speedup: 1.32 },
+    { label: 'Jackson 3', speedup: 6.73 },
+    { label: 'Fastjson2', speedup: 5.57 },
+    { label: 'Gson', speedup: 1.05 }
   ]"
 />
 
 <BenchmarkBars
   comparison="Clients POJO Read · Direct backend / CompiledBinder · Native Image AOT · 100KB"
   :items="[
-    { label: 'Jackson 2', speedup: 3.30 },
-    { label: 'Jackson 3', speedup: 8.16 },
+    { label: 'Jackson 2', speedup: 3.79 },
+    { label: 'Jackson 3', speedup: 8.85 },
     { label: 'Fastjson2', speedup: 3.54 },
-    { label: 'Gson', speedup: 2.58 }
+    { label: 'Gson', speedup: 2.48 }
   ]"
 />
 
@@ -95,7 +95,7 @@ JVM measurements above. These ratios compare implementations **within the
 same AOT benchmark**, not JVM speed against Native Image speed. Map workloads
 typically show much smaller differences.
 
-<small>v1.5.5-SNAPSHOT · GraalVM Community 25.5.5.0.3 · Native Image -O2 · December 13, 2026. One shared executable, four parallel backend jobs; Best 2 Run Mean of 3 independent native processes per case. Exploratory hosted-runner results (commit 82cdf162e79a).</small>
+<small>v1.5.5 · GraalVM Community 25.5.5.0.3 · Native Image -O2 · December 24, 2026. One shared executable, four parallel backend jobs; Best 2 Run Mean of 3 independent native processes per case. Exploratory hosted-runner results (commit 56a714be4f41).</small>
 
 [GraalVM Native Image Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/binding-native-benchmark.md)
 
