@@ -8,7 +8,7 @@ translationSourceSha: "3c10f497a6464912e3dd671e5020302e95ed44cc"
 
 SJF4J 可以将生成的接口注册为普通 Spring Bean。在 **Spring Framework** 中，通过 `@EnableSjf4j` 启用一次；在 **Spring Boot** 中，Starter 会自动启用相同的集成。不需要为生成类添加 Spring 注解，也不必手动调用 `CompiledInstances.create()`。
 
-自动集成要求 **Spring Framework 6.2+（Java 17+）** 或 **使用 Spring Framework 6.2+ 的 Spring Boot 3.x（Java 17+）**。不依赖 Spring 的 SJF4J Core 仍支持 Java 8+。集成模块负责管理 Compiled API 实例；任何 Spring 应用均可直接使用 Runtime API，无须集成模块。
+集成模块当前基于 **Spring Framework 7.1.1** 和 **Spring Boot 4.2.1** 构建并测试（Java 17+）。同时继续支持 Spring Framework 6.2+，以及使用 Spring Framework 6.2+ 的 Spring Boot 3.x。不依赖 Spring 的 SJF4J Core 仍支持 Java 8+。集成模块负责管理 Compiled API 实例；任何 Spring 应用均可直接使用 Runtime API，无须集成模块。
 
 ## 安装 {#installation}
 
