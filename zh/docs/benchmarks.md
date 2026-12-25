@@ -174,27 +174,27 @@ SJF4J 可直接校验 Java 对象。Creek 基准比较已解析的 POJO、Map、
   comparison="Runtime / Compiled · 仅校验"
   scale="log"
   :items="[
-    { label: 'POJO · Runtime / Compiled', speedup: 44.42 },
-    { label: 'Map · Runtime / Compiled', speedup: 5.65 },
+    { label: 'POJO · Runtime / Compiled', speedup: 52.99 },
+    { label: 'Map · Runtime / Compiled', speedup: 5.74 },
   ]"
 />
 
 <BenchmarkBars
   comparison="Baseline / Compiled · POJO 往返"
   :items="[
-    { label: 'Jackson2 · without validation', speedup: 1.17 },
-    { label: 'Jackson2 + Corvus', speedup: 1.49 },
-    { label: 'Jackson2 + NetworkNT', speedup: 3.89 }
+    { label: 'Jackson2 · without validation', speedup: 1.20 },
+    { label: 'Jackson2 + Corvus', speedup: 1.55 },
+    { label: 'Jackson2 + NetworkNT', speedup: 4.00 }
   ]"
 />
 
 </div>
 
-在相同的预解析 Jackson2 JsonNode 上，NetworkNT 耗时 **7.165 µs/op**，SJF4J Runtime 为 **2.869 µs/op**（**2.50×**）。Corvus 校验其自身预解析的 JsonDocument 耗时 **0.122 µs/op**；不同输入表示不可直接等同比较。
+在相同的预解析 Jackson2 JsonNode 上，NetworkNT 耗时 **9.873 µs/op**，SJF4J Runtime 为 **3.954 µs/op**（**2.50×**）。Corvus 校验其自身预解析的 JsonDocument 耗时 **0.159 µs/op**；不同输入表示不可直接等同比较。
 
-**CompiledBinder + CompiledValidator** 完成序列化、反序列化和校验仅需 **4.942 µs/op**，比不含校验的 Jackson2（5.764 µs/op）快 **1.17×**。右图还比较 Jackson2 配合 Corvus 和 NetworkNT 校验的性能，均为完整往返链路，而非单独校验耗时。
+**CompiledBinder + CompiledValidator** 完成序列化、反序列化和校验仅需 **3.652 µs/op**，比不含校验的 Jackson2（4.365 µs/op）快 **1.20×**。右图还比较 Jackson2 配合 Corvus 和 NetworkNT 校验的性能，均为完整往返链路，而非单独校验耗时。
 
-<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · 2026 年 12 月 18 日。3 个独立 fork，取最快两个的均值；Validation 与 Roundtrip 使用不同 Runner。</small>
+<small>v1.5.5 · Temurin 25.0.5.1 · JMH · 2026 年 12 月 25 日。3 个独立 fork，取最快两个的均值；Validation 与 Roundtrip 使用不同 Runner。 实测提交 df20bf6b8989（源码版本 1.5.6-SNAPSHOT）。</small>
 
 [JSON Schema 校验完整基准报告](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
