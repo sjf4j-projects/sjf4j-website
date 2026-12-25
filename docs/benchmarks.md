@@ -197,33 +197,33 @@ with and without validation.
   comparison="Runtime / Compiled · validation only"
   scale="log"
   :items="[
-    { label: 'POJO · Runtime / Compiled', speedup: 44.42 },
-    { label: 'Map · Runtime / Compiled', speedup: 5.65 },
+    { label: 'POJO · Runtime / Compiled', speedup: 52.99 },
+    { label: 'Map · Runtime / Compiled', speedup: 5.74 },
   ]"
 />
 
 <BenchmarkBars
   comparison="Baseline / Compiled · POJO roundtrip"
   :items="[
-    { label: 'Jackson2 · without validation', speedup: 1.17 },
-    { label: 'Jackson2 + Corvus', speedup: 1.49 },
-    { label: 'Jackson2 + NetworkNT', speedup: 3.89 }
+    { label: 'Jackson2 · without validation', speedup: 1.20 },
+    { label: 'Jackson2 + Corvus', speedup: 1.55 },
+    { label: 'Jackson2 + NetworkNT', speedup: 4.00 }
   ]"
 />
 
 </div>
 
-On the same pre-parsed Jackson2 JsonNode, NetworkNT takes **7.165 µs/op**
-and SJF4J Runtime takes **2.869 µs/op** (**2.50×**). Corvus validates its own
-pre-parsed JsonDocument in **0.122 µs/op**; these representations are not equivalent.
+On the same pre-parsed Jackson2 JsonNode, NetworkNT takes **9.873 µs/op**
+and SJF4J Runtime takes **3.954 µs/op** (**2.50×**). Corvus validates its own
+pre-parsed JsonDocument in **0.159 µs/op**; these representations are not equivalent.
 
 **CompiledBinder + CompiledValidator** completes serialization, deserialization
-and validation in **4.942 µs/op**, **1.17× faster** than Jackson2 without
-validation (5.764 µs/op). The roundtrip chart also compares Jackson2 with
+and validation in **3.652 µs/op**, **1.20× faster** than Jackson2 without
+validation (4.365 µs/op). The roundtrip chart also compares Jackson2 with
 Corvus and NetworkNT validation. These are complete pipelines, not isolated
 validator comparisons.
 
-<small>v1.5.5-SNAPSHOT · Temurin 25.0.5.1 · JMH · December 18, 2026. Best 2 Mean of 3 independent forks. Validation and Roundtrip use separate runners.</small>
+<small>v1.5.5 · Temurin 25.0.5.1 · JMH · December 25, 2026. Best 2 Mean of 3 independent forks. Validation and Roundtrip use separate runners. Measured commit df20bf6b8989 (source version 1.5.6-SNAPSHOT).</small>
 
 [JSON Schema Validation Benchmarks](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)
 
