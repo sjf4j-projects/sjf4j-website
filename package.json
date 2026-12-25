@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "sync:glance": "node scripts/sync-glance.mjs",
+    "predocs:dev": "npm run sync:glance",
+    "predocs:build": "npm run sync:glance",
+    "pretest:i18n": "npm run sync:glance",
     "docs:dev": "vitepress dev",
     "docs:build": "vitepress build && npm run test:seo",
     "docs:preview": "vitepress preview",
