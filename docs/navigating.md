@@ -529,6 +529,12 @@ interface UserInputNavigator {
 
 The format defaults to JSON and the backend defaults to AUTO. Configure them on `@CompiledNavigator`; the backend is resolved together with the selected format. JSON and YAML are supported, with YAML using the SnakeYAML event parser. These settings apply to serialized-input methods, not node navigation.
 
+### Selective Binding {#selective-binding}
+
+Streaming navigation is not limited to extracting scalar values. It can also bind a selected subtree directly to a Java type. In the example above, `user(Reader)` binds only `$.users[2]` to a `User`, while `name(String)` reads a single string.
+
+By combining path selection with [streaming binding](/docs/binding#selective-binding), SJF4J enables selective deserialization without building a complete document tree or defining a Java model for the entire document.
+
 ### Streaming selectors
 
 Streaming Get and Find support selectors that can be evaluated directly from the input:
