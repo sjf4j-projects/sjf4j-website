@@ -1,7 +1,7 @@
 ---
 title: "数据绑定"
 description: "通过 Runtime API 或 Compiled API 读写 JSON、YAML 和 Java Properties，使用多种后端并扩展 Java 对象绑定能力。"
-translationSourceSha: "e6f5b51df2995797deff8da63b4b4394edae6c7f"
+translationSourceSha: "ace4e9bf3771b471d8c866a16cc1e5ed8eb38e03"
 ---
 
 # 数据绑定 {#binding}
@@ -595,24 +595,6 @@ try (OutputStream output = Files.newOutputStream(Paths.get("user-copy.json"))) {
 绑定不必从文档根节点开始。借助 [Streaming Navigation](/zh/docs/navigating#selective-binding)，SJF4J 可以将选中的 JSON 或 YAML 子树直接绑定为 Java 类型，无须反序列化文档的其余部分。
 
 这使得大型数据载荷可以按需反序列化，而无须为整个文档定义 Java 模型。
-
-例如，只将响应中的 `$.data.user` 绑定为 `User`：
-
-```java
-@CompiledNavigator(backend = Backend.JACKSON2)
-interface PayloadNavigator {
-    @GetByPath("$.data.user")
-    User user(@Input String json);
-}
-```
-
-```java
-PayloadNavigator navigator = CompiledInstances.create(PayloadNavigator.class);
-User user = navigator.user(
-        "{\"status\":200,\"data\":{\"user\":{\"name\":\"Alice\",\"age\":30}}}");
-```
-
-只需要定义 `User` 模型，无须为 `status` 或 `data` 定义 Java 属性或包装类型。
 
 ### Wire Values
 
