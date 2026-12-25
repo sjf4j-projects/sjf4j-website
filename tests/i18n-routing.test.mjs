@@ -589,9 +589,9 @@ test('Benchmarks translation preserves all plotted numbers and display component
   assert.ok(translated.includes('## Schema 流式校验 {#json-schema-streaming-validation}'))
   assert.ok(!translated.includes("label: 'JsonNode · NetworkNT / Runtime'"))
   assert.ok(translated.includes('（**2.50×**）'))
-  assert.ok(translated.includes("label: 'Jackson2 · without validation', speedup: 1.17"))
-  assert.ok(translated.includes("label: 'Jackson2 + Corvus', speedup: 1.49"))
-  assert.ok(translated.includes("label: 'Jackson2 + NetworkNT', speedup: 3.89"))
+  assert.ok(translated.includes("label: 'Jackson2 · without validation', speedup: 1.20"))
+  assert.ok(translated.includes("label: 'Jackson2 + Corvus', speedup: 1.55"))
+  assert.ok(translated.includes("label: 'Jackson2 + NetworkNT', speedup: 4.00"))
   assert.ok(!translated.includes("label: 'Jackson2 + Runtime validation'"))
   for (const [label, speedup] of [['Creek', 5.71], ['StyleCop', 2.84],
     ['Gitpod Configuration', 4.24], ['Ansible Meta', 4.81], ['OpenAPI', 3.03]]) {
