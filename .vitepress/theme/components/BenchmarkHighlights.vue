@@ -10,7 +10,7 @@ const t = useSiteMessages()
     <div v-for="item in highlights" :key="item.id" class="benchmark-highlight">
       <span class="benchmark-highlight-category">{{ item.label }}</span>
       <strong>{{ item.speedup }}</strong>
-      <small>{{ item.baseline }}<br>{{ item.workload }}</small>
+      <small>{{ item.baseline }} · {{ item.workload }}</small>
     </div>
   </div>
   <p class="benchmark-caption">{{ t.home.benchmarks.caption }}</p>
