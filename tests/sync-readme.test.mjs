@@ -24,6 +24,7 @@ function generate(readme) {
 test('sync converts website URLs to local links and preserves external links', () => {
   const readme = [
     '# SJF4J',
+    '![Performance at a Glance](docs/performance/glance.svg)',
     '## Quickstart',
     'Context for import. '.repeat(85),
     '[Binding](https://sjf4j.org/docs/binding)',
@@ -38,6 +39,7 @@ test('sync converts website URLs to local links and preserves external links', (
     '[Source benchmark 2](https://github.com/sjf4j-projects/sjf4j/blob/main/docs/performance/schema-benchmark.md)',
   ].join('\n');
   const output = generate(readme);
+  assert.ok(output.includes('![Performance at a Glance](https://raw.githubusercontent.com/sjf4j-projects/sjf4j/main/docs/performance/glance.svg)'));
   assert.match(output, /\[Binding\]\(\/docs\/binding\)/);
   assert.match(output, /\[JDBC\]\(\/docs\/jdbc-mapping\)/);
   assert.match(output, /\[JDBC anchor\]\(\/docs\/jdbc-mapping#columns\)/);

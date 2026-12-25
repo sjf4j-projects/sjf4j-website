@@ -44,7 +44,6 @@ test('homepage translation keys and feature identifiers remain in sync', () => {
   for (const id of keys(en.home.capabilities.items)) {
     assert.deepEqual(keys(en.home.capabilities.items[id]), keys(zh.home.capabilities.items[id]))
   }
-  assert.deepEqual(keys(en.home.benchmarks.items), keys(zh.home.benchmarks.items))
   assert.deepEqual(keys(en.home.spring), keys(zh.home.spring))
   assert.deepEqual(keys(en.code), keys(zh.code))
 })
@@ -54,16 +53,9 @@ test('all shared homepage data is represented in every locale', () => {
     capabilities.map(item => item.id).sort(),
     Object.keys(en.home.capabilities.items).sort()
   )
-  assert.deepEqual(
-    highlights.map(item => item.id).sort(),
-    Object.keys(en.home.benchmarks.items).sort()
-  )
   for (const item of capabilities) {
     assert.ok(item.path.startsWith('/docs/'))
     assert.ok(zh.home.capabilities.items[item.id].name)
-  }
-  for (const item of highlights) {
-    assert.ok(zh.home.benchmarks.items[item.id].label)
   }
 })
 
@@ -580,11 +572,13 @@ test('Benchmarks translation preserves all plotted numbers and display component
   assert.equal((translated.match(/<BenchmarkBars\b/g) || []).length, 15)
   assert.ok(translated.includes('<BenchmarkHighlights />'))
   assert.equal(highlights.length, 9)
+  for (const item of highlights) {
+    assert.ok(item.label && item.baseline && item.workload)
+    assert.match(item.speedup, /^\d+(?:\.\d+)?[×x]$/)
+  }
   assert.equal(highlights[highlights.findIndex(item => item.id === 'validation') + 1]?.id, 'streaming-validation')
-  assert.ok(highlights.some(item => item.id === 'streaming-validation' && item.speedup === '5.71×'))
-  assert.equal(en.home.benchmarks.items['streaming-validation'].label, 'Schema Streaming Validation')
-  assert.equal(zh.home.benchmarks.items['streaming-validation'].label, 'Schema 流式校验')
-  assert.ok(highlights.some(item => item.id === 'patch' && item.speedup === '7.94×'))
+  assert.ok(highlights.some(item => item.id === 'streaming-validation' && item.label === 'Streaming Validation'))
+  assert.ok(highlights.some(item => item.id === 'patch'))
   assert.equal((translated.match(/<div class="benchmark-bars-pair">/g) || []).length, 6)
   assert.ok(translated.includes('## Schema 流式校验 {#json-schema-streaming-validation}'))
   assert.ok(!translated.includes("label: 'JsonNode · NetworkNT / Runtime'"))

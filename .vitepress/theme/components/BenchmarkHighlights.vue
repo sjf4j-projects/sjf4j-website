@@ -8,9 +8,9 @@ const t = useSiteMessages()
 <template>
   <div class="benchmark-highlights">
     <div v-for="item in highlights" :key="item.id" class="benchmark-highlight">
-      <span class="benchmark-highlight-category">{{ t.home.benchmarks.items[item.id].label }}</span>
+      <span class="benchmark-highlight-category">{{ item.label }}</span>
       <strong>{{ item.speedup }}</strong>
-      <small>{{ t.home.benchmarks.items[item.id].comparison }}</small>
+      <small>{{ item.baseline }}<br>{{ item.workload }}</small>
     </div>
   </div>
   <p class="benchmark-caption">{{ t.home.benchmarks.caption }}</p>

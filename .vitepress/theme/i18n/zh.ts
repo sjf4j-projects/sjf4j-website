@@ -140,17 +140,6 @@ export const zh: SiteMessages = {
       }
     },
     benchmarks: {
-      items: {
-        binding: { label: 'JVM 数据绑定', comparison: '对比直接使用 Jackson 2 · 100KB Users POJO 读取' },
-        native: { label: 'GraalVM Native Image', comparison: '对比直接使用 Jackson 2 · 100KB Users POJO 读取' },
-        navigation: { label: 'JSONPath 导航', comparison: '对比 Jayway JsonPath · 100KB Map/List 直接查询' },
-        'streaming-navigation': { label: 'JSONPath 流式导航', comparison: '对比 Jackson 2 Tree · 1 MiB User Get · Head' },
-        validation: { label: 'JSON Schema 校验', comparison: '对比 SJF4J Runtime · Creek POJO 校验' },
-        'streaming-validation': { label: 'Schema 流式校验', comparison: '对比 NetworkNT · Creek 解析与校验' },
-        mapping: { label: '对象映射', comparison: '对比 MapStruct · 100KB 扩展 Order' },
-        jdbc: { label: 'JDBC 结果映射', comparison: '对比 Spring JDBC · 1,000 行 POJO' },
-        patch: { label: 'JSON Patch', comparison: '对比 zjsonpatch · 100KB JsonNode 原地应用' }
-      },
       caption: '以上为特定测试场景下的性能比值，并非跨类别排名。各项测试的对比基准不同，详情请参阅图表与原始报告。'
     },
     spring: {

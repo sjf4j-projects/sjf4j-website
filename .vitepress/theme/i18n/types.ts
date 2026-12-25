@@ -5,9 +5,6 @@ export type CapabilityId =
   | 'binding' | 'navigating' | 'validating' | 'object-mapping'
   | 'jdbc-result-mapping' | 'patching' | 'modeling'
 
-export type BenchmarkId =
-  | 'binding' | 'native' | 'navigation' | 'streaming-navigation' | 'validation' | 'streaming-validation' | 'mapping' | 'jdbc' | 'patch'
-
 export interface SiteMessages {
   home: {
     sections: {
@@ -50,7 +47,6 @@ export interface SiteMessages {
       }
     }
     benchmarks: {
-      items: Record<BenchmarkId, { label: string; comparison: string }>
       caption: string
     }
     spring: {

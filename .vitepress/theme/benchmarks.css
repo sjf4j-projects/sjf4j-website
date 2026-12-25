@@ -39,7 +39,7 @@
 }
 
 .benchmark-highlight strong {
-  margin: 8px 0 7px;
+  margin: 13px 0;
   color: var(--vp-c-brand-1);
   font-size: 32px;
   font-weight: 650;
@@ -48,8 +48,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.dark .benchmark-highlight small {
+  color: #92929c;
+}
+
 .benchmark-highlight small {
-  color: var(--vp-c-text-3);
+  color: #909097;
   font-size: 12px;
   line-height: 1.5;
 }
