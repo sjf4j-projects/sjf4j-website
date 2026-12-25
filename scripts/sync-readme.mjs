@@ -16,7 +16,7 @@ const body = readme.replace(
     /\]\(https:\/\/(?:www\.)?sjf4j\.org((?:\/|[?#])[^\s)]*)?\)/g,
     (_match, location = '') => '](' +
       (location.startsWith('/') ? location : '/' + location) + ')',
-  );
+  ).replaceAll('](docs/performance/glance.svg)', '](https://raw.githubusercontent.com/sjf4j-projects/sjf4j/main/docs/performance/glance.svg)');
 
 const output = [
   '---',
