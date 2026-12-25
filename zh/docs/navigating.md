@@ -1,7 +1,7 @@
 ---
 title: "对象导航"
 description: "使用 JSONPath、JSON Pointer、Compiled Navigation 和 Streaming Navigation 导航 Java 对象及序列化 JSON、YAML。"
-translationSourceSha: "ebeb7ad588c93a94074eef8183b2f03e2e6fa74c"
+translationSourceSha: "4084bd7be84006a6ca1ebb764574cd559fc6c636"
 ---
 
 # 对象导航 {#navigating}
@@ -536,7 +536,7 @@ interface UserInputNavigator {
 
 Streaming Navigation 不仅可以提取标量值，还可以将选中的子树直接绑定为 Java 类型。在上面的示例中，`user(Reader)` 仅将 `$.users[2]` 绑定为 `User`，而 `name(String)` 则读取单个字符串。
 
-通过结合路径选择与[流式绑定](/zh/docs/binding#selective-binding)，SJF4J 实现了选择性反序列化，无须构建完整文档树，也无须为整个文档定义 Java 模型。
+通过结合路径选择与流式绑定，SJF4J 实现了选择性反序列化，无须构建完整文档树，也无须为整个文档定义 Java 模型。
 
 ### 流式选择器
 
