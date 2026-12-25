@@ -68,13 +68,13 @@ html:has(.VPHome) {
 }
 
 .VPHome .vp-doc .benchmark-highlights {
-  max-width: 840px;
-  gap: 18px;
+  max-width: 690px;
+  gap: 12px;
   margin: 34px auto 20px;
 }
 
 .VPHome .vp-doc .benchmark-highlight {
-  padding: 23px 25px;
+  padding: 18px 20px;
 }
 
 .VPHome .vp-doc .benchmark-caption {
