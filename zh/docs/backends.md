@@ -1,7 +1,7 @@
 ---
 title: "后端与数据格式"
 description: "选择并配置 JSON 与 YAML 后端，了解数据格式边界并接入自定义格式。"
-translationSourceSha: "ce0ea348537f4b2e18ddc2c6cc003da31f360175"
+translationSourceSha: "4a3e171d19dc0e5a0dbf5dd3907cee6344d95f2b"
 ---
 
 # 后端与数据格式 {#backends-formats}
@@ -65,12 +65,19 @@ User restored = gson.fromJson(json, User.class);
 
 两者都遵循 SJF4J Binding 规则。一个实例上的 Provider 不会改变其他实例或 `Sjf4j.global()`。
 
-即使已安装可选 Adapter，也可以显式选择 Simple：
+即使已安装可选 Adapter，也可以显式选择内置 Simple 后端：
 
 ```java
 Sjf4j simple = Sjf4j.builder()
-        .jsonProvider(BinderProvider.of(
-                org.sjf4j.binding.Format.JSON, 0, SimpleJsonBinder::new))
+        .jsonProvider(new SimpleJsonBinderProvider())
+        .build();
+```
+
+同样可以通过这种方式显式选择内置 YAML 回退后端：
+
+```java
+Sjf4j simpleYaml = Sjf4j.builder()
+        .yamlProvider(new SimpleYamlBinderProvider())
         .build();
 ```
 
@@ -111,14 +118,16 @@ for (BinderProvider provider : BinderFactory.providers(
 
 ### 原生配置入口 {#native-configuration-entry-points}
 
-| 后端 | Provider Factory | 原生配置 |
+| 后端 | Provider 构造器 | 原生配置 |
 | --- | --- | --- |
-| Jackson 3 | `Jackson3BinderProvider.of(factory)` | Jackson 3 JsonFactory |
-| Jackson 2 | `Jackson2BinderProvider.of(factory)` | Jackson 2 JsonFactory |
-| Gson | `GsonBinderProvider.of(gson)` | Gson |
-| Fastjson2 | `Fastjson2BinderProvider.of(readerContext, writerContext)` | JSONReader.Context、JSONWriter.Context |
-| JSON-P | `JsonpBinderProvider.of(provider)` | JsonProvider |
-| SnakeYAML | `SnakeBinderProvider.of(loaderOptions, dumperOptions)` | LoaderOptions、DumperOptions |
+| Jackson 3 | `new Jackson3BinderProvider(factory)` | Jackson 3 JsonFactory |
+| Jackson 2 | `new Jackson2BinderProvider(factory)` | Jackson 2 JsonFactory |
+| Gson | `new GsonBinderProvider(gson)` | Gson |
+| Fastjson2 | `new Fastjson2BinderProvider(readerContext, writerContext)` | JSONReader.Context、JSONWriter.Context |
+| JSON-P | `new JsonpBinderProvider(provider)` | JsonProvider |
+| SnakeYAML | `new SnakeBinderProvider(loaderOptions, dumperOptions)` | LoaderOptions、DumperOptions |
+
+每个 Provider 也提供无参构造器，使用对应后端的默认配置。
 
 例如，启用 Jackson 2 的注释支持，同时独立配置 null Object 成员省略：
 
@@ -127,8 +136,16 @@ JsonFactory factory = new JsonFactory()
         .enable(JsonParser.Feature.ALLOW_COMMENTS);
 
 Sjf4j sjf = Sjf4j.builder()
-        .jsonProvider(Jackson2BinderProvider.of(factory))
+        .jsonProvider(new Jackson2BinderProvider(factory))
         .includeNulls(false)
+        .build();
+```
+
+YAML 后端也可以通过对应的 Provider 构造器传入原生选项：
+
+```java
+Sjf4j yaml = Sjf4j.builder()
+        .yamlProvider(new SnakeBinderProvider(loaderOptions, dumperOptions))
         .build();
 ```
 

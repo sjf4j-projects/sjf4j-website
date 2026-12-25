@@ -64,12 +64,19 @@ User restored = gson.fromJson(json, User.class);
 
 Both use SJF4J binding rules. Selecting a provider on one instance does not change another instance or `Sjf4j.global()`.
 
-To explicitly choose Simple even when optional adapters are installed:
+To explicitly choose the built-in Simple backend even when optional adapters are installed:
 
 ```java
 Sjf4j simple = Sjf4j.builder()
-        .jsonProvider(BinderProvider.of(
-                org.sjf4j.binding.Format.JSON, 0, SimpleJsonBinder::new))
+        .jsonProvider(new SimpleJsonBinderProvider())
+        .build();
+```
+
+The same mechanism selects the built-in YAML fallback explicitly:
+
+```java
+Sjf4j simpleYaml = Sjf4j.builder()
+        .yamlProvider(new SimpleYamlBinderProvider())
         .build();
 ```
 
@@ -110,14 +117,16 @@ Native configuration and SJF4J binding configuration are separate. Native parser
 
 ### Native configuration entry points {#native-configuration-entry-points}
 
-| Backend | Provider factory | Native configuration |
+| Backend | Provider constructor | Native configuration |
 | --- | --- | --- |
-| Jackson 3 | `Jackson3BinderProvider.of(factory)` | Jackson 3 JsonFactory |
-| Jackson 2 | `Jackson2BinderProvider.of(factory)` | Jackson 2 JsonFactory |
-| Gson | `GsonBinderProvider.of(gson)` | Gson |
-| Fastjson2 | `Fastjson2BinderProvider.of(readerContext, writerContext)` | JSONReader.Context, JSONWriter.Context |
-| JSON-P | `JsonpBinderProvider.of(provider)` | JsonProvider |
-| SnakeYAML | `SnakeBinderProvider.of(loaderOptions, dumperOptions)` | LoaderOptions, DumperOptions |
+| Jackson 3 | `new Jackson3BinderProvider(factory)` | Jackson 3 JsonFactory |
+| Jackson 2 | `new Jackson2BinderProvider(factory)` | Jackson 2 JsonFactory |
+| Gson | `new GsonBinderProvider(gson)` | Gson |
+| Fastjson2 | `new Fastjson2BinderProvider(readerContext, writerContext)` | JSONReader.Context, JSONWriter.Context |
+| JSON-P | `new JsonpBinderProvider(provider)` | JsonProvider |
+| SnakeYAML | `new SnakeBinderProvider(loaderOptions, dumperOptions)` | LoaderOptions, DumperOptions |
+
+Each provider also has a no-argument constructor that uses the backend's default configuration.
 
 For example, enable comments in Jackson 2 while independently omitting null object members:
 
@@ -126,8 +135,16 @@ JsonFactory factory = new JsonFactory()
         .enable(JsonParser.Feature.ALLOW_COMMENTS);
 
 Sjf4j sjf = Sjf4j.builder()
-        .jsonProvider(Jackson2BinderProvider.of(factory))
+        .jsonProvider(new Jackson2BinderProvider(factory))
         .includeNulls(false)
+        .build();
+```
+
+For YAML, pass the native options through the matching provider constructor:
+
+```java
+Sjf4j yaml = Sjf4j.builder()
+        .yamlProvider(new SnakeBinderProvider(loaderOptions, dumperOptions))
         .build();
 ```
 
