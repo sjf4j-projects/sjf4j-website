@@ -591,7 +591,7 @@ Caller-supplied streams and readers/writers remain owned by the caller. Binding 
 
 ### Selective Binding {#selective-binding}
 
-Binding does not have to start at the root of a document. With [Streaming Navigation](/docs/navigating#selective-binding), SJF4J can bind a selected JSON or YAML subtree directly to a Java type, without deserializing the surrounding document.
+Binding does not have to start at the root of a document. With [Streaming Navigation](/docs/navigating#selective-binding) via `@CompiledNavigator`, SJF4J can bind a selected JSON or YAML subtree directly to a Java type, without deserializing the surrounding document.
 
 This enables selective deserialization of large payloads without defining a Java model for the entire document.
 
